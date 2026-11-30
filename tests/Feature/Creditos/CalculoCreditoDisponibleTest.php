@@ -76,4 +76,33 @@ class CalculoCreditoDisponibleTest extends TestCase
 
         $this->assertEqualsWithDelta(3465.29, app(CreditoCliente::class)->disponible($origen->fresh()), 0.01);
     }
+
+    /**
+     * Venta 26721 (30/11/2026): se pagó con $39.263,87 de saldo a favor de otra venta más
+     * $107.808,06 en efectivo, llevó una NC de $79.098,18 y se usaron $14.784,46 de ese crédito.
+     * El crédito recibido cuenta como cobro: el disponible es $64.313,72 (lo que da su A Cobrar),
+     * no $25.049,85.
+     */
+    public function test_el_credito_recibido_cuenta_como_cobro_si_vuelve_por_una_nc(): void
+    {
+        $cliente = Cliente::factory()->create();
+        $credito = app(CreditoCliente::class);
+
+        $anterior = $this->venta($cliente, 39263.87, '2026-11-20');
+        Cobro::factory()->create(['venta_id' => $anterior->id, 'monto' => 39263.87]);
+        NotaCreditoDebito::factory()->create(['venta_id' => $anterior->id, 'tipo' => 'credito', 'monto' => 39263.87]);
+
+        $venta = $this->venta($cliente, 147071.93, '2026-11-24');
+        $credito->aplicar($venta, 39263.87, now());
+        Cobro::factory()->create(['venta_id' => $venta->id, 'monto' => 107808.06]);
+        NotaCreditoDebito::factory()->create(['venta_id' => $venta->id, 'tipo' => 'credito', 'monto' => 79098.18]);
+
+        $siguiente = $this->venta($cliente, 14784.46, '2026-11-30');
+        $credito->aplicar($siguiente, 14784.46, now());
+
+        $venta = $venta->fresh();
+        $this->assertEqualsWithDelta(64313.72, $credito->disponible($venta), 0.01);
+        $this->assertEqualsWithDelta(64313.72, $venta->creditoDisponible(), 0.01);
+        $this->assertEqualsWithDelta(-64313.72, $venta->aCobrar(), 0.01);
+    }
 }

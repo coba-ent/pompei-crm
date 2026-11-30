@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
@@ -155,7 +154,8 @@ class Compra extends Model
             return 0.0;
         }
 
-        $saldoBase = (float) $this->total + $this->totalNotasDebito() - $this->totalNotasCredito() - $this->pagado();
+        // El crédito recibido cuenta como pago (mismo criterio que CreditoCliente::saldoBase()).
+        $saldoBase = (float) $this->total + $this->totalNotasDebito() - $this->totalNotasCredito() - $this->pagado() - $this->creditoRecibido();
 
         return round(max(0.0, max(0.0, -$saldoBase) - $this->creditoCedido()), 2);
     }

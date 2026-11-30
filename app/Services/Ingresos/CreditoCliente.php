@@ -192,7 +192,14 @@ class CreditoCliente
         $modelo::query()->whereIn('id', $ids)->lockForUpdate()->get(['id']);
     }
 
-    /** Saldo sin los términos de crédito: total + ND − NC − cobrado/pagado. */
+    /**
+     * Saldo sin el crédito cedido: total + ND − NC − cobrado/pagado − crédito recibido.
+     *
+     * El crédito **recibido** de otro comprobante cuenta como un cobro: si la venta se pagó en
+     * parte con saldo a favor de otra y después lleva una NC, ese importe también vuelve como
+     * saldo a favor. Sin este término el disponible quedaba corto justo en ese monto (venta 26721,
+     * 30/11/2026: mostraba $25.049,85 en vez de $64.313,72, que es lo que da su A Cobrar).
+     */
     private function saldoBase(Model $comprobante): float
     {
         $movido = $this->esVenta($comprobante) ? $comprobante->cobrado() : $comprobante->pagado();
@@ -201,7 +208,8 @@ class CreditoCliente
             (float) $comprobante->total
             + $comprobante->totalNotasDebito()
             - $comprobante->totalNotasCredito()
-            - $movido,
+            - $movido
+            - $comprobante->creditoRecibido(),
             2
         );
     }

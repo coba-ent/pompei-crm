@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
 use App\Models\Integraciones\MercadoLibreOrden;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -96,7 +96,7 @@ class Venta extends Model
     }
 
     /** Movimientos de stock generados por esta Venta (StockDeVenta usa $venta como $origen morph). */
-    public function movimientosStock(): \Illuminate\Database\Eloquent\Relations\MorphMany
+    public function movimientosStock(): MorphMany
     {
         return $this->morphMany(MovimientoStock::class, 'origen');
     }
@@ -227,7 +227,9 @@ class Venta extends Model
             return 0.0;
         }
 
-        $saldoBase = (float) $this->total + $this->totalNotasDebito() - $this->totalNotasCredito() - $this->cobrado();
+        // El crédito recibido cuenta como cobro: si vuelve por una NC, también es saldo a favor
+        // (mismo criterio que CreditoCliente::saldoBase()).
+        $saldoBase = (float) $this->total + $this->totalNotasDebito() - $this->totalNotasCredito() - $this->cobrado() - $this->creditoRecibido();
 
         return round(max(0.0, max(0.0, -$saldoBase) - $this->creditoCedido()), 2);
     }

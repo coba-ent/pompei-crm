@@ -2915,6 +2915,12 @@ nada por su cuenta.
   (captura del 21/08/2026: `FLORENCIA 1159751732  $18.960,98`) y el CRM no lo tenía.
 - **Se mantiene** la posibilidad de emitir NC mayores al comprobante: es el mecanismo que genera los
   saldos a favor, y coincide con Contagram.
+- **El crédito recibido cuenta como cobro/pago** (corregido 30/11/2026): el disponible es
+  `max(0, −(Total + ND − NC − Cobrado − Crédito recibido)) − Crédito cedido`. Antes se omitía el
+  crédito recibido, y un comprobante pagado en parte con saldo a favor de otro que después llevaba
+  una NC mostraba (y dejaba aplicar) de menos justo ese importe: venta 26721 mostraba $25.049,85 en
+  vez de $64.313,72 — su A Cobrar sí daba bien. El cálculo vive en `CreditoCliente::saldoBase()` y se
+  repite en `Venta/Compra::creditoDisponible()`; test en `CalculoCreditoDisponibleTest`.
 
 **Supuesto operativo**: el crédito existe porque el comprobante quedó con saldo a favor, lo que
 requiere que el pago del cliente **siga registrado**. Hay que instruir al local para que deje de
@@ -2959,6 +2965,12 @@ solo link de menú → una sola ruta, ver `no-hash-urls-para-navegacion` en memo
   fechas de Emisión. La suma de "A Cobrar" de las filas de Venta (y, desde spec 031, de la fila
   sintética "Saldo Inicial", una por cliente con `saldo_inicial ≠ 0`) coincide con el "Total" de ese
   cliente en Saldos Clientes.
+  **Id enlazado (30/11/2026, pedido de la clienta)**: el Id de Venta/Cobro lleva a la venta; el de
+  una **NC/ND abre la nota misma** (su PDF, con los productos devueltos) en el modal compartido, en vez
+  de la venta — antes no había forma de ver qué se devolvió desde acá. Mismo criterio en Cuenta
+  Corriente Proveedores y en el Informe de Stock. Mecanismo: el servidor manda `nota_pdf_url`
+  (`pdf_url` en Stock) y cualquier `<a data-pdf-url>` abre en `AppPdf` por un handler global en
+  `elements/modal-pdf.blade.php`.
 - **Proveedores queda fuera de alcance** de esta spec (spec 029). **Actualización 14/08/2026**: la
   pantalla de Cuenta Corriente Proveedores está especificada en **spec 067** (tanda 1 del módulo
   Informes, ver §6.6) como espejo estructural de ésta, reutilizando `CuentaCorriente::porCliente
@@ -3203,7 +3215,11 @@ cálculo del cruce al servidor antes que subir el tope.
 - **Informe de Gastos** (`/informes/gastos`): el más simple. Bloque Desde/Hasta/Gasto Total y
   estructura jerárquica Categoría → Subcategoría expandible con subtotal por nivel y detalle (Id,
   Fecha, Descripción, Medio de Pago, Total). Filtros: Categoría y/o Subcategoría, Medio de pago,
-  Estado del Pago, Usuario.
+  Estado del Pago, Usuario. **Desde el 30/11/2026** el Id del detalle es un link a
+  `/gastos?editar={id}`: Gastos abre filtrado por ese Id y con su modal de edición abierto (el
+  parámetro se saca de la URL para que recargar no lo reabra). Sin permiso `gastos.ver` queda como
+  texto. Se eligió navegar en vez de editar dentro del informe para no duplicar el modal de Gastos
+  y su selector de categorías.
 - **Informe de Cuenta Corriente Proveedores** (`/informes/cuenta-corriente-proveedores`): espejo
   exacto del de Clientes (§6.4) — tabs "Saldos Proveedores" (A Vencer / 0-30 / 31-60 / 61-90 / >90 /
   Total, con saldos negativos listados) y "Movimientos" (Compra/Pago/NC/ND/Saldo Inicial). Modal de
