@@ -48,6 +48,15 @@
             },
         };
 
+        // Cualquier link con `data-pdf-url` abre ese documento en el modal (ej. el Id de una NC/ND
+        // en los informes, que muestra la nota y lo que devolvió en vez de llevar a la venta).
+        document.addEventListener('click', function (e) {
+            var link = e.target.closest ? e.target.closest('a[data-pdf-url]') : null;
+            if (!link) { return; }
+            e.preventDefault();
+            window.AppPdf.abrir(link.getAttribute('data-pdf-url'), link.getAttribute('data-pdf-titulo') || 'Documento');
+        });
+
         document.addEventListener('DOMContentLoaded', function () {
             var el = document.getElementById('modal-pdf');
             if (!el) { return; }

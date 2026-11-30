@@ -6,9 +6,12 @@ use App\Exports\Informes\CuentaCorrienteExport;
 use App\Exports\Informes\MovimientosClientesExport;
 use App\Http\Controllers\Controller;
 use App\Models\Cliente;
+use App\Models\NotaCreditoDebito;
 use App\Services\Informes\MovimientosClientesQuery;
+use App\Services\Ingresos\SqlCredito;
 use App\Services\Tesoreria\CuentaCorriente;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -73,6 +76,9 @@ class CuentaCorrienteController extends Controller
             // acá y no en el JS porque las rutas viven en el servidor. Un saldo inicial no es un
             // documento: no enlaza a ninguna parte.
             ->addColumn('venta_url', fn ($fila) => $fila->venta_id ? route('ventas.show', $fila->venta_id) : null)
+            // Una NC/ND abre su propio comprobante (con lo que devolvió), no la venta.
+            ->addColumn('nota_pdf_url', fn ($fila) => in_array($fila->operacion, ['nota_credito', 'nota_debito'], true)
+                ? route('ventas.notas.pdf', $fila->id) : null)
             ->order(function ($query) {
                 $query->orderBy('mov.fecha_emision', 'desc')->orderBy('mov.id', 'desc');
             })
@@ -84,14 +90,14 @@ class CuentaCorrienteController extends Controller
      * de data-model.md ("Vista derivada: fila de Movimientos"), con `NULL` en
      * las columnas no aplicables por tipo de operación.
      */
-    private function queryMovimientos(): \Illuminate\Database\Query\Builder
+    private function queryMovimientos(): Builder
     {
         $ventas = DB::table('ventas')
             ->leftJoin('clientes', 'clientes.id', '=', 'ventas.cliente_id')
             ->leftJoin('categorias', 'categorias.id', '=', 'ventas.categoria_id')
             ->whereNull('ventas.deleted_at')
             ->selectRaw(
-                "ventas.id as id, ventas.id as venta_id, ventas.fecha_emision as fecha_emision, ventas.cliente_id as cliente_id, ".
+                'ventas.id as id, ventas.id as venta_id, ventas.fecha_emision as fecha_emision, ventas.cliente_id as cliente_id, '.
                 'clientes.nombre as cliente, '.
                 "'venta' as operacion, categorias.nombre as categoria, ventas.total as total_venta, ".
                 'COALESCE((SELECT SUM(c.monto) FROM cobros c WHERE c.venta_id = ventas.id AND c.deleted_at IS NULL), 0) as cobrado, '.
@@ -99,7 +105,7 @@ class CuentaCorrienteController extends Controller
                 "+ COALESCE((SELECT SUM(n.monto) FROM notas_credito_debito n WHERE n.venta_id = ventas.id AND n.tipo = 'debito' AND n.deleted_at IS NULL), 0) ".
                 "- COALESCE((SELECT SUM(n.monto) FROM notas_credito_debito n WHERE n.venta_id = ventas.id AND n.tipo = 'credito' AND n.deleted_at IS NULL), 0) ".
                 '- COALESCE((SELECT SUM(c.monto) FROM cobros c WHERE c.venta_id = ventas.id AND c.deleted_at IS NULL), 0) '.
-                \App\Services\Ingresos\SqlCredito::terminos('ventas').' '.
+                SqlCredito::terminos('ventas').' '.
                 ') as a_cobrar, '.
                 'ventas.nro_comprobante as nro_comprobante, '.
                 'NULL as medio_cobro, '.
@@ -112,7 +118,7 @@ class CuentaCorrienteController extends Controller
             ->leftJoin('cuentas_tesoreria', 'cuentas_tesoreria.id', '=', 'cobros.cuenta_tesoreria_id')
             ->whereNull('cobros.deleted_at')
             ->selectRaw(
-                "cobros.id as id, cobros.venta_id as venta_id, cobros.fecha as fecha_emision, ventas.cliente_id as cliente_id, ".
+                'cobros.id as id, cobros.venta_id as venta_id, cobros.fecha as fecha_emision, ventas.cliente_id as cliente_id, '.
                 'clientes.nombre as cliente, '.
                 // El monto va en `cobrado`: una fila de cobro sin importe no dice nada. Estaba en
                 // NULL y la cuenta corriente mostraba el cobro en blanco, así que no se podía
@@ -148,7 +154,7 @@ class CuentaCorrienteController extends Controller
                 '    ORDER BY cf.id DESC LIMIT 1'.
                 ')) as nro_comprobante, '.
                 'NULL as medio_cobro, notas_credito_debito.descripcion as descripcion',
-                [\App\Models\NotaCreditoDebito::class]
+                [NotaCreditoDebito::class]
             );
 
         $saldosIniciales = DB::table('clientes')
@@ -166,7 +172,7 @@ class CuentaCorrienteController extends Controller
     }
 
     /** Aplica los filtros externos de pantalla (nunca dentro de la UNION). */
-    private function aplicarFiltrosMovimientos(\Illuminate\Database\Query\Builder $query, Request $request): void
+    private function aplicarFiltrosMovimientos(Builder $query, Request $request): void
     {
         // Cliente y Operación son multi-select (llegan como array), pero se sigue
         // aceptando un valor suelto por el deep-link `?cliente_id=N`.
@@ -211,7 +217,7 @@ class CuentaCorrienteController extends Controller
         ])->stream('Informe Cuentas Corrientes Saldos de Clientes '.now()->format('d-m-Y').'.pdf');
     }
 
-    /** Ver {@see \App\Http\Controllers\Informes\InformeComprasController::TOPE_FILAS_PDF} (FR-011, spec 080). */
+    /** Ver {@see InformeComprasController::TOPE_FILAS_PDF} (FR-011, spec 080). */
     public const TOPE_FILAS_PDF = 500;
 
     /**

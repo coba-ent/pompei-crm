@@ -193,7 +193,12 @@
                     // no es un documento, así que va sin enlace. El servidor resuelve la URL.
                     data: 'id', name: 'mov.id',
                     render: function (id, tipo, fila) {
-                        if (tipo !== 'display' || !fila.venta_url) { return id; }
+                        if (tipo !== 'display') { return id; }
+                        // NC/ND: abre la nota (con lo que devolvió) en el modal de PDF.
+                        if (fila.nota_pdf_url) {
+                            return `<a href="${fila.nota_pdf_url}" data-pdf-url="${fila.nota_pdf_url}" data-pdf-titulo="Nota de Crédito/Débito #${id}" title="Ver nota">${id}</a>`;
+                        }
+                        if (!fila.venta_url) { return id; }
 
                         return `<a href="${fila.venta_url}" title="Ver venta">${id}</a>`;
                     },

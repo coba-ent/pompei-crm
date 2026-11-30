@@ -152,6 +152,10 @@
                     data: 'documento', name: 'documento', orderable: false, searchable: false,
                     render: function (doc) {
                         if (!doc) { return ''; }
+                        // NC/ND: abre la nota (con lo que devolvió) en el modal de PDF.
+                        if (doc.pdf_url) {
+                            return `<a href="${doc.pdf_url}" data-pdf-url="${doc.pdf_url}" data-pdf-titulo="Nota de Crédito/Débito #${doc.id}" title="Ver nota #${doc.id}">${doc.id}</a>`;
+                        }
                         if (!doc.url) { return doc.id; }
 
                         return `<a href="${doc.url}" title="Ver ${doc.tipo} #${doc.id}">${doc.id}</a>`;

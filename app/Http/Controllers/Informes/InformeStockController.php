@@ -440,6 +440,12 @@ class InformeStockController extends Controller
                     (bool) $fila->nota_compra_id => route('compras.show', $fila->nota_compra_id),
                     default => null,
                 },
+                // El Id abre la nota misma (con lo que devolvió) en el modal de PDF, no la venta.
+                'pdf_url' => match (true) {
+                    (bool) $fila->nota_venta_id => route('ventas.notas.pdf', $fila->origen_id),
+                    (bool) $fila->nota_compra_id => route('compras.notas.pdf', $fila->origen_id),
+                    default => null,
+                },
                 'tipo' => 'Nota de Crédito/Débito',
             ],
             default => null,

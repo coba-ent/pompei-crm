@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DatosEmpresa;
 use App\Models\Proveedor;
 use App\Services\Informes\MovimientosProveedoresQuery;
+use App\Services\Ingresos\SqlCredito;
 use App\Services\Tesoreria\CuentaCorriente;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Query\Builder;
@@ -81,6 +82,9 @@ class CuentaCorrienteProveedorController extends Controller
             // Enlace de la columna Id a la compra del movimiento, como en Contagram. Un saldo
             // inicial no es un documento: no enlaza a ninguna parte.
             ->addColumn('compra_url', fn ($fila) => $fila->compra_id ? route('compras.show', $fila->compra_id) : null)
+            // Una NC/ND abre su propio comprobante (con lo que devolvió), no la compra.
+            ->addColumn('nota_pdf_url', fn ($fila) => in_array($fila->operacion, ['nota_credito', 'nota_debito'], true)
+                ? route('compras.notas.pdf', $fila->id) : null)
             ->order(fn ($query) => $query->orderBy('mov.fecha_emision', 'desc')->orderBy('mov.id', 'desc'))
             ->toJson();
     }
@@ -103,7 +107,7 @@ class CuentaCorrienteProveedorController extends Controller
                 "+ COALESCE((SELECT SUM(n.monto) FROM notas_credito_debito n WHERE n.compra_id = compras.id AND n.tipo = 'debito' AND n.deleted_at IS NULL), 0) ".
                 "- COALESCE((SELECT SUM(n.monto) FROM notas_credito_debito n WHERE n.compra_id = compras.id AND n.tipo = 'credito' AND n.deleted_at IS NULL), 0) ".
                 '- COALESCE((SELECT SUM(p.monto) FROM pagos p WHERE p.compra_id = compras.id AND p.deleted_at IS NULL), 0) '.
-                \App\Services\Ingresos\SqlCredito::terminos('compras').' '.
+                SqlCredito::terminos('compras').' '.
                 ') as a_pagar, '.
                 'compras.nro_comprobante as nro_comprobante, '.
                 'NULL as medio_pago, '.
