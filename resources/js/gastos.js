@@ -254,6 +254,12 @@
             };
         }
 
+        const editarId = new URLSearchParams(window.location.search).get('editar');
+        if (editarId) {
+            history.replaceState(null, '', window.location.pathname);
+            $('#filtro-id').val(editarId);
+        }
+
         const tabla = $tabla.DataTable({
             processing: true, serverSide: true,
             language: {
@@ -291,6 +297,21 @@
         $tabla.one('init.dt', function () {
             tabla.buttons().container().appendTo('#dt-buttons-gastos');
         });
+
+        // `?editar=ID` (link del Id en el Informe de Gastos): filtra el listado por ese gasto y
+        // abre su modal de edición. El parámetro se saca de la URL para que recargar la página
+        // no vuelva a abrir el modal.
+        // El filtro ya se aplicó antes de crear la tabla, así que la primera respuesta es la suya.
+        if (editarId) {
+            tabla.one('xhr.dt', function (e, settings, json) {
+                const row = ((json && json.data) || []).find((r) => String(r.id) === String(editarId));
+                if (row) {
+                    setTimeout(() => abrirModal(row), 0);
+                } else {
+                    toast('warning', 'No se encontró el gasto #' + editarId + '.');
+                }
+            });
+        }
 
         $('#btn-aplicar-filtros').on('click', () => tabla.ajax.reload());
         $('#btn-limpiar-filtros').on('click', () => {

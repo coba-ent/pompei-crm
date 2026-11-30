@@ -120,6 +120,8 @@
             grupo: @json(route('informes.gastos.grupo')),
             exportar: @json(route('informes.gastos.exportar')),
             pdf: @json(route('informes.gastos.pdf')),
+            // El Id de cada gasto del detalle lleva a Gastos con ese gasto abierto para editar.
+            gastos: @can('gastos.ver') @json(route('gastos.index')) @else null @endcan,
         },
     };
 </script>

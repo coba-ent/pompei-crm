@@ -131,6 +131,15 @@
                 '</section>';
         }
 
+        /** Id con link a Gastos, que abre ese gasto en el modal de edición (`?editar=`). */
+        function idGasto(id) {
+            if (!rutas.gastos) {
+                return esc(id);
+            }
+            const url = rutas.gastos + '?' + new URLSearchParams({ editar: id }).toString();
+            return '<a href="' + esc(url) + '" title="Editar gasto">' + esc(id) + '</a>';
+        }
+
         function htmlFilas(filas) {
             if (!filas.length) {
                 return '<p class="gasto-sub__vacio">Sin movimientos.</p>';
@@ -138,7 +147,7 @@
 
             const cuerpo = filas.map((f) => '' +
                 '<tr>' +
-                    '<td class="gasto-detalle__id">' + esc(f.id) + '</td>' +
+                    '<td class="gasto-detalle__id">' + idGasto(f.id) + '</td>' +
                     '<td>' + fecha(f.fecha) + '</td>' +
                     '<td>' + esc(f.descripcion) + '</td>' +
                     '<td>' + esc(f.medio_pago) + '</td>' +
