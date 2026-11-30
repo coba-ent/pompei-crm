@@ -3803,6 +3803,16 @@ salieron de esta lista:
   que deje de prometer algo que no hace. Ver `specs/071-buscador-productos-detalle/research.md`
   (hallazgo previo).
 
+- **Posible requerimiento (30/11/2026, sin spec): unificar en Mercado Libre las publicaciones del
+  mismo producto en distintos colores.** Los clientes quieren que, por ejemplo, la tapa de inodoro
+  blanca y la negra (dos productos y dos publicaciones) se vean en ML como una sola con selector de
+  color. Con la cuenta en el modelo User Products no hay variaciones clásicas: ML agrupa solo las
+  publicaciones de una misma **familia**, y para eso hay que igualar el `family_name` (con marca,
+  modelo y color consistentes). Cada color sigue siendo su propia publicación, así que **el CRM no
+  cambia ni hay que revincular**. Cambian los títulos, que los recalcula ML. Relevamiento completo,
+  citas de la guía de ML y plan en
+  [requerimiento_ml_unificar_publicaciones_por_color.md](requerimiento_ml_unificar_publicaciones_por_color.md).
+
 ### 7.x Pendiente técnico — filtros por fecha sobre columnas `DATETIME` en UTC
 
 **Detectado el 15/08/2026.** La app guarda en UTC (`app.timezone`) y muestra en
