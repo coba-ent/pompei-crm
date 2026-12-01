@@ -354,11 +354,10 @@
         function actualizarKpis() {
             if (!rutas.kpis) { return; }
             $.getJSON(rutas.kpis, filtrosActuales()).done((kpis) => {
-                $('#kpi-ventas').text(kpis.ventas);
-                $('#kpi-vencidos').text(kpis.vencidos_rechazados);
-                $('#kpi-pendientes').text(kpis.pendientes);
+                $('#kpi-total').text(kpis.total);
                 $('#kpi-aceptados').text(kpis.aceptados);
-                $('#kpi-total-posibles').text(money(kpis.total_posibles));
+                $('#kpi-vencidos').text(kpis.vencidos);
+                $('#kpi-pendientes').text(kpis.pendientes);
             });
         }
         tabla.on('xhr.dt', actualizarKpis);

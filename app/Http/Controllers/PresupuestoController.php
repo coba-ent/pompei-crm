@@ -160,35 +160,33 @@ class PresupuestoController extends Controller
     }
 
     /**
-     * Barra de 5 KPIs sobre el listado (informe §2.1, captura [65]), recalculada contra los mismos
-     * filtros. Las cuatro primeras tarjetas **no se superponen** y suman el total de presupuestos
-     * del filtro; "Total Posibles" = Pendientes + Aceptados, como la fórmula (+ / =) de Contagram.
+     * Barra de 4 KPIs sobre el listado, recalculada contra los mismos filtros:
+     * Total = Aceptados + Vencidos + Pendientes (las tres no se superponen).
      *
-     * Corregido 01/12/2026 (pedido de la clienta: "105 + 291 no me da 359"):
-     * - Vencidos/Rechazados usaba `orWhere` sin agrupar y se escapaba de los filtros: mostraba los
-     *   vencidos de todo el histórico aunque hubiera un rango de fechas.
-     * - Pendientes contaba también los vencidos (estaban en las dos tarjetas) y Total Posibles
-     *   sumaba presupuestos vencidos hace meses.
-     * - Aceptados contaba los convertidos en venta, que ya están en "Ventas".
+     * Diseño pedido por la clienta el 01/12/2026 (reemplaza la barra de 5 de Contagram — Ventas,
+     * Vencidos/Rechazados, Pendientes, Aceptados, Total Posibles $ — que no le cerraba):
+     * - Aceptados: aceptados, incluidos los ya convertidos en venta (todo presupuesto con venta).
+     * - Vencidos: sin venta y rechazados, o pendientes con la validez vencida.
+     * - Pendientes: sin venta, pendientes y vigentes.
+     *
+     * Antes (corregido el mismo día): Vencidos/Rechazados usaba `orWhere` sin agrupar y mostraba los
+     * vencidos de todo el histórico ignorando los filtros, y Pendientes contaba también los vencidos.
      */
     private function kpis(Request $request): array
     {
         $base = fn () => $this->aplicarFiltros(Presupuesto::query(), $request);
         $hoy = now()->toDateString();
 
-        $vigente = fn ($q) => $q->where(fn ($qq) => $qq->whereNull('fecha_validez')->orWhereDate('fecha_validez', '>=', $hoy));
-        $pendientes = fn () => $vigente($base()->whereNull('venta_id')->where('estado', 'pendiente'));
-        $aceptados = fn () => $base()->whereNull('venta_id')->where('estado', 'aceptado');
-
         return [
-            'ventas' => $base()->whereNotNull('venta_id')->count(),
-            'vencidos_rechazados' => $base()->whereNull('venta_id')
+            'total' => $base()->count(),
+            'aceptados' => $base()->where(fn ($q) => $q->whereNotNull('venta_id')->orWhere('estado', 'aceptado'))->count(),
+            'vencidos' => $base()->whereNull('venta_id')
                 ->where(fn ($q) => $q->where('estado', 'rechazado')
                     ->orWhere(fn ($qq) => $qq->where('estado', 'pendiente')->whereDate('fecha_validez', '<', $hoy)))
                 ->count(),
-            'pendientes' => $pendientes()->count(),
-            'aceptados' => $aceptados()->count(),
-            'total_posibles' => (float) $pendientes()->sum('total') + (float) $aceptados()->sum('total'),
+            'pendientes' => $base()->whereNull('venta_id')->where('estado', 'pendiente')
+                ->where(fn ($q) => $q->whereNull('fecha_validez')->orWhereDate('fecha_validez', '>=', $hoy))
+                ->count(),
         ];
     }
 

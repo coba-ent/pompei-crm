@@ -9,8 +9,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * KPIs de Presupuestos (01/12/2026): las cuatro primeras tarjetas no se superponen y respetan los
- * filtros; Total Posibles = Pendientes vigentes + Aceptados sin venta.
+ * KPIs de Presupuestos (01/12/2026, diseño de la clienta): Total = Aceptados (incluye los convertidos
+ * en venta) + Vencidos + Pendientes vigentes, respetando los filtros.
  */
 class PresupuestoKpisTest extends TestCase
 {
@@ -40,10 +40,10 @@ class PresupuestoKpisTest extends TestCase
 
         $kpis = $kpis['kpis'] ?? $kpis;
 
-        $this->assertSame(1, $kpis['ventas']);
-        $this->assertSame(2, $kpis['vencidos_rechazados']);
+        $this->assertSame(5, $kpis['total']);
+        $this->assertSame(2, $kpis['aceptados']);
+        $this->assertSame(2, $kpis['vencidos']);
         $this->assertSame(1, $kpis['pendientes']);
-        $this->assertSame(1, $kpis['aceptados']);
-        $this->assertEqualsWithDelta(130.0, $kpis['total_posibles'], 0.01);
+        $this->assertSame($kpis['total'], $kpis['aceptados'] + $kpis['vencidos'] + $kpis['pendientes']);
     }
 }
