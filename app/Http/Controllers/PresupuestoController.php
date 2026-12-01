@@ -8,28 +8,30 @@ use App\Models\Categoria;
 use App\Models\Cliente;
 use App\Models\CondicionIva;
 use App\Models\ConfiguracionVentas;
+use App\Models\DatosEmpresa;
+use App\Models\Deposito;
 use App\Models\Etiqueta;
 use App\Models\ListaPrecio;
-use App\Models\Deposito;
 use App\Models\Presupuesto;
 use App\Models\Proveedor;
 use App\Models\Provincia;
 use App\Models\TipoProducto;
+use App\Models\User;
 use App\Models\Vendedor;
 use App\Models\Venta;
 use App\Services\Ingresos\CalculoComprobante;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Yajra\DataTables\Facades\DataTables;
 
 /** Presupuestos (US1, MVP): listado + KPIs, formulario de página completa, documento imprimible. */
 class PresupuestoController extends Controller
 {
-    public function __construct(private readonly CalculoComprobante $calculo)
-    {
-    }
+    public function __construct(private readonly CalculoComprobante $calculo) {}
 
     public function index(Request $request)
     {
@@ -42,7 +44,7 @@ class PresupuestoController extends Controller
             'categoriasVenta' => Categoria::venta()->activas()->orderBy('nombre')->get(['id', 'nombre']),
             'vendedores' => Vendedor::activos()->orderBy('nombre')->get(['id', 'nombre']),
             'etiquetas' => Etiqueta::orderBy('nombre')->get(['id', 'nombre']),
-            'usuarios' => \App\Models\User::orderBy('name')->get(['id', 'name']),
+            'usuarios' => User::orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -157,26 +159,43 @@ class PresupuestoController extends Controller
             ->toJson();
     }
 
-    /** Barra de 5 KPIs sobre el listado (informe §2.1), recalculada contra los mismos filtros. */
+    /**
+     * Barra de 5 KPIs sobre el listado (informe §2.1, captura [65]), recalculada contra los mismos
+     * filtros. Las cuatro primeras tarjetas **no se superponen** y suman el total de presupuestos
+     * del filtro; "Total Posibles" = Pendientes + Aceptados, como la fórmula (+ / =) de Contagram.
+     *
+     * Corregido 01/12/2026 (pedido de la clienta: "105 + 291 no me da 359"):
+     * - Vencidos/Rechazados usaba `orWhere` sin agrupar y se escapaba de los filtros: mostraba los
+     *   vencidos de todo el histórico aunque hubiera un rango de fechas.
+     * - Pendientes contaba también los vencidos (estaban en las dos tarjetas) y Total Posibles
+     *   sumaba presupuestos vencidos hace meses.
+     * - Aceptados contaba los convertidos en venta, que ya están en "Ventas".
+     */
     private function kpis(Request $request): array
     {
         $base = fn () => $this->aplicarFiltros(Presupuesto::query(), $request);
+        $hoy = now()->toDateString();
+
+        $vigente = fn ($q) => $q->where(fn ($qq) => $qq->whereNull('fecha_validez')->orWhereDate('fecha_validez', '>=', $hoy));
+        $pendientes = fn () => $vigente($base()->whereNull('venta_id')->where('estado', 'pendiente'));
+        $aceptados = fn () => $base()->whereNull('venta_id')->where('estado', 'aceptado');
 
         return [
             'ventas' => $base()->whereNotNull('venta_id')->count(),
-            'vencidos_rechazados' => $base()->where('estado', 'rechazado')
-                ->orWhere(fn ($q) => $q->where('estado', 'pendiente')->whereDate('fecha_validez', '<', now()))
+            'vencidos_rechazados' => $base()->whereNull('venta_id')
+                ->where(fn ($q) => $q->where('estado', 'rechazado')
+                    ->orWhere(fn ($qq) => $qq->where('estado', 'pendiente')->whereDate('fecha_validez', '<', $hoy)))
                 ->count(),
-            'pendientes' => $base()->where('estado', 'pendiente')->count(),
-            'aceptados' => $base()->where('estado', 'aceptado')->count(),
-            'total_posibles' => (float) $base()->where('estado', 'pendiente')->sum('total'),
+            'pendientes' => $pendientes()->count(),
+            'aceptados' => $aceptados()->count(),
+            'total_posibles' => (float) $pendientes()->sum('total') + (float) $aceptados()->sum('total'),
         ];
     }
 
     public function create(Request $request)
     {
         $CurrentPage = 'presupuestos';
-        $submitToken = (string) \Illuminate\Support\Str::uuid();
+        $submitToken = (string) Str::uuid();
 
         // Defaults de Configuración & Ajustes → Ventas (reutiliza Categoría/Vendedor/Lista de
         // Precios de Ventas + días de validez propios), mismo criterio que VentaController@create:
@@ -385,7 +404,7 @@ class PresupuestoController extends Controller
     {
         $CurrentPage = 'presupuestos';
         $presupuesto->load(['items', 'conceptos', 'cliente.condicionIva', 'categoria', 'listaPrecio', 'vendedor', 'etiquetas']);
-        $datosEmpresa = \App\Models\DatosEmpresa::instancia();
+        $datosEmpresa = DatosEmpresa::instancia();
 
         return view('presupuestos.documento', compact('CurrentPage', 'presupuesto', 'datosEmpresa'));
     }
@@ -393,9 +412,9 @@ class PresupuestoController extends Controller
     public function pdf(Presupuesto $presupuesto)
     {
         $presupuesto->load(['items', 'conceptos', 'cliente.condicionIva', 'categoria', 'listaPrecio', 'vendedor']);
-        $datosEmpresa = \App\Models\DatosEmpresa::instancia();
+        $datosEmpresa = DatosEmpresa::instancia();
 
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('presupuestos.pdf', compact('presupuesto', 'datosEmpresa'));
+        $pdf = Pdf::loadView('presupuestos.pdf', compact('presupuesto', 'datosEmpresa'));
 
         return $pdf->stream('presupuesto-'.$presupuesto->id.'.pdf', ['Content-Disposition' => 'inline']);
     }

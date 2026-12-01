@@ -604,6 +604,15 @@ Otros Ingresos y Abonos son independientes.
   Aceptados, Total Posibles) y **18 columnas**: Estado, Id, Emisión, Vencimiento, Cliente, Categoría,
   Nro. Presupuesto, Subtotal sin Descuento, Descuento, Subtotal con Descuento, Total, Etiquetas, Nota
   Cliente, Nota Interna, Lista de Precios, Vendedor, Formas de Pago, Métodos de Envío.
+  **Definición de los KPIs (corregida 01/12/2026, pedido de la clienta "105 + 291 no me da 359")**:
+  las cuatro primeras tarjetas son **disjuntas** y suman el total de presupuestos del filtro —
+  Ventas (con `venta_id`) · Vencidos/Rechazados (sin venta: rechazados, o pendientes con validez
+  vencida) · Pendientes (sin venta, pendientes **vigentes**) · Aceptados (aceptados **sin** venta) —
+  y **Total Posibles = Pendientes + Aceptados** (importe), como la fórmula `+` / `=` de la captura
+  [65] de Contagram. Antes: Vencidos/Rechazados usaba un `orWhere` sin agrupar que se escapaba de los
+  filtros (mostraba los vencidos de todo el histórico), Pendientes incluía los vencidos (contados dos
+  veces), Aceptados repetía los ya convertidos en venta y Total Posibles sumaba vencidos.
+  Test: `PresupuestoKpisTest`.
 - Filtros (15 campos, implementados 06/08/2026 — cambio menor sin spec propia, calcado de
   `docs/informe_contagram_ingresos.md` §2.2 `[67]` y del mismo patrón ya usado en Ventas): Id,
   Producto/Servicio, Cliente, Estado del Presupuesto (incluye "Vencido", derivado), Categoría de
