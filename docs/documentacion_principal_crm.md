@@ -1792,6 +1792,13 @@ contra ARCA (aprobado con CAE, o rechazado) se muestra en un **modal** persisten
 certificado configurado) se informa por **toast**, porque ahí ni siquiera se llegó a contactar a ARCA.
 Detalle completo en `specs/040-envio-manual-arca/`.
 
+**Agregado (03/12/2026, pedido de la clienta):** el mismo botón **"Enviar a ARCA"** está también en la
+pantalla **Editar Venta**, al lado de Cancelar / Guardar (sólo si la venta `puedeEnviarseAArca()`). Al
+confirmar, **primero guarda** los cambios del formulario (mismo PUT que "Guardar") y recién después pide
+el CAE, para que ARCA reciba la venta tal como se ve en pantalla; usa los mismos modales
+(`ventas/_modales_arca.blade.php`) y al cerrar el resultado lleva al detalle de la venta. Si el envío
+se rechaza por precondición (422), la venta igual queda guardada.
+
 **Corrección (14/08/2026 — DocTipo del receptor):** el Cliente guarda **todos los tipos de documento en
 una misma columna** (`clientes.cuit`: CUIT, CUIL, DNI, Pasaporte o CDI) y es `clientes.tipo_documento`
 quien determina cuál es. **El `DocTipo` que se envía a ARCA se deriva de `tipo_documento`, nunca del

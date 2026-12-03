@@ -13,6 +13,11 @@
                 <button type="button" class="btn btn-outline-primary" id="btn-guardar-venta">
                     <i class="fas fa-save me-1"></i> Guardar
                 </button>
+                @if ($venta && $venta->puedeEnviarseAArca())
+                    <button type="button" class="btn btn-warning" id="btn-enviar-arca-venta" data-url="{{ route('ventas.enviarArca', $venta) }}">
+                        <i class="fas fa-paper-plane me-1"></i> Enviar a ARCA
+                    </button>
+                @endif
                 @unless ($venta)
                     <button type="button" class="btn btn-success" id="btn-cobrar-venta">
                         <i class="fas fa-dollar-sign me-1"></i> Cobrar
@@ -177,6 +182,7 @@
     </div>
 </div>
 
+@include('ventas._modales_arca')
 @include('presupuestos._modal_categoria')
 @include('presupuestos._modal_vendedor')
 @include('clientes._modal_form')

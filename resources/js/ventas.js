@@ -459,6 +459,27 @@
     // persistente (FR-007); un rechazo de precondición (422, ni siquiera llegó a ARCA) va en
     // toast (FR-007a). Compartido por el listado y el detalle de la venta.
     // ---------------------------------------------------------------------
+    // Modal persistente con el resultado real de ARCA (FR-007); lo usan el listado, el detalle
+    // y el formulario de edición.
+    function mostrarResultadoArca(resp) {
+        const $body = $('#modal-resultado-arca-body');
+        if (resp.ok) {
+            const cf = resp.comprobante_fiscal || {};
+            $body.html(
+                '<p class="text-success fw-bold mb-2"><i class="fas fa-check-circle me-1"></i> CAE obtenido correctamente.</p>' +
+                '<div><strong>CAE:</strong> ' + (cf.cae || '-') + '</div>' +
+                '<div><strong>Vencimiento:</strong> ' + (cf.cae_vencimiento || '-') + '</div>' +
+                '<div><strong>Número:</strong> ' + (cf.numero || '-') + '</div>'
+            );
+        } else {
+            $body.html(
+                '<p class="text-danger fw-bold mb-2"><i class="fas fa-times-circle me-1"></i> ARCA rechazó el envío.</p>' +
+                '<div>' + (resp.mensaje || 'Motivo no informado.') + '</div>'
+            );
+        }
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-resultado-arca')).show();
+    }
+
     function inicializarArca(alEnviar) {
         if (!document.getElementById('modal-confirmar-arca')) { return; }
 
@@ -493,25 +514,6 @@
                     $btnArcaPendiente = null;
                 });
         });
-
-        function mostrarResultadoArca(resp) {
-            const $body = $('#modal-resultado-arca-body');
-            if (resp.ok) {
-                const cf = resp.comprobante_fiscal || {};
-                $body.html(
-                    '<p class="text-success fw-bold mb-2"><i class="fas fa-check-circle me-1"></i> CAE obtenido correctamente.</p>' +
-                    '<div><strong>CAE:</strong> ' + (cf.cae || '-') + '</div>' +
-                    '<div><strong>Vencimiento:</strong> ' + (cf.cae_vencimiento || '-') + '</div>' +
-                    '<div><strong>Número:</strong> ' + (cf.numero || '-') + '</div>'
-                );
-            } else {
-                $body.html(
-                    '<p class="text-danger fw-bold mb-2"><i class="fas fa-times-circle me-1"></i> ARCA rechazó el envío.</p>' +
-                    '<div>' + (resp.mensaje || 'Motivo no informado.') + '</div>'
-                );
-            }
-            bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-resultado-arca')).show();
-        }
     }
 
     // ---------------------------------------------------------------------
@@ -1152,7 +1154,7 @@
         function guardar(onDone) {
             if (enviando || !validar()) { return; }
             enviando = true;
-            window.AppBtn.loading('#btn-guardar-venta, #btn-cobrar-venta', true);
+            window.AppBtn.loading('#btn-guardar-venta, #btn-cobrar-venta, #btn-enviar-arca-venta', true);
 
             const url = rutas.update || rutas.store;
             const method = rutas.update ? 'PUT' : 'POST';
@@ -1162,11 +1164,40 @@
                 .fail((xhr) => {
                     window.AppErrores.toast(xhr, 'No se salvó la Venta, revise el formulario.');
                     enviando = false;
-                    window.AppBtn.loading('#btn-guardar-venta, #btn-cobrar-venta', false);
+                    window.AppBtn.loading('#btn-guardar-venta, #btn-cobrar-venta, #btn-enviar-arca-venta', false);
                 });
         }
 
         $('#btn-guardar-venta').on('click', () => guardar((resp) => { window.location.href = resp.redirect || rutas.index; }));
+
+        // Botón "Enviar a ARCA" en la edición (pedido de la clienta 03/12/2026): guarda primero los
+        // cambios del formulario y recién después pide el CAE, para que ARCA reciba la venta tal como
+        // se ve en pantalla. Al cerrar el resultado se va al detalle de la venta.
+        const $btnArca = $('#btn-enviar-arca-venta');
+        if ($btnArca.length) {
+            $btnArca.on('click', () => {
+                if (!validar()) { return; }
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-confirmar-arca')).show();
+            });
+            $('#btn-confirmar-arca').on('click', function () {
+                bootstrap.Modal.getInstance(document.getElementById('modal-confirmar-arca'))?.hide();
+                guardar((resp) => {
+                    const destino = resp.redirect || rutas.index;
+                    $('#modal-resultado-arca').one('hidden.bs.modal', () => { window.location.href = destino; });
+                    $.ajax({ url: $btnArca.data('url'), method: 'POST' })
+                        .done((r) => mostrarResultadoArca(r))
+                        .fail((xhr) => {
+                            if (xhr.status === 422) {
+                                // Precondición (ni llegó a ARCA): la venta ya quedó guardada.
+                                toast('error', xhr.responseJSON?.mensaje || 'No se pudo enviar a ARCA.');
+                                setTimeout(() => { window.location.href = destino; }, 1500);
+                            } else {
+                                mostrarResultadoArca(xhr.responseJSON || { ok: false, mensaje: 'No se pudo enviar a ARCA.' });
+                            }
+                        });
+                });
+            });
+        }
         $('#btn-cobrar-venta').on('click', () => guardar((resp) => {
             window.location.href = (resp.redirect || rutas.index) + '?cobrar=1';
         }));
