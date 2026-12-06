@@ -398,6 +398,14 @@ Route::middleware('auth')->group(function () {
         Route::get('data', [VentaController::class, 'data'])->name('data');
         Route::get('kpis', [VentaController::class, 'kpisData'])->name('kpis');
         Route::get('nueva', [VentaController::class, 'create'])->name('create');
+        // Spec 109: envío masivo a ARCA desde el listado. Declaradas ACÁ a propósito, por dos
+        // motivos: van antes de `{venta}` (si no, "arca" se tomaría como id de Venta), y quedan
+        // dentro del grupo con `permiso:ventas.ver` (FR-010), el mismo que el envío individual.
+        Route::prefix('arca/masivo')->name('arca.masivo.')->group(function () {
+            Route::post('ids', [VentaController::class, 'idsDelFiltro'])->name('ids');
+            Route::post('previsualizar', [VentaController::class, 'previsualizarEnvioMasivo'])->name('previsualizar');
+            Route::post('tanda', [VentaController::class, 'enviarArcaMasivoTanda'])->name('tanda');
+        });
         Route::post('/', [VentaController::class, 'store'])->name('store');
         Route::get('{venta}/editar', [VentaController::class, 'edit'])->name('edit');
         Route::put('{venta}', [VentaController::class, 'update'])->name('update');

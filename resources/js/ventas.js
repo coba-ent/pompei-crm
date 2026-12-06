@@ -309,7 +309,15 @@
             },
             ajax: { url: rutas.data, data: (d) => $.extend(d, filtrosActuales()) },
             columns: [
-                { data: 'acciones', name: 'acciones', orderable: false, searchable: false },
+                // Selección múltiple (spec 109). Al agregarse como primera columna corrió en uno a
+                // todas las demás: `order` y `fixedColumnsLeft` de abajo están ajustados a eso.
+                {
+                    data: null, orderable: false, searchable: false, className: 'text-center no-colvis',
+                    render: function (data, type, row) {
+                        return '<input type="checkbox" class="form-check-input js-chk-venta" data-id="' + row.id + '" aria-label="Seleccionar venta ' + row.id + '">';
+                    },
+                },
+                { data: 'acciones', name: 'acciones', orderable: false, searchable: false, className: 'no-colvis' },
                 { data: 'id', name: 'id' },
                 { data: 'creada_desde', name: 'creada_desde' },
                 { data: 'created_at', name: 'created_at' },
@@ -331,9 +339,9 @@
                 { data: 'lista_precio', name: 'lista_precio' },
                 { data: 'vendedor', name: 'vendedor' },
             ],
-            order: [[3, 'desc']],
+            order: [[4, 'desc']], // "Creado" (índice 4 desde que existe la columna de selección).
             stateSave: true,
-            colReorder: { fixedColumnsLeft: 1 }, // Arrastrar encabezados reordena (se guarda con stateSave); Acciones queda fija.
+            colReorder: { fixedColumnsLeft: 2 }, // Arrastrar encabezados reordena (se guarda con stateSave); selección y Acciones quedan fijas.
             // El badge de aviso (cancelación/reembolso/mediación posterior) lleva su explicación
             // en un tooltip: las filas se redibujan por AJAX, así que hay que instanciarlos en
             // cada draw y descartar los de la tanda anterior, o quedan colgados en el DOM.
@@ -349,8 +357,9 @@
                     extend: 'colvis',
                     text: '<i class="fas fa-table-columns"></i>',
                     className: 'btn btn-outline-secondary',
-                    // Columna 0 es "Acciones", no se puede ocultar.
-                    columns: function (idx) { return idx !== 0; },
+                    // Selección y Acciones no se pueden ocultar. Por clase y no por índice: con
+                    // colReorder el índice cambia al arrastrar (CLAUDE.md, regla de tablas).
+                    columns: ':not(.no-colvis)',
                 },
             ],
         });
@@ -373,6 +382,349 @@
             });
         }
         tabla.on('xhr.dt', actualizarKpis);
+
+        // =================================================================
+        // SELECCIÓN MÚLTIPLE + ENVÍO MASIVO A ARCA (spec 109)
+        // =================================================================
+        // La selección es una lista EXPLÍCITA de ids que sobrevive al paginado, al orden, a la
+        // búsqueda y a los filtros (ampliación 06/12/2026): se puede ir marcando ventas a lo largo
+        // de varias páginas sin perder las de las anteriores. Lo que se termina enviando es
+        // exactamente esa lista, y antes de confirmar se muestra venta por venta.
+        const seleccion = new Set();
+
+        function esc(texto) { return $('<div>').text(texto == null ? '' : String(texto)).html(); }
+
+        function idsDePagina() {
+            return $tabla.find('tbody .js-chk-venta').map(function () { return parseInt($(this).data('id'), 10); }).get();
+        }
+
+        function sincronizarCheckboxes() {
+            const ids = idsDePagina();
+            $tabla.find('tbody .js-chk-venta').each(function () {
+                $(this).prop('checked', seleccion.has(parseInt($(this).data('id'), 10)));
+            });
+            const marcadas = ids.filter((id) => seleccion.has(id)).length;
+            $('#chk-seleccionar-todo')
+                .prop('checked', ids.length > 0 && marcadas === ids.length)
+                .prop('indeterminate', marcadas > 0 && marcadas < ids.length);
+        }
+
+        function actualizarBarraSeleccion() {
+            const cantidad = seleccion.size;
+            const $barra = $('#barra-seleccion');
+            if (cantidad === 0) {
+                $barra.addClass('d-none').removeClass('d-flex');
+                return;
+            }
+            $barra.removeClass('d-none').addClass('d-flex');
+            $('#barra-seleccion-cantidad').text(cantidad);
+            $('#barra-seleccion-sufijo').text(cantidad === 1 ? 'venta seleccionada' : 'ventas seleccionadas');
+
+            const enPagina = idsDePagina().filter((id) => seleccion.has(id)).length;
+            const fuera = cantidad - enPagina;
+            $('#barra-seleccion-fuera').text(fuera > 0 ? '(' + enPagina + ' en esta página y ' + fuera + ' en otras páginas o filtros)' : '');
+
+            const total = tabla.page.info().recordsDisplay;
+            const $todos = $('#barra-seleccion-todos');
+            if (total > idsDePagina().length && enPagina === idsDePagina().length && filtroAgregado !== claveFiltro()) {
+                $todos.removeClass('d-none').text('Seleccionar las ' + total + ' ventas del filtro actual');
+            } else {
+                $todos.addClass('d-none');
+            }
+        }
+
+        // Firma del filtro + búsqueda actuales, para no ofrecer "Seleccionar las N" otra vez después
+        // de haberlas agregado con ese mismo filtro.
+        let filtroAgregado = null;
+        function claveFiltro() {
+            const p = $.extend({}, tabla.ajax.params());
+            delete p.start; delete p.length; delete p.draw; delete p.order; delete p._;
+            return JSON.stringify(p);
+        }
+
+        function limpiarSeleccion() {
+            seleccion.clear();
+            filtroAgregado = null;
+            sincronizarCheckboxes();
+            actualizarBarraSeleccion();
+        }
+
+        // Cada página nueva se dibuja con las marcas de la selección (no se limpia nada al paginar).
+        tabla.on('draw.dt', function () { sincronizarCheckboxes(); actualizarBarraSeleccion(); });
+
+        $tabla.on('change', '.js-chk-venta', function () {
+            const id = parseInt($(this).data('id'), 10);
+            if (this.checked) { seleccion.add(id); } else { seleccion.delete(id); }
+            sincronizarCheckboxes();
+            actualizarBarraSeleccion();
+        });
+
+        // El checkbox de cabecera marca / desmarca sólo la página visible.
+        $('#chk-seleccionar-todo').on('change', function () {
+            const marcar = this.checked;
+            idsDePagina().forEach((id) => { if (marcar) { seleccion.add(id); } else { seleccion.delete(id); } });
+            sincronizarCheckboxes();
+            actualizarBarraSeleccion();
+        });
+
+        // "Seleccionar las N ventas del filtro": el server resuelve el filtro + la búsqueda actuales
+        // con la misma DataTable del listado y devuelve los ids, que se SUMAN a la selección.
+        $('#barra-seleccion-todos').on('click', function (e) {
+            e.preventDefault();
+            const params = $.extend({}, tabla.ajax.params(), { start: 0, length: -1 });
+            const $link = $(this).addClass('disabled').text('Buscando las ventas…');
+            // Form-encoded, igual que el pedido propio de la DataTable: el server (Yajra) compara
+            // `searchable`/`orderable` contra el string "true", y en JSON llegarían como booleanos
+            // y el buscador global se ignoraría en silencio.
+            $.ajax({ url: rutas.arcaMasivoIds, method: 'POST', data: params }).done((resp) => {
+                (resp.ids || []).forEach((id) => seleccion.add(id));
+                filtroAgregado = claveFiltro();
+                sincronizarCheckboxes();
+                toast('info', 'Se agregaron las ' + resp.total + ' ventas del filtro a la selección.');
+            }).fail(() => {
+                toast('error', 'No se pudieron seleccionar las ventas del filtro.');
+            }).always(() => {
+                $link.removeClass('disabled');
+                actualizarBarraSeleccion();
+            });
+        });
+
+        $('#barra-seleccion-cerrar').on('click', limpiarSeleccion);
+
+        // ---- Envío masivo a ARCA ----
+        // Estado del lote: vive sólo acá, mientras el modal está abierto (research.md §3). Si el
+        // usuario cierra el navegador, las tandas que falten no se envían — deseable, no un defecto:
+        // ante la duda, que no se emita. Igual se le avisa antes de salir con un envío en curso.
+        const lote = {
+            enviables: [], ids: [], datos: {}, pendientes: [], resultados: {},
+            enCurso: false, tamanoTanda: 10, total: 0,
+        };
+
+        window.addEventListener('beforeunload', function (e) {
+            if (lote.enCurso) { e.preventDefault(); e.returnValue = ''; }
+        });
+
+        const ESTADOS = {
+            cola: '<span class="badge bg-light text-dark border">En cola</span>',
+            enviando: '<span class="badge bg-info text-dark"><i class="fas fa-spinner fa-spin me-1"></i>Enviando…</span>',
+            aprobado: '<span class="badge bg-success"><i class="fas fa-check me-1"></i>CAE obtenido</span>',
+            rechazado: '<span class="badge bg-danger"><i class="fas fa-xmark me-1"></i>Rechazada por ARCA</span>',
+            omitida: '<span class="badge bg-secondary">Omitida</span>',
+            no_enviada: '<span class="badge bg-warning text-dark"><i class="fas fa-pause me-1"></i>No enviada</span>',
+        };
+
+        function filaVenta(v, columnaFinal) {
+            return '<td>' + v.id + '</td><td class="text-nowrap">' + esc(v.comprobante || '-') + '</td>' +
+                '<td>' + esc(v.fecha || '-') + '</td><td>' + esc(v.cliente) + '</td>' +
+                '<td class="text-end text-nowrap">' + (v.total == null ? '-' : money(v.total)) + '</td>' + columnaFinal;
+        }
+
+        function pintarEstado(id, estado, detalleHtml) {
+            const $fila = $('#masivo-arca-resultados tr[data-id="' + id + '"]');
+            $fila.attr('data-estado', estado)
+                .removeClass('table-success table-danger table-warning table-info')
+                .addClass({ aprobado: 'table-success', rechazado: 'table-danger', no_enviada: 'table-warning', enviando: 'table-info' }[estado] || '');
+            $fila.find('.js-estado').html(ESTADOS[estado] + (detalleHtml || ''));
+        }
+
+        function pintarResultado(r) {
+            lote.resultados[r.id] = r;
+            let detalle = '';
+            if (r.estado === 'aprobado') {
+                detalle = '<div class="small mt-1">Comprobante <strong>' + esc(r.numero || '-') + '</strong> · CAE ' + esc(r.cae || '-') + '</div>';
+            } else if (r.mensaje) {
+                // El texto de ARCA se muestra tal cual (FR-020): es el único dato con el que el
+                // usuario puede corregir la Venta. Se escapa, no se reformula ni se trunca.
+                detalle = '<div class="small mt-1 text-wrap">' + esc(r.mensaje) + '</div>';
+            }
+            pintarEstado(r.id, r.estado, detalle);
+        }
+
+        function contar() {
+            const c = { aprobado: 0, rechazado: 0, no_enviada: 0, omitida: 0 };
+            // Sólo las de la corrida actual: en un reintento, las ya aprobadas antes no se recuentan.
+            lote.ids.forEach((id) => { const r = lote.resultados[id]; if (r) { c[r.estado] = (c[r.estado] || 0) + 1; } });
+            return c;
+        }
+
+        function actualizarProgreso() {
+            const c = contar();
+            const procesadas = c.aprobado + c.rechazado + c.omitida + c.no_enviada;
+            const pct = lote.total ? Math.round((procesadas / lote.total) * 100) : 0;
+            $('#masivo-arca-progreso-barra').css('width', pct + '%').text(pct + '%');
+            $('#masivo-arca-progreso-contador').text(procesadas + ' de ' + lote.total + ' procesadas');
+            $('#masivo-arca-cont-aprobadas').text(c.aprobado);
+            $('#masivo-arca-cont-rechazadas').text(c.rechazado);
+            $('#masivo-arca-cont-no-enviadas').text(c.no_enviada + c.omitida);
+            $('#masivo-arca-cont-cola').text(Math.max(lote.total - procesadas, 0));
+        }
+
+        function finalizarLote(cortado) {
+            lote.enCurso = false;
+            const c = contar();
+            $('#masivo-arca-progreso-barra').removeClass('progress-bar-animated');
+            $('#masivo-arca-progreso-texto').text(cortado ? 'Envío detenido.' : 'Envío finalizado.');
+            $('#masivo-arca-resumen-final').removeClass('d-none alert-success alert-warning')
+                .addClass(c.rechazado + c.no_enviada + c.omitida === 0 ? 'alert-success' : 'alert-warning')
+                .html('<strong>' + c.aprobado + '</strong> comprobante(s) emitido(s) con CAE · <strong>' + c.rechazado +
+                    '</strong> rechazada(s) por ARCA · <strong>' + (c.no_enviada + c.omitida) + '</strong> sin enviar.' +
+                    (c.rechazado > 0 ? '<div class="small mt-1">Las rechazadas muestran el motivo que devolvió ARCA: corregí la venta y volvé a enviarla.</div>' : ''));
+            $('#btn-cerrar-arca-masivo, #btn-cerrar-progreso-arca').removeClass('d-none');
+            // FR-023a: reintentar sólo lo que quedó (rechazadas y no enviadas), nunca las aprobadas.
+            const reintentables = lote.enviables.filter((id) => ['rechazado', 'no_enviada'].includes(lote.resultados[id]?.estado));
+            $('#btn-reintentar-arca-masivo').toggleClass('d-none', reintentables.length === 0)
+                .html('<i class="fas fa-rotate-right me-1"></i>' + (reintentables.length === 1 ? 'Reintentar la no emitida' : 'Reintentar las ' + reintentables.length + ' no emitidas'));
+            $('#masivo-arca-filtros').removeClass('d-none');
+
+            // Las que obtuvieron CAE salen de la selección: ya no hay nada más que hacer con ellas.
+            lote.enviables.forEach((id) => { if (lote.resultados[id]?.estado === 'aprobado') { seleccion.delete(id); } });
+
+            toast(c.aprobado > 0 && c.rechazado + c.no_enviada === 0 ? 'success' : 'warning',
+                c.aprobado + ' emitida(s), ' + c.rechazado + ' rechazada(s), ' + (c.no_enviada + c.omitida) + ' sin enviar.',
+                'Envío a ARCA ' + (cortado ? 'detenido' : 'terminado'));
+        }
+
+        function procesarSiguienteTanda() {
+            if (lote.pendientes.length === 0) { finalizarLote(false); return; }
+
+            const tanda = lote.pendientes.splice(0, lote.tamanoTanda);
+            tanda.forEach((id) => pintarEstado(id, 'enviando'));
+            $.ajax({
+                url: rutas.arcaMasivoTanda, method: 'POST', contentType: 'application/json',
+                data: JSON.stringify({ ids: tanda }),
+            }).done((resp) => {
+                (resp.resultados || []).forEach(pintarResultado);
+                actualizarProgreso();
+
+                if (resp.arca_no_disponible) {
+                    // Las que seguían en cola tampoco se mandan: quedan como "no enviadas".
+                    lote.pendientes.forEach((id) => pintarResultado({ id: id, estado: 'no_enviada', mensaje: 'No se envió: el lote se detuvo porque ARCA dejó de responder.' }));
+                    lote.pendientes = [];
+                    actualizarProgreso();
+                    $('#masivo-arca-corte').removeClass('d-none')
+                        .text(resp.mensaje || 'ARCA no está disponible. Se detuvo el envío.');
+                    finalizarLote(true);
+                    return;
+                }
+                procesarSiguienteTanda();
+            }).fail((xhr) => {
+                const mensaje = xhr.responseJSON?.mensaje || 'Se interrumpió el envío por un error de conexión.';
+                tanda.concat(lote.pendientes).forEach((id) => pintarResultado({ id: id, estado: 'no_enviada', mensaje: 'No se envió: ' + mensaje }));
+                lote.pendientes = [];
+                actualizarProgreso();
+                $('#masivo-arca-corte').removeClass('d-none').text(mensaje);
+                finalizarLote(true);
+            });
+        }
+
+        function arrancarLote(ids) {
+            lote.pendientes = ids.slice();
+            lote.ids = ids.slice();
+            lote.total = ids.length;
+            lote.enCurso = true;
+            ids.forEach((id) => { delete lote.resultados[id]; });
+
+            const $cuerpo = $('#masivo-arca-resultados').empty();
+            ids.forEach((id) => {
+                $cuerpo.append('<tr data-id="' + id + '" data-estado="cola">' + filaVenta(lote.datos[id], '<td class="js-estado">' + ESTADOS.cola + '</td>') + '</tr>');
+            });
+            $('#masivo-arca-corte').addClass('d-none').empty();
+            $('#masivo-arca-resumen-final').addClass('d-none').empty();
+            $('#masivo-arca-filtros').addClass('d-none');
+            $('#masivo-arca-filtros [data-filtro="todas"]').trigger('click');
+            $('#btn-cerrar-arca-masivo, #btn-cerrar-progreso-arca, #btn-reintentar-arca-masivo').addClass('d-none');
+            $('#masivo-arca-progreso-barra').addClass('progress-bar-animated');
+            $('#masivo-arca-progreso-texto').text('Enviando a ARCA… no cierres esta pestaña.');
+            actualizarProgreso();
+
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-progreso-arca-masivo')).show();
+            procesarSiguienteTanda();
+        }
+
+        // Filtro de la tabla de resultados (al terminar): ver sólo las rechazadas, etc.
+        $('#masivo-arca-filtros').on('click', '[data-filtro]', function () {
+            const filtro = $(this).data('filtro');
+            $('#masivo-arca-filtros [data-filtro]').removeClass('active');
+            $(this).addClass('active');
+            $('#masivo-arca-resultados tr').each(function () {
+                const estado = $(this).attr('data-estado');
+                const ver = filtro === 'todas' || estado === filtro || (filtro === 'no_enviada' && estado === 'omitida');
+                $(this).toggleClass('d-none', !ver);
+            });
+        });
+
+        $('#barra-seleccion-arca').on('click', function () {
+            if (lote.enCurso) { toast('warning', 'Ya hay un envío a ARCA en curso.'); return; }
+            if (seleccion.size === 0) { return; }
+
+            const $btn = $(this);
+            window.AppBtn ? window.AppBtn.loading($btn, true) : $btn.prop('disabled', true);
+            $.ajax({
+                url: rutas.arcaMasivoPrevisualizar, method: 'POST', contentType: 'application/json',
+                data: JSON.stringify({ ids: Array.from(seleccion) }),
+            }).done((resp) => {
+                lote.enviables = resp.enviables.map((v) => v.id);
+                lote.tamanoTanda = resp.tamano_tanda || 10;
+                lote.datos = {};
+                lote.resultados = {};
+                resp.enviables.forEach((v) => { lote.datos[v.id] = v; });
+
+                $('#masivo-arca-resumen').html(
+                    resp.total_enviables > 0
+                        ? 'Seleccionaste <strong>' + resp.total_seleccionadas + '</strong> venta(s). Se van a enviar a ARCA <strong>' +
+                          resp.total_enviables + '</strong>, por un total de <strong>' + money(resp.importe_total) + '</strong>' +
+                          (resp.total_omitidas > 0 ? ', y se omiten <strong>' + resp.total_omitidas + '</strong> (abajo, con el motivo).' : '.')
+                        : '<span class="text-danger fw-semibold">Ninguna de las ' + resp.total_seleccionadas + ' ventas seleccionadas se puede enviar a ARCA.</span>'
+                );
+
+                const $enviables = $('#masivo-arca-enviables').empty();
+                resp.enviables.forEach((v) => {
+                    $enviables.append('<tr>' + filaVenta(v, '<td>' + esc(v.tipo ? 'Factura ' + v.tipo : '-') + '</td>') + '</tr>');
+                });
+                $('#masivo-arca-enviables-titulo').text('Se van a enviar estas ' + resp.total_enviables + ' venta(s), en este orden:');
+                $('#masivo-arca-enviables-cont').toggleClass('d-none', resp.total_enviables === 0);
+
+                const $omitidas = $('#masivo-arca-omitidas').empty();
+                resp.omitidas.forEach((v) => {
+                    $omitidas.append('<tr>' + filaVenta(v, '<td class="small text-wrap">' + esc(v.motivo) + '</td>') + '</tr>');
+                });
+                $('#masivo-arca-omitidas-titulo').text('No se van a enviar estas ' + resp.total_omitidas + ':');
+                $('#masivo-arca-omitidas-cont').toggleClass('d-none', resp.total_omitidas === 0);
+
+                // FR-014: sin nada que enviar no se ofrece confirmar, pero sí se muestran los motivos.
+                $('#btn-confirmar-arca-masivo').toggleClass('d-none', resp.total_enviables === 0)
+                    .html('<i class="fas fa-paper-plane me-1"></i>Emitir ' + resp.total_enviables + ' comprobante(s) en ARCA');
+                $('#masivo-arca-advertencia').toggleClass('d-none', resp.total_enviables === 0);
+
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-confirmar-arca-masivo')).show();
+            }).fail((xhr) => {
+                // Precondición global (sin certificado) o selección inválida: ni se contactó a ARCA.
+                const errores = xhr.responseJSON?.errors;
+                const primero = errores ? Object.values(errores)[0] : null;
+                toast('error', xhr.responseJSON?.mensaje || (primero && primero[0]) || 'No se pudo preparar el envío a ARCA.');
+            }).always(() => {
+                window.AppBtn ? window.AppBtn.loading($btn, false) : $btn.prop('disabled', false);
+            });
+        });
+
+        $('#btn-confirmar-arca-masivo').on('click', function () {
+            if (lote.enCurso || lote.enviables.length === 0) { return; }   // FR-024: guarda contra doble disparo.
+            bootstrap.Modal.getInstance(document.getElementById('modal-confirmar-arca-masivo'))?.hide();
+            arrancarLote(lote.enviables);
+        });
+
+        $('#btn-reintentar-arca-masivo').on('click', function () {
+            if (lote.enCurso) { return; }
+            const reintentables = lote.enviables.filter((id) => ['rechazado', 'no_enviada'].includes(lote.resultados[id]?.estado));
+            if (reintentables.length === 0) { return; }
+            arrancarLote(reintentables);
+        });
+
+        // FR-025: al cerrar, refrescar tabla y KPIs sin recargar la página (se mantiene la página).
+        $('#modal-progreso-arca-masivo').on('hidden.bs.modal', function () {
+            if (Object.values(lote.resultados).some((r) => r.estado === 'aprobado')) { tabla.ajax.reload(null, false); }
+            actualizarBarraSeleccion();
+        });
 
         $('#btn-aplicar-filtros').on('click', () => tabla.ajax.reload());
         // Excluye .select2-search__field: es el buscador inline de los filtros multi-select

@@ -9,6 +9,8 @@ use App\Http\Requests\StoreCobroRequest;
 use App\Http\Requests\StoreVentaRequest;
 use App\Http\Requests\UpdateCobroRequest;
 use App\Http\Requests\UpdateVentaRequest;
+use App\Http\Requests\Venta\EnvioMasivoArcaRequest;
+use App\Http\Requests\Venta\EnvioMasivoArcaTandaRequest;
 use App\Models\Categoria;
 use App\Models\CertificadoFiscal;
 use App\Models\Cobro;
@@ -27,10 +29,12 @@ use App\Models\User;
 use App\Models\Vendedor;
 use App\Models\Venta;
 use App\Models\VentaItem;
-use App\Services\Arca\EmisorComprobante;
+use App\Services\Arca\EnvioArcaVenta;
+use App\Services\Arca\EnvioMasivoVentas;
 use App\Services\Arca\Excepciones\ArcaNoDisponibleException;
 use App\Services\Arca\Excepciones\ArcaRechazoException;
 use App\Services\Arca\Excepciones\CertificadoNoConfiguradoException;
+use App\Services\Arca\ResultadoEnvio;
 use App\Services\Ingresos\CalculoComprobante;
 use App\Services\Ingresos\Cobranzas;
 use App\Services\Ingresos\SqlCredito;
@@ -43,6 +47,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Yajra\DataTables\EloquentDataTable;
 use Yajra\DataTables\Facades\DataTables;
 
 /** Ventas (US2): listado, formulario de página completa, detalle con cobranza. */
@@ -52,7 +57,8 @@ class VentaController extends Controller
         private readonly CalculoComprobante $calculo,
         private readonly Cobranzas $cobranzas,
         private readonly StockDeVenta $stockDeVenta,
-        private readonly EmisorComprobante $emisorComprobante,
+        private readonly EnvioArcaVenta $envioArcaVenta,
+        private readonly EnvioMasivoVentas $envioMasivoVentas,
     ) {}
 
     public function index(Request $request)
@@ -321,6 +327,17 @@ class VentaController extends Controller
 
     public function data(Request $request): JsonResponse
     {
+        return $this->tablaListado($request)->toJson();
+    }
+
+    /**
+     * La DataTable del listado, compartida por `data()` y por `idsDelFiltro()` (spec 109). Que sea
+     * la MISMA instancia de configuración es lo que garantiza que "Seleccionar las N ventas" tome
+     * exactamente las N que la tabla dice tener — incluido el buscador global de DataTables, que
+     * `queryFiltrada()` sola no aplica.
+     */
+    private function tablaListado(Request $request): EloquentDataTable
+    {
         $query = $this->queryFiltrada($request);
 
         return DataTables::eloquent($query)
@@ -372,8 +389,28 @@ class VentaController extends Controller
             ->editColumn('descuento', fn (Venta $v) => (float) $v->descuento)
             ->editColumn('subtotal_con_descuento', fn (Venta $v) => (float) $v->subtotal_con_descuento)
             ->editColumn('total', fn (Venta $v) => (float) $v->total)
-            ->rawColumns(['acciones', 'id'])
-            ->toJson();
+            ->rawColumns(['acciones', 'id']);
+    }
+
+    /**
+     * Spec 109: ids de TODAS las Ventas que matchean el filtro y la búsqueda actuales del listado
+     * (para "Seleccionar las N ventas"). Recibe los mismos parámetros que manda la DataTable y los
+     * corre por el mismo pipeline, sin paginar. La selección resultante es una lista explícita de
+     * ids: lo que después se confirma y se envía no se vuelve a resolver contra un filtro.
+     */
+    public function idsDelFiltro(Request $request): JsonResponse
+    {
+        $request->merge(['start' => 0, 'length' => -1]);
+
+        $ids = $this->tablaListado($request)
+            ->getFilteredQuery()
+            ->reorder()
+            ->pluck('ventas.id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+
+        return response()->json(['ok' => true, 'ids' => $ids, 'total' => $ids->count()]);
     }
 
     public function create(Request $request)
@@ -805,30 +842,24 @@ class VentaController extends Controller
             ], 422);
         }
 
-        $venta->load(['cliente.condicionIva', 'items']);
-
-        $datos = [
-            'tipo_comprobante' => $venta->tipo_comprobante,
-            'fecha' => $venta->fecha_emision,
-            'cliente' => $venta->cliente?->datosFiscalesArca() ?? [],
-            'neto' => (float) $venta->subtotal_con_descuento,
-            'iva' => round((float) $venta->total - (float) $venta->subtotal_con_descuento, 2),
-            'total' => (float) $venta->total,
-            'items' => $venta->items->map(fn ($item) => [
-                'neto' => (float) $item->subtotal,
-                'iva_pct' => (float) $item->iva_pct,
-            ])->all(),
-        ];
-
+        // El armado del payload y la emisión viven en EnvioArcaVenta (spec 109) para que este
+        // camino y el envío masivo no puedan divergir (FR-028). La forma de la respuesta JSON se
+        // mantiene idéntica a spec 040: la consumen el listado y el detalle de la Venta.
         try {
-            $this->emisorComprobante->emitir($venta, $datos);
+            $resultado = $this->envioArcaVenta->enviar($venta);
 
-            $comprobante = $venta->comprobanteFiscal()->first();
+            if ($resultado->estado === ResultadoEnvio::RECHAZADO) {
+                return response()->json([
+                    'ok' => false,
+                    'mensaje' => $resultado->mensaje,
+                    'puede_enviarse_arca' => true,
+                ]);
+            }
 
             return response()->json([
                 'ok' => true,
                 'mensaje' => 'CAE obtenido correctamente.',
-                'comprobante_fiscal' => $comprobante,
+                'comprobante_fiscal' => $venta->comprobanteFiscal()->first(),
                 'puede_enviarse_arca' => $venta->refresh()->puedeEnviarseAArca(),
             ]);
         } catch (CertificadoNoConfiguradoException) {
@@ -837,12 +868,81 @@ class VentaController extends Controller
                 'mensaje' => 'No hay un certificado fiscal configurado — cargalo en Configuración & Ajustes → Facturación Electrónica antes de enviar.',
             ], 422);
         } catch (ArcaRechazoException|ArcaNoDisponibleException $e) {
+            // El rechazo ya viene traducido a ResultadoEnvio; se captura igual por robustez, para
+            // que un rechazo nunca termine en un 500 si el servicio lo propagara.
             return response()->json([
                 'ok' => false,
                 'mensaje' => $e->getMessage(),
                 'puede_enviarse_arca' => true,
             ]);
         }
+    }
+
+    /**
+     * Spec 109 (FR-011/FR-012), contracts §1: clasifica la selección en enviables y omitidas.
+     * **No contacta a ARCA** — es la pantalla previa que le deja ver al usuario qué se va a emitir
+     * antes de confirmar una operación irreversible.
+     *
+     * Devuelve la lista definitiva de enviables: el front la congela y trabaja siempre sobre esos
+     * ids. Si cada tanda volviera a resolver el filtro, un filtro como "sin facturar" se desplazaría
+     * a medida que las Ventas obtienen CAE y se saltearían Ventas en silencio (research.md §2).
+     */
+    public function previsualizarEnvioMasivo(EnvioMasivoArcaRequest $request): JsonResponse
+    {
+        // Precondición global: sin certificado no se envía nada. Va por toast en el front (FR-015),
+        // porque acá ni siquiera se llegó a contactar a ARCA (misma convención que spec 040).
+        if (! CertificadoFiscal::activo()) {
+            return response()->json([
+                'ok' => false,
+                'mensaje' => 'No hay un certificado fiscal configurado — cargalo en Configuración & Ajustes → Facturación Electrónica antes de enviar.',
+            ], 422);
+        }
+
+        // Siempre ids explícitos: la selección se arma en el listado (a mano, página por página, o
+        // con "Seleccionar las N ventas", que ya resolvió el filtro a ids en idsDelFiltro()).
+        $ids = array_values(array_unique(array_map('intval', $request->input('ids', []))));
+
+        $clasificacion = $this->envioMasivoVentas->clasificar($ids);
+        $enviables = $clasificacion['enviables'];
+
+        return response()->json([
+            'ok' => true,
+            'enviables' => $enviables->map(fn (Venta $venta) => [
+                'id' => $venta->id,
+                'comprobante' => $venta->nro_comprobante,
+                'tipo' => $venta->tipo_comprobante,
+                'fecha' => optional($venta->fecha_emision)->format('d/m/Y'),
+                'cliente' => $venta->cliente?->nombre ?? 'Sin cliente',
+                'total' => (float) $venta->total,
+            ])->values(),
+            'omitidas' => $clasificacion['omitidas'],
+            'total_seleccionadas' => count($ids),
+            'total_enviables' => $enviables->count(),
+            'total_omitidas' => $clasificacion['omitidas']->count(),
+            'importe_total' => round((float) $enviables->sum(fn (Venta $venta) => (float) $venta->total), 2),
+            'tamano_tanda' => EnvioMasivoVentas::TAMANO_TANDA,
+        ]);
+    }
+
+    /**
+     * Spec 109 (contracts §2): procesa UNA tanda del lote. **Emite comprobantes reales ante ARCA.**
+     *
+     * El estado del lote vive en el cliente (research.md §3): este endpoint es stateless y sólo
+     * responde por los ids que recibe.
+     */
+    public function enviarArcaMasivoTanda(EnvioMasivoArcaTandaRequest $request): JsonResponse
+    {
+        $tanda = $this->envioMasivoVentas->procesarTanda($request->input('ids'));
+
+        return response()->json([
+            'ok' => true,
+            'arca_no_disponible' => $tanda['arca_no_disponible'],
+            'mensaje' => $tanda['mensaje'],
+            'resultados' => array_map(
+                fn (ResultadoEnvio $resultado) => $resultado->toArray(),
+                $tanda['resultados']
+            ),
+        ]);
     }
 
     /** US3 (spec 039): Recibo de Cobranza — documento no fiscal, mejor esfuerzo (sin capturas de Contagram). */

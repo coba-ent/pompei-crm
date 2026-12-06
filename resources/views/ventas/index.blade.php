@@ -252,11 +252,32 @@
                     </div>
                 </div>
 
+                {{-- Barra de selección (spec 109) — oculta hasta que haya al menos 1 venta marcada.
+                     La selección se conserva al paginar, ordenar y filtrar: se puede armar a lo
+                     largo de varias páginas. --}}
+                <div class="alert alert-primary border d-none align-items-center justify-content-between flex-wrap gap-2 mb-3" id="barra-seleccion">
+                    <span>
+                        <i class="fas fa-check-square me-1"></i>
+                        <strong id="barra-seleccion-cantidad">0</strong> <span id="barra-seleccion-sufijo">ventas seleccionadas</span>
+                        <span class="text-muted small" id="barra-seleccion-fuera"></span>
+                        <a href="#" id="barra-seleccion-todos" class="ms-2 d-none"></a>
+                    </span>
+                    <span class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-sm btn-warning" id="barra-seleccion-arca">
+                            <i class="fas fa-paper-plane me-1"></i>Enviar a ARCA
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="barra-seleccion-cerrar">
+                            <i class="fas fa-xmark me-1"></i>Quitar selección
+                        </button>
+                    </span>
+                </div>
+
                 <div class="table-responsive">
                     <table id="tabla-ventas" class="table table-hover display nowrap" style="width:100%">
                         <thead>
                             <tr>
-                                <th>Estado</th>
+                                <th class="no-colvis"><input type="checkbox" class="form-check-input" id="chk-seleccionar-todo" title="Marcar / desmarcar las de esta página"></th>
+                                <th class="no-colvis">Estado</th>
                                 <th>Id</th>
                                 <th>Creada Desde</th>
                                 <th>Creado</th>
@@ -309,6 +330,7 @@
     </div>
 </div>
 @include('ventas._modales_arca')
+@include('ventas._modales_arca_masivo')
 @endsection
 
 @section('local-js')
@@ -321,6 +343,9 @@
             pdf: "{{ url('ventas') }}",
             ticket: "{{ url('ventas') }}",
             clientesOpciones: "{{ route('clientes.opciones') }}",
+            arcaMasivoIds: "{{ route('ventas.arca.masivo.ids') }}",
+            arcaMasivoPrevisualizar: "{{ route('ventas.arca.masivo.previsualizar') }}",
+            arcaMasivoTanda: "{{ route('ventas.arca.masivo.tanda') }}",
         },
     };
 </script>

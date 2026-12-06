@@ -1839,6 +1839,85 @@ riesgo real de emitir una segunda factura ante el fisco— y la Venta siguió si
 CAE aprobado. No fue una regresión del fix de DocTipo: el defecto existía desde spec 034 y quedó latente
 porque hasta entonces ninguna Venta había acumulado un rechazo y una aprobación.
 
+**Actualización (spec 109, 20/09/2026, ampliada el 06/12/2026 — envío masivo a ARCA desde el listado
+de Ventas):** el listado de Ventas incorpora **selección múltiple**: una columna de checkbox fija al
+inicio (no se oculta con colvis ni se mueve con colReorder), un checkbox de cabecera que marca o
+desmarca la página visible, y una barra con la cantidad seleccionada, la acción **"Enviar a ARCA"** y
+**"Quitar selección"**.
+
+**La selección se conserva al paginar, ordenar, buscar y filtrar** (ampliación 06/12/2026, pedido del
+usuario; reemplaza la regla original de "cualquier recarga limpia la selección"). Se pueden ir
+marcando ventas a lo largo de varias páginas: la barra indica cuántas hay en la página visible y
+cuántas en otras páginas o filtros, y al volver a una página sus ventas aparecen marcadas. El link
+**"Seleccionar las N ventas del filtro actual"** (aparece cuando toda la página está marcada) le pide
+al server los ids de **todas** las ventas que matchean el filtro y la búsqueda actuales —corridos por
+la misma DataTable del listado, así que coincide exactamente con lo que la tabla dice tener— y los
+**suma** a la selección. La selección es siempre una lista explícita de ids: lo que se confirma es
+exactamente eso, nunca un filtro que se vuelve a resolver después. Se pierde sólo al recargar la
+página o con "Quitar selección".
+
+La acción respeta el mismo permiso (`ventas.ver`) que el envío individual de spec 040. El flujo tiene
+dos etapas:
+
+1. **Confirmación** (no contacta a ARCA): un modal lista **una por una todas las ventas que se van a
+   enviar** (id, N° de venta, emisión, cliente, total y letra de comprobante), con el importe total del
+   lote, y **todas las que se omiten con su motivo**. Si no hay certificado fiscal se informa por
+   **toast** y no se envía nada. Que **ninguna** Venta sea enviable no es un error: se muestra el
+   detalle de por qué cada una quedó afuera y no se ofrece confirmar. El botón dice cuántos
+   comprobantes se van a emitir ("Emitir N comprobante(s) en ARCA") y la advertencia de
+   irreversibilidad queda a la vista. Tope: **1.000 ventas por envío**.
+2. **Envío**: el lote se procesa en **tandas de 10 Ventas** encadenadas, y dentro de cada tanda las
+   Ventas se envían **de a una** — nunca en paralelo (la numeración de ARCA es correlativa por punto
+   de venta). El modal de progreso arranca con **todas las ventas del lote "En cola"** y cada fila
+   cambia en el lugar a "Enviando…" y después a su desenlace: **CAE obtenido** con número y CAE, o
+   **Rechazada por ARCA** con el texto literal del rechazo (sin reformular). Arriba, contadores en vivo
+   (emitidas / rechazadas / sin enviar / en cola) y barra de avance; al terminar, un resumen, un toast y
+   botones para filtrar la tabla de resultados (todas / emitidas / rechazadas / sin enviar). Un rechazo
+   individual no interrumpe el lote; una caída de ARCA lo corta, marca las que quedaban como "No
+   enviada" y ofrece **"Reintentar las no emitidas"** (rechazadas + no enviadas, nunca las ya emitidas;
+   acción manual, nunca automática). Mientras corre, el modal no se puede cerrar y el navegador avisa
+   antes de salir de la página. Al cerrar, las ventas que obtuvieron CAE salen de la selección y la
+   tabla y los KPIs se refrescan sin recargar.
+
+**Qué ventas se envían (reglas del envío masivo):**
+
+- Las mismas que puede enviar el envío individual (`Venta::puedeEnviarseAArca()`: comprobante A/B/C,
+  Facturación Electrónica activa, sin CAE aprobado; un rechazo previo **no** bloquea), **menos**:
+- **Las importadas de Contagram** (`legacy_id` cargado) y las marcadas `sin_comprobante_fiscal`
+  (ampliación 06/12/2026). Su facturación se resolvió (o se descartó) en Contagram y muchas no tienen
+  su comprobante fiscal cargado en el CRM, así que el sistema las ve "sin facturar": en la base son
+  ~15.700. Sin esta exclusión, un "Seleccionar todas" sin filtro metería en el lote ventas de años
+  atrás. Se omiten con el motivo "Venta importada de Contagram". El envío individual desde el menú de
+  la fila no cambia.
+- Un id seleccionado que ya no existe se informa como omitido ("La Venta ya no existe").
+
+**Orden de envío: por fecha de emisión y después por id** (ampliación 06/12/2026). ARCA no autoriza un
+comprobante con fecha anterior al último ya autorizado del mismo punto de venta y tipo (error 10016):
+mandar primero una venta del 15 y después una del 12 haría rebotar la del 12 sólo por el orden.
+
+**Regla crítica:** la elegibilidad de cada Venta se **reevalúa inmediatamente antes de emitirla**, no
+sólo al confirmar. Una Venta que obtuvo CAE mientras el lote estaba en curso (o que llegó al endpoint
+de la tanda sin ser enviable) se omite en lugar de emitirse. Es la barrera contra la doble emisión
+ante el fisco descripta en el incidente del 14/08/2026 (Venta 24447). La elegibilidad se consulta
+siempre vía el servicio (`EnvioMasivoVentas::enviable()`, que parte de `puedeEnviarseAArca()`) y nunca
+con un `whereHas` propio sobre `comprobantes_fiscales`.
+
+La feature **no agrega entidades ni tablas**: el lote vive sólo en la pantalla del usuario y la
+evidencia durable sigue siendo `comprobantes_fiscales` y los logs de ARCA. Para que el envío masivo y
+el individual no diverjan nunca, el armado del payload fiscal vive en un servicio compartido
+(`App\Services\Arca\EnvioArcaVenta`) que consumen los dos caminos. Detalle en
+`specs/109-envio-masivo-arca-ventas/`.
+
+> **Validación pendiente (spec 109):** el envío real contra ARCA nunca se ejecutó durante el
+> desarrollo — por decisión del usuario no se emiten comprobantes de prueba. Se validó con tests
+> (envío mockeado) y en el navegador con un emisor simulado local (06/12/2026: selección entre
+> páginas, "Seleccionar las N", confirmación, progreso, rechazo, caída de ARCA y reintento). La
+> primera corrida real conviene hacerla con 1 o 2 ventas que igual había que facturar.
+
+> **Deuda declarada (spec 109):** la mecánica de selección múltiple está hoy duplicada entre
+> `productos.js` y `ventas.js`. Si aparece un **tercer** listado con selección múltiple, extraer
+> `resources/js/seleccion-tabla.js` con los tres casos a la vista.
+
 **Actualización (spec 039, 03/08/2026):** las Notas de Crédito/Débito con CAE ya tienen su propio
 documento imprimible ("Ver Detalle" en la sección de NC/ND del Detalle de Venta), mostrando su CAE,
 vencimiento de CAE, QR fiscal y una referencia visible al comprobante de Venta que ajustan (tipo,
