@@ -147,6 +147,25 @@
                             <div class="col-md-6">
                                 <label class="form-label">Métodos de Envío</label>
                                 <input type="text" id="f-metodos-envio" class="form-control">
+                                {{-- Spec 107 US6: único agregado a la pantalla (FR-032) — un botón que abre el
+                                     modal de planificación en modo borrador. No graba nada hasta guardar la
+                                     venta (FR-034/FR-036). Sólo en alta y con permiso (FR-039). --}}
+                                @if (! $venta)
+                                    @can('planificaciones.crear')
+                                        <div class="mt-2" id="planificacion-venta">
+                                            <button type="button" class="btn btn-sm btn-outline-primary" id="btn-agendar-planificacion">
+                                                <i class="fas fa-calendar-plus me-1"></i> Agendar instalación / envío
+                                            </button>
+                                            <div class="d-none border border-success rounded px-2 py-1 bg-success-subtle" id="planificacion-resumen">
+                                                <div class="fw-semibold text-success-emphasis small" id="planificacion-resumen-texto"></div>
+                                                <div class="small">
+                                                    <a href="#" id="btn-editar-planificacion-venta" class="me-2"><i class="fas fa-pencil-alt me-1"></i>Editar</a>
+                                                    <a href="#" id="btn-quitar-planificacion-venta" class="text-danger"><i class="fas fa-times me-1"></i>Quitar</a>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    @endcan
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -191,6 +210,11 @@
 @include('productos._modal_ver')
 @include('productos._modal_listas')
 @include('productos._modal_tipos')
+@if (! $venta)
+    @can('planificaciones.crear')
+        @include('planificaciones._modal')
+    @endcan
+@endif
 @endsection
 
 @php
@@ -199,7 +223,7 @@
     $datosItems = ($venta?->items ?? $presupuestoOrigen?->items ?? collect())->map(fn ($i) => $i->only(['producto_id', 'descripcion', 'cantidad', 'precio_unitario', 'descuento_pct', 'iva_pct']))->values();
     $datosConceptos = ($venta?->conceptos ?? $presupuestoOrigen?->conceptos ?? collect())->map(fn ($c) => $c->only(['tipo', 'concepto', 'monto']))->values();
     $datosEtiquetas = ($venta?->etiquetas ?? $presupuestoOrigen?->etiquetas ?? collect())->pluck('nombre');
-    $datosCliente = $clienteOrigen ? ['id' => $clienteOrigen->id, 'nombre' => $clienteOrigen->nombre] : null;
+    $datosCliente = $clienteOrigen ? ['id' => $clienteOrigen->id, 'nombre' => $clienteOrigen->nombre, 'domicilio' => $clienteOrigen->domicilio] : null;
     // Conversión desde Presupuesto: el presupuesto no guarda tipo de comprobante, así que la venta
     // toma el que corresponde al cliente (A para Responsable Inscripto), igual que al elegirlo a mano
     // en el select. Sin esto quedaba la B del HTML.
@@ -276,5 +300,35 @@
         proveedores: @json($proveedores->map(fn ($p) => ['id' => $p->id, 'nombre' => $p->nombre])),
     };
 </script>
+@if (! $venta)
+    @can('planificaciones.crear')
+        <script>
+            // Spec 107 US6: config del modal de planificación reutilizado en modo borrador. Sin
+            // `ventaId` (la venta todavía no existe) ni `opcionesVentas` (el selector de ventas se oculta).
+            window.PlanificacionesConfig = {
+                rutas: {
+                    tecnicosOpciones: "{{ route('tecnicos.opciones') }}",
+                    tecnicosStore: "{{ route('tecnicos.store') }}",
+                    tecnicosUpdateBase: "{{ url('tecnicos') }}",
+                    tecnicosDestroyBase: "{{ url('tecnicos') }}",
+                    transportistasOpciones: "{{ route('transportistas.opciones') }}",
+                    transportistasStore: "{{ route('transportistas.store') }}",
+                    transportistasUpdateBase: "{{ url('transportistas') }}",
+                    transportistasDestroyBase: "{{ url('transportistas') }}",
+                },
+                permisos: {
+                    tecnicosEditar: @json(auth()->user()->tienePermiso('tecnicos.editar')),
+                    tecnicosEliminar: @json(auth()->user()->tienePermiso('tecnicos.eliminar')),
+                },
+                usuarios: @json(\App\Models\User::orderBy('name')->get(['id', 'name'])),
+            };
+        </script>
+    @endcan
+@endif
 @vite(['resources/js/cliente-modal.js', 'resources/js/producto-modales.js', 'resources/js/ventas.js'])
+@if (! $venta)
+    @can('planificaciones.crear')
+        @vite(['resources/js/planificaciones.js'])
+    @endcan
+@endif
 @endsection

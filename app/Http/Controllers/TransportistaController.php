@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Transportista;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
- * Transportista (spec 064): sólo alta al vuelo desde el remito, sin pantalla de ABM propia
- * (FR-021, FR-022, FR-023 — decisión de alcance).
+ * Transportista (spec 064, alta al vuelo; editar/eliminar agregados en spec 108 para el select
+ * gestionable del modal de Planificación — mismo patrón que Vendedor/Técnico, sin pantalla de
+ * ABM propia todavía).
  */
 class TransportistaController extends Controller
 {
@@ -38,5 +40,33 @@ class TransportistaController extends Controller
             'mensaje' => 'Transportista creado correctamente.',
             'transportista' => $transportista,
         ], 201);
+    }
+
+    public function update(Request $request, Transportista $transportista): JsonResponse
+    {
+        $datos = $request->validate([
+            'nombre' => ['required', 'string', 'max:255', Rule::unique('transportistas', 'nombre')->ignore($transportista->id)],
+        ]);
+
+        $transportista->update(['nombre' => $datos['nombre']]);
+
+        return response()->json(['ok' => true, 'mensaje' => 'Transportista renombrado.', 'transportista' => $transportista]);
+    }
+
+    public function destroy(Transportista $transportista): JsonResponse
+    {
+        $remitos = $transportista->remitos()->count();
+        $planificaciones = $transportista->planificaciones()->count();
+
+        if ($remitos > 0 || $planificaciones > 0) {
+            return response()->json([
+                'ok' => false,
+                'mensaje' => 'No se puede eliminar: está en uso en remitos o planificaciones.',
+            ], 409);
+        }
+
+        $transportista->delete();
+
+        return response()->json(['ok' => true, 'mensaje' => 'Transportista eliminado.']);
     }
 }

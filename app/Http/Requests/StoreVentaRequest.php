@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Planificacion\ReglasPlanificacion;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -71,6 +72,40 @@ class StoreVentaRequest extends FormRequest
             'conceptos.*.tipo' => 'required_with:conceptos|in:percepcion,impuesto_interno,interes',
             'conceptos.*.concepto' => 'required_with:conceptos|string|max:255',
             'conceptos.*.monto' => 'required_with:conceptos|numeric',
+            // Spec 107 US6: planificación opcional cargada desde el modal de Nueva Venta. Mismas
+            // reglas que el alta normal (ReglasPlanificacion); sin `venta_ids` ni `estado`: se asocia
+            // sólo a esta venta y arranca pendiente. Si no valida, no se guarda la venta (FR-036).
+            'planificacion' => 'nullable|array',
+        ] + ReglasPlanificacion::alta('planificacion.');
+    }
+
+    /**
+     * Nombres legibles para los errores del bloque `planificacion` (spec 107 US6): sin esto el
+     * mensaje decía "El campo planificacion.hora no corresponde al formato H:i".
+     *
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'planificacion' => 'planificación',
+            'planificacion.tipo' => 'tipo de la planificación',
+            'planificacion.fecha' => 'fecha de la planificación',
+            'planificacion.hora' => 'hora de la planificación',
+            'planificacion.direccion' => 'dirección de la planificación',
+            'planificacion.notas' => 'notas de la planificación',
+            'planificacion.tecnico_id' => 'técnico',
+            'planificacion.transportista_id' => 'transportista',
+            'planificacion.transportista_nombre' => 'transportista',
+            'planificacion.responsable_id' => 'responsable',
+        ];
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'planificacion.hora.date_format' => 'La hora de la planificación tiene que ser HH:MM, por ejemplo 09:30.',
         ];
     }
 
@@ -78,6 +113,13 @@ class StoreVentaRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator) {
+            // FR-039: el botón sólo se muestra con `planificaciones.crear`; acá se cierra el camino
+            // para un request armado a mano. Se rechaza la venta entera en vez de descartar el bloque
+            // en silencio: el usuario creería que quedó agendado.
+            if ($this->filled('planificacion') && ! $this->user()?->tienePermiso('planificaciones.crear')) {
+                $validator->errors()->add('planificacion', 'No tenés permiso para crear planificaciones.');
+            }
+
             if ($this->input('descuento_general_tipo') !== 'monto') {
                 return;
             }

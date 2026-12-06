@@ -79,7 +79,7 @@ class ClienteController extends Controller
             ->orderBy('nombre')
             ->limit(50)
             ->with('condicionIva:id,codigo_afip')
-            ->get(['id', 'nombre', 'categoria_id', 'lista_precio_id', 'descuento_general_pct', 'tipo_comprobante_defecto', 'condicion_iva_id']);
+            ->get(['id', 'nombre', 'categoria_id', 'lista_precio_id', 'descuento_general_pct', 'tipo_comprobante_defecto', 'condicion_iva_id', 'domicilio']);
 
         // Saldo de cuenta corriente junto al nombre (spec 072, FR-014): el vendedor se entera de
         // que el cliente tiene saldo a favor en la pantalla donde carga la venta, sin ir a
@@ -96,6 +96,9 @@ class ClienteController extends Controller
                 'lista_precio_id' => $c->lista_precio_id,
                 'descuento_general_pct' => $c->descuento_general_pct !== null ? (float) $c->descuento_general_pct : null,
                 'tipo_comprobante_defecto' => $c->tipoComprobanteQueCorresponde(),
+                // Spec 107 US6: precarga de la dirección del modal "Agendar instalación / envío" de
+                // Nueva Venta (FR-035).
+                'domicilio' => $c->domicilio,
                 // Negativo = saldo a favor del cliente; positivo = deuda.
                 'saldo' => round($saldos[$c->id] ?? 0.0, 2),
             ]);

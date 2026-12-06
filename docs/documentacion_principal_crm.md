@@ -738,9 +738,9 @@ Otros Ingresos y Abonos son independientes.
   Desde, Servicio Desde/Hasta, y dos selectores de rango de fecha en el header (Emisión/Vencimiento,
   con presets Hoy/Ayer/Última Semana/Mes actual/Mes anterior/Últimos 30 días/Año actual/Desde-Hasta).
   "Usuario" requirió columna nueva `ventas.creado_por_id` (ver modelo_datos.md §ventas) — distinta de
-  `vendedor_id`, confirmando la nota ya registrada ahí. **Transportista queda pendiente**: no existe
-  tabla/columna propia en el CRM para transportistas; el campo se muestra deshabilitado en el panel
-  hasta que se releve y modele esa entidad en un spec propio.
+  `vendedor_id`, confirmando la nota ya registrada ahí. **Transportista ya no está pendiente**: existe
+  desde spec 064 (`transportistas`, ver §3.6bis Remitos) y se reutiliza tal cual en Planificaciones
+  (§3.6ter).
 - **Depósito (spec 049, 06/08/2026)**: el formulario "Nueva Venta"/"Editar Venta" suma un campo
   Depósito obligatorio (Select2, catálogo de depósitos activos), que determina de qué depósito se
   descuenta el stock de la operación — antes siempre se usaba, sin poder elegirlo, el mismo
@@ -1957,6 +1957,162 @@ transportista y a qué domicilio. Aplica a **Ventas y Compras**. Relevado con ca
 
 *Fuente(s): `docs/Contagram-Informe-Remitos.md` + `docs/capturas/Capturas-Remitos/` (12 capturas) ·
 [Remitos](https://help.contagram.com/es/articles/1319079-remitos) · `specs/064-modulo-remitos/`*
+
+### 3.6ter Planificaciones (Instalación / Envío) — implementado (spec 107, 19/09/2026); Calendario implementado (spec 108, 19/09/2026)
+
+> **Cambio de política, 19/09/2026**: a partir de esta sección, funcionalidad nueva que no tenga
+> equivalente relevado en Contagram **deja de exigir fidelidad estructural a capturas reales**. El
+> principio rector (§ inicial del CLAUDE.md) sigue vigente para todo módulo que sí tiene contraparte
+> en Contagram (Ventas, Compras, Remitos, Tesorería, etc.): ahí la estructura de pantalla sigue
+> debiendo calcar el informe correspondiente. Pero de acá en adelante el negocio puede pedir
+> funcionalidad agregada, propia, sin que exista un `docs/informe_contagram_*.md` que la respalde —
+> se diseña con criterio propio y se documenta como tal, sin buscar (ni fingir) un origen en Contagram.
+> Planificaciones y Calendario son el primer caso bajo esta política.
+
+**Qué resuelve**: una Venta suele ir acompañada de una instalación y/o un envío físico, cada uno con
+su propia fecha, responsable y logística — distinto del Remito (que es el documento de entrega de
+mercadería) y de la Venta en sí. Se modela como una entidad **Planificación** (evento), asociable a
+una Venta pero no obligatoriamente.
+
+**Decisiones de alcance (confirmadas con el usuario, 19/09/2026)**:
+
+- **Relación con Venta: muchos a muchos, opcional** (decisión del usuario, 19/09/2026). Una
+  Planificación puede tener **cero, una o varias** Ventas, y una Venta puede tener varias
+  Planificaciones (ej. un envío y una instalación). El caso que lo motiva: un reparto entrega cinco
+  ventas en la misma vuelta — es **un** evento con cinco ventas, no cinco eventos. Se crea desde el
+  detalle de una Venta (sección análoga a Cobranzas/Remitos: tabla con Id · Fecha · Tipo · Estado ·
+  acciones) o suelta desde el Calendario (ej. una visita comercial). Tabla pivote
+  `planificacion_venta`, ver `modelo_datos.md`.
+- **Dirección**: se precarga con el domicilio del cliente **sólo si hay exactamente una venta
+  asociada**; con varias no hay un único domicilio correcto y queda a cargo del usuario. Editarla
+  nunca altera la ficha del cliente (mismo criterio que `remitos.domicilio_entrega`).
+- **No es un Remito y no mueve stock.** El Remito es el documento imprimible de entrega (con ítems y
+  cantidades); la Planificación es el evento agendado (cuándo, quién, dónde). Un envío planificado
+  **no** genera ni reclama un Remito en esta spec. Sin CAE, sin ARCA, sin importes.
+- **Tipo**: Instalación, Envío, u Otro.
+- **Estado**: Pendiente / Realizada / Cancelada. Las transiciones son **libres en cualquier
+  dirección** (no es una máquina de una sola vía): se puede volver de Realizada a Pendiente.
+- **Responsable/asignado**: usuario del sistema a cargo del evento (`responsable_id`, FK a `users`),
+  distinto del Técnico que ejecuta el trabajo.
+- **Dirección/ubicación**: campo propio de la Planificación (puede precargarse del domicilio del
+  cliente pero es editable, mismo criterio que `remitos.domicilio_entrega`).
+- **Coherencia tipo↔asignado**: `instalacion` prohíbe `transportista_id`; `envio` prohíbe
+  `tecnico_id`; `otro` admite ambos. Ambos son siempre opcionales. Se valida en el FormRequest, no
+  con un CHECK de base (el tipo puede cambiar en edición). Sin control de solapamiento de horarios
+  (decisión consciente de alcance).
+- **Técnico** (entidad nueva, tabla `tecnicos`): a diferencia de `transportistas` (spec 064, sólo
+  nombre, alta al vuelo), Técnico es una **entidad completa con ABM propia** — pantalla de
+  administración (`/tecnicos`), con nombre, teléfono, especialidad y baja lógica (`activo`, calco de
+  `Vendedor::scopeActivos()`). Aplica sobre todo a eventos de tipo Instalación. No se puede eliminar
+  un técnico con planificaciones asociadas (409, sugiere desactivar); uno inactivo deja de ofrecerse
+  en eventos nuevos pero las planificaciones históricas lo siguen mostrando.
+- **Transportista**: se **reutiliza** la entidad `transportistas` ya existente (spec 064, ver
+  §3.6bis) para eventos de tipo Envío — no se duplica ni se modifica su estructura.
+- **Selects gestionables inline (spec 108, 19/09/2026)**: los selects de Técnico y Transportista
+  del modal de Planificación siguen el mismo patrón que el select de Vendedor en Venta/Presupuesto
+  (spec 020): catálogo completo cargado en Select2, opción "＋ Crear..." al final, e íconos de
+  lápiz (renombrar) y tacho (eliminar) junto al label, visibles sólo cuando hay algo seleccionado.
+  El alta/edición/borrado se hace sin salir del modal de Planificación ni recargar la página.
+  Técnico respeta los permisos propios de `/tecnicos` (`tecnicos.editar`/`tecnicos.eliminar`) —
+  sin esos permisos, el usuario puede elegir un técnico existente pero no editarlo/eliminarlo desde
+  ahí. Transportista, al no tener ABM propia con permisos separados, queda abierto a cualquiera con
+  `planificaciones.crear` (mismo criterio que Vendedor). Esto agregó `update`/`destroy` a
+  `TransportistaController` (spec 064 sólo tenía alta al vuelo); el borrado se bloquea (409) si el
+  transportista tiene remitos o planificaciones asociadas.
+- **Sin efectos colaterales** (garantía central del módulo, verificada por test): ninguna operación
+  sobre Planificaciones genera movimientos de stock, movimientos de tesorería ni comprobantes
+  fiscales. Por eso, y porque no es documento fiscal ni contable, **no lleva soft delete**: el
+  borrado es físico, con confirmación en el modal.
+- **Pantallas implementadas**: sección "Planificaciones" en el detalle de Venta (junto a Cobranzas y
+  Remitos), con tabla DataTables server-side (columnas Id · Fecha · Tipo · Estado · Responsable ·
+  Dirección · Acciones) y modal compartido de alta/edición; y pantalla de administración de
+  Técnicos (`/tecnicos`, en el menú Base de Datos del sidebar).
+- **Calendario** (implementado, `specs/108-calendario-planificaciones/`): vista sobre las
+  Planificaciones con **FullCalendar v5.5.1** (la carpeta ya registrada del template NexaDash),
+  vistas mes/semana/día en español. Es sólo una **vista**: no agrega tablas ni entidades, lee
+  `planificaciones`/`planificacion_venta`/`tecnicos`/`transportistas` y reutiliza el modal y los
+  endpoints de alta/edición/estado/borrado de la spec 107 (`window.AppPlanificaciones`). Permite
+  además reprogramar arrastrando un evento a otra fecha (con reversión visual si falla el guardado)
+  y filtrar por tipo/estado/técnico/transportista. Colores por tipo, apariencia por estado (el tipo
+  también se lee en el texto del evento, no depende sólo del color). `eventTimeFormat` fuerza
+  siempre HH:MM de 24hs — sin esto, FullCalendar omite los minutos en punto ("8" en vez de "8:00"),
+  ilegible en una agenda de trabajo.
+  - **Editar / Ver** (20/09/2026): al clickear un evento aparece un menú flotante con dos
+    opciones — "Editar" abre el modal de edición ya existente; "Ver" abre un modal de **sólo
+    lectura** con la info completa en tarjetas (fecha, estado, responsable, técnico/transportista
+    con teléfono y especialidad, dirección, notas, y el detalle de cada venta asociada con link a
+    su ficha), pensado para leer de un vistazo sin arriesgarse a tocar un campo por error. Mismo
+    patrón "Ver" agregado al dropdown de acciones de la tabla del detalle de Venta. Endpoint propio
+    `GET planificaciones/{id}/detalle` (etiquetas ya resueltas: `tipo_label`, `estado_label`,
+    `fecha_ar`), distinto contrato del `show()` que sigue sirviendo al formulario de edición.
+
+- **Correcciones de la validación manual en local (05/12/2026)** — encontradas al recorrer el
+  quickstart de la spec 107 en el navegador; los tests no las veían:
+  - **Técnicos no se podían dar de alta, editar ni activar/desactivar** desde `/tecnicos`: 422
+    "El campo Activo debe ser verdadero o falso". `tecnicos.js` mandaba `activo: true/false` y jQuery
+    lo serializa como el texto `"true"`/`"false"`, que la regla `boolean` de Laravel rechaza. Ahora
+    manda 1/0 (test `TecnicoAbmTest::test_alta_edicion_y_estado_aceptan_activo_form_encoded_1_0`).
+  - **Editar una planificación con técnico inactivo lo borraba**: el select sólo carga técnicos
+    activos, así que se abría como "Sin técnico" y al guardar `tecnico_id` quedaba `NULL`. Ahora
+    `GET planificaciones/{id}` devuelve el `tecnico`/`transportista` asignados y el formulario lo
+    muestra como "Nombre (inactivo)" sólo para esa edición; en altas nuevas no se ofrece.
+  - **Dirección en repartos**: al sumar ventas quedaba el domicilio del primer cliente, y desde el
+    Calendario nunca precargaba. Ahora la regla (una venta ⇒ su domicilio; varias ⇒ vacía) se aplica
+    cada vez que cambian las ventas, desde cualquier pantalla (`opciones-ventas` devuelve
+    `cliente_domicilio`), y nunca pisa una dirección escrita a mano.
+  - **Hora**: pasa de `<input type="time">` (mostraba a.m./p.m. según el navegador) a texto `HH:MM`
+    24 h que acepta "9", "930" o "9:30". Select2 de ventas en castellano y se reabre tras elegir una
+    (carga en lote, regla 5). La pivote `planificacion_venta` ahora graba sus timestamps.
+  - **Contraste del Calendario** (pedido de la clienta: usuarios mayores se confundían con los grises
+    del template): líneas de la grilla, encabezados de día y números en oscuro, días de otro mes
+    apagados, hoy con borde y número en círculo, botones con borde visible, eventos en negrita con
+    colores más oscuros (Instalación `#1d4ed8`, Envío `#c2410c`, Otro pasa de gris a violeta
+    `#6d28d9`) y una **leyenda de colores** arriba de la grilla. Todo acotado a `#calendario-grilla`
+    en `contagram-custom.css`.
+- **Estado a un clic y con el verbo de lo que pasó (05/12/2026, pedido del usuario)**: completar o
+  cancelar no puede requerir entrar a Editar. **Todo menú de acciones** ofrece las acciones de
+  estado según tipo y estado actual: la tabla del detalle de Venta, el menú flotante del evento en el
+  Calendario y el modal "Ver". El verbo depende del tipo: **"Marcar como enviado"** (Envío),
+  **"Marcar como instalado"** (Instalación), **"Marcar como realizado"** (Otro), más **"Cancelar"** y
+  **"Volver a pendiente"** cuando corresponden. La etiqueta del estado realizado también se adapta
+  ("Enviado" / "Instalado" / "Realizada") vía `Planificacion::etiquetaEstado()`, única fuente para
+  tabla, Calendario y "Ver"; en la base el valor sigue siendo `realizada` (filtros sin cambios).
+  No se registra la fecha real de realización (la fecha de la planificación es la agendada).
+- **Calendario: indicador de carga y filtros plegables (05/12/2026, pedido del usuario)**: al
+  cambiar de mes/semana/día o de filtro la grilla queda tapada con "Cargando planificaciones…"
+  hasta que llegan los eventos (callback `loading` de FullCalendar) — antes se veía vacía y parecía
+  que no había nada agendado. El panel de filtros queda **oculto por defecto** y se abre con el
+  botón **"Filtros"** junto a "Nueva Planificación", con un contador de filtros aplicados para que no
+  queden escondidos; abierto/cerrado se recuerda por navegador. El menú flotante del evento también
+  pasa a texto oscuro.
+- **Recorrido con clics reales en el navegador (05/12/2026)** — encontró y corrigió tres detalles:
+  - **Filtros del Calendario vacíos al abrirlos**: Select2 calcula el ancho del buscador al
+    inicializarse; con el panel plegado daba 0 y no se veía el "Todos los …". Ahora se recalcula al
+    abrir el panel (y al cargar la página con el panel recordado como abierto).
+  - **✓ de realizado invisible en vista Mes**: el título del evento se corta con "…" y el ✓ estaba al
+    final; ahora va adelante del título.
+  - **Columna "Asignado / Responsable" en la tabla del detalle de Venta** (pedido del usuario): antes
+    mostraba sólo el responsable y una instalación con técnico se veía "-". Ahora muestra arriba el
+    técnico o transportista (con ícono de herramienta o camión) y abajo, en chico, el responsable.
+  - **"Creada el …" del modal Ver mostraba la hora en UTC** (3 h adelantada): ahora usa la hora
+    argentina (`->local()`), como el resto de la app.
+- **Planificar desde la emisión de la Venta (US6, implementado 05/12/2026)**: en **Nueva Venta**, un único botón "Agendar instalación / envío" **debajo de
+  Métodos de Envío** (pedido explícito: la pantalla de venta está saturada y los usuarios ya la
+  dominan, no se agregan campos). Abre el mismo modal de planificación sin "Ventas asociadas" ni
+  "Estado"; confirmar **no graba**: el botón pasa a mostrar un resumen con Editar/Quitar. La
+  planificación se crea **al guardar la venta (Guardar o Cobrar), en la misma transacción**: o se
+  graban las dos o ninguna; si la planificación no valida, la venta no se guarda y el modal se
+  reabre con el error. Sin usar el botón, la venta se emite igual que siempre. No está en Editar
+  Venta (ahí se usa la sección del detalle). Requiere `planificaciones.crear`. Contrato: bloque
+  opcional `planificacion[...]` en `POST ventas` (ver `specs/107-planificaciones-ventas/contracts/`).
+  Implementación: la regla de alta vive en un solo lugar para los dos caminos
+  (`App\Services\Planificaciones\CrearPlanificacion` + `ReglasPlanificacion::alta($prefijo)`);
+  `clientes/opciones` devuelve `domicilio` para la precarga. El modal se reutiliza en modo borrador
+  (`AppPlanificaciones.abrirBorrador`); de paso, su inicialización dejó de depender de la ruta del
+  listado (`rutas.data`), que Nueva Venta no tiene.
+
+Detalle completo de campos, reglas y contratos de API en `specs/107-planificaciones-ventas/` y
+`specs/108-calendario-planificaciones/` (ambas specs implementadas).
 
 ### 3.7 Módulo Tesorería (implementado — spec 007)
 

@@ -113,6 +113,20 @@ class PermisoSeeder extends Seeder
             'auditoria' => [
                 'ver' => 'Ver el registro de Auditoría (log de operaciones)',
             ],
+            // Spec 107: planificación de trabajo físico (instalaciones/envíos) sobre Ventas, y
+            // padrón propio de Técnicos.
+            'planificaciones' => [
+                'ver' => 'Ver planificaciones',
+                'crear' => 'Crear planificaciones',
+                'editar' => 'Editar planificaciones',
+                'eliminar' => 'Eliminar planificaciones',
+            ],
+            'tecnicos' => [
+                'ver' => 'Ver técnicos',
+                'crear' => 'Crear técnicos',
+                'editar' => 'Editar técnicos',
+                'eliminar' => 'Eliminar técnicos',
+            ],
         ];
 
         foreach ($catalogo as $modulo => $acciones) {

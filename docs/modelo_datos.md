@@ -705,6 +705,52 @@ texto libre por línea), cantidad (decimal(14,3), > 0).
 CUIT, patente ni contacto). Reutilizable entre remitos; un nombre existente se reutiliza en vez de
 duplicarse. Sin pantalla de ABM: sólo alta al vuelo desde el formulario del remito.
 
+**Ampliado por spec 107**: se le agrega la relación `hasMany(Planificacion)` para eventos de tipo
+Envío. **La estructura de la tabla no cambia** — se reutiliza tal cual, no se duplica en una entidad
+nueva.
+
+### `tecnicos`
+**Nueva en spec 107.** Persona que ejecuta instalaciones. A diferencia de `transportistas` (sólo
+nombre, alta al vuelo), es una entidad con **ABM propio**: id, nombre (string, obligatorio), telefono
+(string, nullable), especialidad (string, nullable), activo (boolean, default true), timestamps.
+
+- **`activo` en vez de borrado**: un técnico que deja de trabajar se marca inactivo; deja de
+  ofrecerse en planificaciones nuevas pero las históricas que lo referencian lo siguen mostrando.
+- **No se puede eliminar** un técnico con planificaciones asociadas (mismo criterio que una cuenta
+  de tesorería con operaciones, §11 del doc principal).
+
+### `planificaciones`
+**Nueva en spec 107.** Evento de trabajo agendado (instalación, envío u otro) — **no es fiscal, no
+mueve stock, no es un remito**. Campos: id, tipo (enum `instalacion`/`envio`/`otro`), fecha (date),
+hora (time, **nullable** — un evento puede estar agendado sin horario), estado (enum
+`pendiente`/`realizada`/`cancelada`, default `pendiente`), direccion (string, nullable — snapshot
+editable, no altera la ficha del cliente), notas (text, nullable), tecnico_id (FK → `tecnicos`,
+nullable), transportista_id (FK → `transportistas`, nullable), responsable_id (FK → `users`,
+nullable — quien coordina, distinto del técnico que ejecuta), creado_por_id (FK → `users`, nullable
+— auditoría), timestamps.
+
+- **Sin soft delete**: no es documento fiscal ni contable, así que el principio III de la
+  constitución no la alcanza. Borrado físico con confirmación del usuario.
+- **Los estados son libres en cualquier dirección** (no es una máquina de estados de una sola vía).
+- **Sin control de solapamiento**: un técnico puede tener dos eventos a la misma hora. Decisión
+  consciente de alcance, no omisión.
+
+### `planificacion_venta`
+**Nueva en spec 107.** Tabla pivote de la relación **muchos a muchos** entre `planificaciones` y
+`ventas`: id, planificacion_id (FK → `planificaciones`, cascade on delete), venta_id (FK → `ventas`,
+cascade on delete), índice único `(planificacion_id, venta_id)`, timestamps (las relaciones
+`belongsToMany` usan `->withTimestamps()` desde 05/12/2026; antes quedaban `NULL`).
+
+**Por qué muchos a muchos y no una FK simple** (decisión del usuario, 19/09/2026): un reparto entrega
+varias ventas en la misma vuelta — se registra como **un** evento con N ventas, no como N eventos. Y
+una venta puede tener varias planificaciones (un envío y una instalación). La dirección de la
+planificación **sólo se precarga cuando hay exactamente una venta asociada**; con varias no hay un
+único domicilio correcto.
+
+**Alta desde la emisión de la Venta (spec 107 US6, 05/12/2026)**: sin cambios de esquema. Si
+`POST ventas` trae el bloque opcional `planificacion`, la fila de `planificaciones` y su fila en esta
+pivote se crean en la **misma transacción** que la venta.
+
 ### `otros_ingresos`
 id, fecha (date), monto (decimal(14,2)), categoria_id (FK → categorias, tipo=`ingreso` — el enum de
 `categorias.tipo` ya contempla este valor, ver §2), cuenta_tesoreria_id (FK → `cuentas_tesoreria`,

@@ -1385,3 +1385,185 @@ tr.cuenta-orden-placeholder {
     min-width: 400px;
     max-width: 400px;
 }
+
+/* --------------------------------------------------------------------------
+ * Calendario de Planificaciones (spec 108, FR-004, research.md Decisión 6):
+ * el TIPO determina el color del evento (categoría primaria: qué trabajo
+ * es), el ESTADO modifica su apariencia (modificador: en qué situación
+ * está). El color nunca es el único portador de la información — el tipo
+ * también se lee en el texto del evento (ver CalendarioController::aEvento).
+ * ------------------------------------------------------------------------ */
+/* En vista Mes, un evento con hora (allDay:false) se dibuja como
+ * `.fc-daygrid-dot-event` (punto + hora + título) en vez de barra sólida, y esa
+ * clase del template NO fija color de texto — hereda el color oscuro de la
+ * página y queda ilegible sobre el `background-color` de abajo. Se fuerza acá
+ * texto blanco en todos los sub-elementos, para los tres tipos de evento
+ * (barra sólida en Semana/Día, punto en Mes). */
+.evt-instalacion,
+.evt-envio,
+.evt-otro {
+    color: #fff;
+}
+.evt-instalacion .fc-event-title,
+.evt-instalacion .fc-event-time,
+.evt-envio .fc-event-title,
+.evt-envio .fc-event-time,
+.evt-otro .fc-event-title,
+.evt-otro .fc-event-time {
+    color: #fff;
+}
+.evt-instalacion {
+    background-color: #1d4ed8;
+    border-color: #1d4ed8;
+}
+.evt-instalacion .fc-daygrid-event-dot {
+    border-color: #1d4ed8;
+}
+.evt-envio {
+    background-color: #c2410c;
+    border-color: #c2410c;
+}
+.evt-envio .fc-daygrid-event-dot {
+    border-color: #c2410c;
+}
+.evt-otro {
+    background-color: #6d28d9;
+    border-color: #6d28d9;
+}
+.evt-otro .fc-daygrid-event-dot {
+    border-color: #6d28d9;
+}
+/* El hover de `.fc-daygrid-dot-event` (vista Mes) pinta un `background` gris
+ * propio por encima del `background-color` de arriba, apagando el color del
+ * tipo y dejando el texto blanco sin contraste (se ve gris sobre gris). Se
+ * repite acá el mismo color de cada tipo (no alcanza con `inherit`: el padre
+ * de un `.fc-daygrid-dot-event` no tiene ese fondo, así que heredaría blanco)
+ * para que el evento siga siendo reconocible al pasar el mouse. */
+.evt-instalacion.fc-daygrid-dot-event:hover {
+    background-color: #1d4ed8;
+}
+.evt-envio.fc-daygrid-dot-event:hover {
+    background-color: #c2410c;
+}
+.evt-otro.fc-daygrid-dot-event:hover {
+    background-color: #6d28d9;
+}
+.evt-realizada {
+    opacity: 0.85;
+}
+.evt-realizada .fc-event-title::before {
+    /* Antes del título y no después: en vista Mes el título se corta con "…" y el ✓ del
+     * final quedaba oculto, así que lo realizado sólo se distinguía por la opacidad. */
+    content: '✓ ';
+    font-weight: 800;
+}
+.evt-cancelada {
+    opacity: 0.45;
+    text-decoration: line-through;
+}
+
+/* Contraste de la grilla del Calendario (05/12/2026, pedido de la clienta: usuarios
+ * mayores que se confundían con los grises lavados del template). El template pinta
+ * bordes #ebedf3, encabezados de día y botones #b5b5c3 sobre blanco: casi invisibles.
+ * Se mantiene el fondo blanco, pero con líneas, números y encabezados oscuros, el día
+ * de hoy marcado fuerte y los días de otro mes claramente apagados. Acotado a
+ * #calendario-grilla para no tocar otros FullCalendar del template. */
+#calendario-grilla {
+    --fc-border-color: #aeb6c2;
+    --fc-today-bg-color: #fff3bf;
+    --fc-neutral-bg-color: #eef1f5;
+}
+/* `#calendario-grilla` ES el `.fc-theme-standard` (FullCalendar pone la clase en el
+ * contenedor), así que el selector va sin espacio descendiente. */
+#calendario-grilla td,
+#calendario-grilla th,
+#calendario-grilla .fc-scrollgrid {
+    border-color: #aeb6c2 !important;
+}
+/* Encabezado de los días (lun, mar, ...): banda gris oscura de fondo, texto negro. */
+#calendario-grilla .fc-col-header-cell {
+    background-color: #e2e8f0;
+    color: #111827;
+    font-weight: 700;
+    text-transform: capitalize;
+}
+#calendario-grilla .fc-col-header-cell-cushion {
+    color: #111827;
+}
+/* Números de día: negros y en negrita (antes gris claro). */
+#calendario-grilla .fc-daygrid-day-number {
+    color: #111827;
+    font-weight: 700;
+    font-size: 1rem;
+}
+/* Días del mes anterior/siguiente: fondo gris y número tenue, para que no se
+ * confundan con los del mes que se está mirando. */
+#calendario-grilla .fc-day-other {
+    background-color: #f1f3f6;
+}
+#calendario-grilla .fc-day-other .fc-daygrid-day-number {
+    color: #8a94a3;
+    font-weight: 500;
+}
+/* Hoy: fondo amarillo más marcado, borde y número en un círculo oscuro. */
+#calendario-grilla .fc-day-today {
+    background-color: #fff3bf !important;
+    box-shadow: inset 0 0 0 2px #d97706;
+}
+#calendario-grilla .fc-day-today .fc-daygrid-day-number {
+    background-color: #111827;
+    color: #fff;
+    border-radius: 999px;
+    min-width: 1.9rem;
+    text-align: center;
+    margin: 2px;
+    padding: 2px 6px;
+}
+/* Vistas Semana/Día: etiquetas de hora y líneas de media hora visibles. */
+#calendario-grilla .fc-timegrid-slot-label-cushion,
+#calendario-grilla .fc-timegrid-axis-cushion {
+    color: #1f2937;
+    font-weight: 600;
+}
+#calendario-grilla .fc-timegrid-slot-minor {
+    border-top-style: dashed;
+    border-top-color: #cfd5dd;
+}
+/* Título del período y botones (flechas, Semana/Día): el template los dibuja
+ * #b5b5c3 sin fondo; se pasan a texto oscuro con borde visible. */
+#calendario-grilla .fc-toolbar-title {
+    color: #111827;
+    font-weight: 700;
+}
+#calendario-grilla .fc .fc-button-group > .fc-button,
+#calendario-grilla .fc-button-group > .fc-button {
+    color: #1f2937;
+    background: #fff;
+    border: 1px solid #8a94a3;
+    font-weight: 600;
+}
+#calendario-grilla .fc-button-group > .fc-button:hover,
+#calendario-grilla .fc-button-group > .fc-button:focus,
+#calendario-grilla .fc-button-group > .fc-button.fc-button-active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+}
+/* Eventos: un poco más grandes y en negrita, con separación entre uno y otro. */
+#calendario-grilla .fc-event {
+    font-weight: 600;
+    font-size: .85rem;
+    margin-bottom: 2px;
+}
+
+/* Menú flotante del evento del Calendario (Editar / Ver / acciones de estado): el
+ * `.dropdown-item` del template es gris #6f767e, poco legible para los usuarios
+ * (05/12/2026). Texto oscuro y un poco más grande; las acciones de estado mantienen
+ * su color (verde completar, naranja cancelar) vía las clases text-*. */
+#menu-evento-planificacion .dropdown-item {
+    color: #1f2937;
+    font-size: .95rem;
+    padding: .5rem 1rem;
+}
+#menu-evento-planificacion .dropdown-item.text-success { color: #15803d !important; }
+#menu-evento-planificacion .dropdown-item.text-warning { color: #b45309 !important; }

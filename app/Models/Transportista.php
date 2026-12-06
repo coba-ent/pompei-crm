@@ -16,4 +16,10 @@ class Transportista extends Model
     {
         return $this->hasMany(Remito::class);
     }
+
+    /** Spec 107: sin modificar la estructura de esta tabla (FR-022). */
+    public function planificaciones(): HasMany
+    {
+        return $this->hasMany(Planificacion::class);
+    }
 }

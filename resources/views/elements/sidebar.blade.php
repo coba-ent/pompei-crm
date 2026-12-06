@@ -16,6 +16,18 @@
 						</div>
 						<span class="nav-text">Inicio</span>
 					</a></li>
+						{{-- Calendario (spec 108): vista sobre las Planificaciones de la 107. Link único
+						     (no submenú) porque es una sola pantalla, igual que Inicio. --}}
+						@can('planificaciones.ver')
+							<li><a href="{{ route('calendario.index') }}">
+								<div class="menu-icon">
+									<svg width="24" height="24" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+										<path d="M3.5 0a.5.5 0 0 1 .5.5V1h8V.5a.5.5 0 0 1 1 0V1h1a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2h1V.5a.5.5 0 0 1 .5-.5zM1 4v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V4H1z" fill="#6F767E" />
+									</svg>
+								</div>
+								<span class="nav-text">Calendario</span>
+							</a></li>
+						@endcan
 						{{-- Módulo Mensajería oculto a propósito (desactivado + webhook de ML desconectado, ver
 						     MercadoLibreMensajeriaWebhookController::recibir). Reactivar: sacar este @if(false)
 						     y volver a dejar el @can('mensajeria.ver') solo. --}}
@@ -141,6 +153,12 @@
 								<li class="d-flex align-items-center">
 										<a href="{{ route('productos.index') }}" class="flex-grow-1">Productos &amp; Servicios</a>
 										<a href="{{ route('productos.index', ['crear' => 1]) }}" class="menu-crear-btn" title="Crear nuevo"><i class="fas fa-plus-circle"></i></a>
+									</li>
+							@endcan
+							{{-- Spec 107: padrón propio de Técnicos (instalaciones), ABM aparte de Transportista. --}}
+							@can('tecnicos.ver')
+								<li class="d-flex align-items-center">
+										<a href="{{ route('tecnicos.index') }}" class="flex-grow-1">Técnicos</a>
 									</li>
 							@endcan
 						</ul>

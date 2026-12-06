@@ -278,6 +278,34 @@
             </div>
         </div>
 
+        {{-- Planificaciones (spec 107): DataTables server-side, NO @forelse estático como Remitos
+             (research.md Decisión 5). Modal compartido incluido una sola vez más abajo. --}}
+        @can('planificaciones.ver')
+        <div class="card mb-3" id="planificaciones">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h5 class="mb-0">Planificaciones</h5>
+                    @can('planificaciones.crear')
+                        <button type="button" class="btn btn-sm btn-success" id="btn-nueva-planificacion">
+                            <i class="fas fa-plus me-1"></i> Nueva Planificación
+                        </button>
+                    @endcan
+                </div>
+                <div class="table-responsive">
+                    <table id="tabla-planificaciones" class="table table-sm" data-venta-id="{{ $venta->id }}" style="width:100%">
+                        <thead>
+                            <tr>
+                                <th>Id</th><th>Fecha</th><th>Tipo</th><th>Estado</th>
+                                <th>Asignado / Responsable</th><th>Dirección</th><th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        @endcan
+
         {{-- Remitos (spec 064, FR-013, FR-026) --}}
         <div class="card mb-3" id="remitos">
             <div class="card-body">
@@ -573,6 +601,35 @@
         pdf: "{{ route('ventas.pdf', $venta) }}",
         ticket: "{{ route('ventas.ticket', $venta) }}",
     });
+    @can('planificaciones.ver')
+    window.PlanificacionesConfig = {
+        rutas: {
+            data: "{{ route('planificaciones.data') }}",
+            store: "{{ route('planificaciones.store') }}",
+            base: "{{ url('planificaciones') }}",
+            opcionesVentas: "{{ route('planificaciones.opcionesVentas') }}",
+            tecnicosOpciones: "{{ route('tecnicos.opciones') }}",
+            tecnicosStore: "{{ route('tecnicos.store') }}",
+            tecnicosUpdateBase: "{{ url('tecnicos') }}",
+            tecnicosDestroyBase: "{{ url('tecnicos') }}",
+            transportistasOpciones: "{{ route('transportistas.opciones') }}",
+            transportistasStore: "{{ route('transportistas.store') }}",
+            transportistasUpdateBase: "{{ url('transportistas') }}",
+            transportistasDestroyBase: "{{ url('transportistas') }}",
+        },
+        permisos: {
+            tecnicosEditar: @json(auth()->user()->tienePermiso('tecnicos.editar')),
+            tecnicosEliminar: @json(auth()->user()->tienePermiso('tecnicos.eliminar')),
+        },
+        ventaId: {{ $venta->id }},
+        clienteDomicilio: @json(optional($venta->cliente)->domicilio),
+        usuarios: @json(\App\Models\User::orderBy('name')->get(['id', 'name'])),
+    };
+    @endcan
 </script>
 @vite(['resources/js/ventas.js'])
+@can('planificaciones.ver')
+    @include('planificaciones._modal')
+    @vite(['resources/js/planificaciones.js'])
+@endcan
 @endsection

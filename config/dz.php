@@ -349,6 +349,44 @@ return [
 				'js/custom.js',
 			],
 		],
+		// spec 107 — Técnicos: ABM propio con DataTables server-side + Select2 (dropdownParent
+		// en modal) + Toastr.
+		'tecnicos' => [
+			'title' => 'Técnicos',
+			'css' => [
+				'vendor/datatables/css/jquery.dataTables.min.css',
+				'vendor/datatables/css/buttons.dataTables.min.css',
+				'vendor/toastr/css/toastr.min.css',
+				'vendor/select2/css/select2.min.css',
+			],
+			'js' => [
+				'vendor/datatables/js/jquery.dataTables.min.js',
+				'vendor/datatables/js/dataTables.buttons.min.js',
+				'vendor/datatables/js/buttons.colVis.min.js',
+				'vendor/toastr/js/toastr.min.js',
+				'vendor/select2/js/select2.full.min.js',
+				'js/custom.js',
+			],
+		],
+		// spec 108 — Calendario de Planificaciones: FullCalendar v5.5.1 (la carpeta registrada
+		// del template, `vendor/fullcalendar`, ver research.md Decisión 1) + locale español +
+		// Select2 (filtros y modal reutilizado de la 107) + Toastr.
+		'calendario' => [
+			'title' => 'Calendario',
+			'css' => [
+				'vendor/fullcalendar/css/main.min.css',
+				'vendor/select2/css/select2.min.css',
+				'vendor/toastr/css/toastr.min.css',
+			],
+			'js' => [
+				'vendor/moment/moment.min.js',
+				'vendor/fullcalendar/js/main.min.js',
+				'vendor/fullcalendar/lib/locales/es.js',
+				'vendor/select2/js/select2.full.min.js',
+				'vendor/toastr/js/toastr.min.js',
+				'js/custom.js',
+			],
+		],
 		// spec 073 — panel de Monitoreo. Sin Select2 ni daterangepicker: no tiene selects
 		// dinámicos ni filtros por fecha.
 		'monitoreo' => [

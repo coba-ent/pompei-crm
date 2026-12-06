@@ -1,0 +1,132 @@
+{{-- Calendario de Planificaciones (spec 108): grilla FullCalendar sobre las Planificaciones de la
+     spec 107. Reutiliza el modal de alta/edición de la 107 vía `window.AppPlanificaciones`
+     (CLAUDE.md reglas 2, 3, 5, 6). No hay tabla: la regla de DataTables no aplica a este tipo de
+     pantalla (ver plan.md, nota sobre la regla 1). --}}
+@extends('layouts.default')
+
+@section('content')
+<div class="content-body">
+    <div class="container-fluid">
+        <div class="row align-items-center mb-3">
+            <div class="col-sm-6">
+                <h4 class="mb-0">Calendario</h4>
+            </div>
+            <div class="col-sm-6 text-sm-end">
+                {{-- Filtros plegables (05/12/2026, pedido del usuario): ocultos por defecto para no
+                     robarle alto a la grilla. El contador avisa que hay filtros aplicados aunque el
+                     panel esté cerrado. --}}
+                <button type="button" class="btn btn-outline-primary me-1" id="btn-calendario-filtros"
+                        data-bs-toggle="collapse" data-bs-target="#calendario-filtros" aria-expanded="false" aria-controls="calendario-filtros">
+                    <i class="fas fa-filter me-1"></i> Filtros
+                    <span class="badge bg-danger ms-1 d-none" id="calendario-filtros-cuenta">0</span>
+                </button>
+                @can('planificaciones.crear')
+                    <button type="button" class="btn btn-primary" id="btn-calendario-nueva-planificacion">
+                        <i class="fas fa-plus me-1"></i> Nueva Planificación
+                    </button>
+                @endcan
+            </div>
+        </div>
+
+        {{-- Panel de filtros (US3, FR-016 a FR-018): tipo/estado/técnico/transportista, todos con
+             Select2 (CLAUDE.md regla 5). Se mantienen al navegar de período y al cambiar de vista
+             porque viven en JS, no se recargan con la grilla. --}}
+        <div class="card mb-3 collapse" id="calendario-filtros">
+            <div class="card-body">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label">Tipo</label>
+                        <select id="cal-f-tipo" class="form-select" multiple>
+                            <option value="instalacion">Instalación</option>
+                            <option value="envio">Envío</option>
+                            <option value="otro">Otro</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Estado</label>
+                        <select id="cal-f-estado" class="form-select" multiple>
+                            <option value="pendiente">Pendiente</option>
+                            <option value="realizada">Realizada</option>
+                            <option value="cancelada">Cancelada</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Técnico</label>
+                        <select id="cal-f-tecnico" class="form-select" multiple></select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Transportista</label>
+                        <select id="cal-f-transportista" class="form-select" multiple></select>
+                    </div>
+                    <div class="col-md-1">
+                        <button type="button" class="btn btn-light w-100" id="cal-f-limpiar" title="Quitar todos los filtros">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                {{-- Referencia de colores (05/12/2026): con usuarios mayores, el color solo no
+                     alcanza; la leyenda deja explícito qué es cada uno. --}}
+                <div class="d-flex flex-wrap gap-3 mb-3 small fw-semibold" id="calendario-leyenda">
+                    <span><span class="d-inline-block rounded me-1 align-middle" style="width:14px;height:14px;background:#1d4ed8;"></span>Instalación</span>
+                    <span><span class="d-inline-block rounded me-1 align-middle" style="width:14px;height:14px;background:#c2410c;"></span>Envío</span>
+                    <span><span class="d-inline-block rounded me-1 align-middle" style="width:14px;height:14px;background:#6d28d9;"></span>Otro</span>
+                    <span class="text-body">✓ = Enviado / Instalado / Realizado</span>
+                    <span class="text-body"><s>Tachada</s> = Cancelada</span>
+                </div>
+                <div class="position-relative">
+                    <div id="calendario-grilla"></div>
+                    <div id="calendario-cargando" class="d-none position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center"
+                         style="background:rgba(255,255,255,.75);z-index:5;border-radius:.375rem;">
+                        <div class="d-flex align-items-center gap-2 bg-white border rounded-3 shadow px-4 py-3 fs-5 fw-semibold text-dark">
+                            <span class="spinner-border text-primary" role="status" aria-hidden="true"></span>
+                            Cargando planificaciones…
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{-- Modal reutilizado de la spec 107 (FR-026): mismo formulario, mismas reglas, mismo endpoint. --}}
+@include('planificaciones._modal')
+
+@section('local-js')
+<script>
+    window.PlanificacionesConfig = {
+        rutas: {
+            data: "{{ route('planificaciones.data') }}",
+            store: "{{ route('planificaciones.store') }}",
+            base: "{{ url('planificaciones') }}",
+            opcionesVentas: "{{ route('planificaciones.opcionesVentas') }}",
+            tecnicosOpciones: "{{ route('tecnicos.opciones') }}",
+            tecnicosStore: "{{ route('tecnicos.store') }}",
+            tecnicosUpdateBase: "{{ url('tecnicos') }}",
+            tecnicosDestroyBase: "{{ url('tecnicos') }}",
+            transportistasOpciones: "{{ route('transportistas.opciones') }}",
+            transportistasStore: "{{ route('transportistas.store') }}",
+            transportistasUpdateBase: "{{ url('transportistas') }}",
+            transportistasDestroyBase: "{{ url('transportistas') }}",
+        },
+        permisos: {
+            tecnicosEditar: @json(auth()->user()->tienePermiso('tecnicos.editar')),
+            tecnicosEliminar: @json(auth()->user()->tienePermiso('tecnicos.eliminar')),
+        },
+        ventaId: null,
+        clienteDomicilio: null,
+        usuarios: @json(\App\Models\User::orderBy('name')->get(['id', 'name'])),
+    };
+    window.CalendarioConfig = {
+        rutas: {
+            eventos: "{{ route('calendario.eventos') }}",
+        },
+    };
+</script>
+@vite(['resources/js/planificaciones.js', 'resources/js/calendario.js'])
+@endsection
+@endsection

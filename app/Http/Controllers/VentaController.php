@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Planificaciones\CrearPlanificacion;
 use App\Enums\MercadoLibre\EstadoConversion;
 use App\Enums\MercadoLibre\MotivoRequiereAtencion;
 use App\Http\Requests\StoreCobroRequest;
@@ -446,7 +447,7 @@ class VentaController extends Controller
         ]);
     }
 
-    public function store(StoreVentaRequest $request): JsonResponse
+    public function store(StoreVentaRequest $request, CrearPlanificacion $crearPlanificacion): JsonResponse
     {
         $datos = $request->validated();
 
@@ -461,7 +462,7 @@ class VentaController extends Controller
             ], 201);
         }
 
-        $venta = DB::transaction(function () use ($datos) {
+        $venta = DB::transaction(function () use ($datos, $crearPlanificacion) {
             $descuentoGeneralTipo = $datos['descuento_general_tipo'] ?? 'porcentaje';
             $descuentoGeneralValor = $descuentoGeneralTipo === 'monto'
                 ? ($datos['descuento_general_monto'] ?? null)
@@ -510,12 +511,20 @@ class VentaController extends Controller
                 }
             }
 
+            // Spec 107 US6: planificación cargada desde el modal de Nueva Venta. Dentro de esta
+            // misma transacción (FR-036): o quedan venta y planificación, o ninguna. El reintento
+            // con el mismo submit_token corta antes de llegar acá (FR-038).
+            if (! empty($datos['planificacion'])) {
+                $crearPlanificacion->ejecutar($datos['planificacion'], [$venta->id]);
+            }
+
             return $venta;
         });
 
         return response()->json([
             'ok' => true,
-            'mensaje' => 'Venta '.$venta->nro_comprobante.' creada con éxito.',
+            'mensaje' => 'Venta '.$venta->nro_comprobante.' creada con éxito'
+                .(! empty($datos['planificacion']) ? ' y planificación agendada.' : '.'),
             'venta' => $venta,
             'redirect' => route('ventas.show', $venta),
         ], 201);

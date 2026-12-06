@@ -48,11 +48,14 @@ use App\Http\Controllers\Monitoreo\MonitoreoController;
 use App\Http\Controllers\Monitoreo\MonitoreoResumenController;
 use App\Http\Controllers\NotaCreditoDebitoController;
 use App\Http\Controllers\OtroIngresoController;
+use App\Http\Controllers\PlanificacionController;
+use App\Http\Controllers\CalendarioController;
 use App\Http\Controllers\PresupuestoController;
 use App\Http\Controllers\ProductoController;
 use App\Http\Controllers\ProveedorController;
 use App\Http\Controllers\RemitoController;
 use App\Http\Controllers\StockController;
+use App\Http\Controllers\TecnicoController;
 use App\Http\Controllers\TesoreriaController;
 use App\Http\Controllers\TipoProductoController;
 use App\Http\Controllers\TransportistaController;
@@ -524,10 +527,13 @@ Route::middleware('auth')->group(function () {
     Route::delete('vendedores/{vendedor}', [VendedorController::class, 'destroy'])->name('vendedores.destroy');
 
     // Remitos (spec 064) — documento imprimible global (Ventas y Compras comparten el mismo id) y
-    // alta al vuelo de Transportista, sin pantalla de ABM propia (FR-021 a FR-023).
+    // alta al vuelo de Transportista, sin pantalla de ABM propia (FR-021 a FR-023). Editar/eliminar
+    // agregados en spec 108 para el select gestionable del modal de Planificación.
     Route::get('remitos/{remito}/pdf', [RemitoController::class, 'pdf'])->name('remitos.pdf');
     Route::get('transportistas/opciones', [TransportistaController::class, 'opciones'])->name('transportistas.opciones');
     Route::post('transportistas', [TransportistaController::class, 'store'])->name('transportistas.store');
+    Route::patch('transportistas/{transportista}', [TransportistaController::class, 'update'])->name('transportistas.update');
+    Route::delete('transportistas/{transportista}', [TransportistaController::class, 'destroy'])->name('transportistas.destroy');
 
     // Egresos (spec 009) — Compras (+ Pagos/Retenciones/NC-ND/Remitos) y Gastos
     Route::middleware('permiso:compras.ver')->prefix('compras')->name('compras.')->group(function () {
@@ -566,6 +572,57 @@ Route::middleware('auth')->group(function () {
         Route::put('{compra}/remitos/{remito}', [RemitoController::class, 'updateCompra'])->name('remitos.update');
         Route::delete('{compra}/remitos/{remito}', [RemitoController::class, 'destroyCompra'])->name('remitos.destroy');
         Route::get('{compra}', [CompraController::class, 'show'])->name('show');
+    });
+
+    // Planificaciones de Venta (spec 107): agenda de instalaciones/envíos sobre una o varias
+    // Ventas. Módulo aditivo puro (FR-011). `data` y `opciones-ventas` van ANTES del binding
+    // {planificacion} para no colisionar.
+    Route::middleware('permiso:planificaciones.ver')->prefix('planificaciones')->name('planificaciones.')->group(function () {
+        Route::get('data', [PlanificacionController::class, 'data'])->name('data');
+        Route::get('opciones-ventas', [PlanificacionController::class, 'opcionesVentas'])->name('opcionesVentas');
+        // "detalle" ANTES que "{planificacion}" — mismo cuidado de siempre con las rutas fijas.
+        Route::get('{planificacion}/detalle', [PlanificacionController::class, 'detalle'])->name('detalle');
+        Route::get('{planificacion}', [PlanificacionController::class, 'show'])->name('show');
+
+        Route::middleware('permiso:planificaciones.crear')->group(function () {
+            Route::post('/', [PlanificacionController::class, 'store'])->name('store');
+        });
+
+        Route::middleware('permiso:planificaciones.editar')->group(function () {
+            Route::put('{planificacion}', [PlanificacionController::class, 'update'])->name('update');
+            Route::patch('{planificacion}/estado', [PlanificacionController::class, 'estado'])->name('estado');
+        });
+
+        Route::middleware('permiso:planificaciones.eliminar')->group(function () {
+            Route::delete('{planificacion}', [PlanificacionController::class, 'destroy'])->name('destroy');
+        });
+    });
+
+    // Calendario de Planificaciones (spec 108): vista sobre las Planificaciones de la 107, sin
+    // tablas ni entidades nuevas.
+    Route::middleware('permiso:planificaciones.ver')->prefix('calendario')->name('calendario.')->group(function () {
+        Route::get('/', [CalendarioController::class, 'index'])->name('index');
+        Route::get('eventos', [CalendarioController::class, 'eventos'])->name('eventos');
+    });
+
+    // Técnicos (spec 107): padrón propio con ABM, a diferencia de Transportista.
+    Route::middleware('permiso:tecnicos.ver')->prefix('tecnicos')->name('tecnicos.')->group(function () {
+        Route::get('/', [TecnicoController::class, 'index'])->name('index');
+        Route::get('data', [TecnicoController::class, 'data'])->name('data');
+        Route::get('opciones', [TecnicoController::class, 'opciones'])->name('opciones');
+
+        Route::middleware('permiso:tecnicos.crear')->group(function () {
+            Route::post('/', [TecnicoController::class, 'store'])->name('store');
+        });
+
+        Route::middleware('permiso:tecnicos.editar')->group(function () {
+            Route::patch('{tecnico}', [TecnicoController::class, 'update'])->name('update');
+            Route::patch('{tecnico}/estado', [TecnicoController::class, 'estado'])->name('estado');
+        });
+
+        Route::middleware('permiso:tecnicos.eliminar')->group(function () {
+            Route::delete('{tecnico}', [TecnicoController::class, 'destroy'])->name('destroy');
+        });
     });
 
     Route::middleware('permiso:gastos.ver')->prefix('gastos')->name('gastos.')->group(function () {

@@ -616,7 +616,12 @@
             });
         }
 
+        // Domicilio del cliente elegido, para precargar la dirección del modal de planificación
+        // (spec 107 US6, FR-035). Se actualiza al elegir/crear/editar el cliente.
+        let domicilioClienteVenta = '';
+
         function aplicarClienteGuardado(cliente) {
+            domicilioClienteVenta = cliente.domicilio || '';
             const $clienteSel = $('#f-cliente');
             $clienteSel.find('option[value="' + cliente.id + '"]').remove();
             $clienteSel.append(new Option(cliente.nombre, cliente.id, true, true));
@@ -656,6 +661,7 @@
         });
 
         if (data.cliente) {
+            domicilioClienteVenta = data.cliente.domicilio || '';
             $('#f-cliente').append(new Option(data.cliente.nombre, data.cliente.id, true, true));
             refreshSelect2($('#f-cliente'));
         }
@@ -726,6 +732,49 @@
 
         $('#f-cliente').on('select2:select', function (e) {
             aplicarAutocompletadoCliente(e.params.data.cliente);
+            domicilioClienteVenta = (e.params.data.cliente && e.params.data.cliente.domicilio) || '';
+        });
+
+        // ---- Spec 107 US6: planificación opcional desde la emisión ----
+        // El modal de planificación (planificaciones.js, modo borrador) no graba nada: los datos
+        // quedan acá y viajan en el bloque `planificacion` del alta de la venta, que los crea en la
+        // misma transacción (FR-034/FR-036). Sin borrador, el payload es idéntico al de siempre (FR-037).
+        let planificacionBorrador = null;
+        const TIPO_PLANIF = { instalacion: 'Instalación', envio: 'Envío', otro: 'Otro' };
+
+        function pintarResumenPlanificacion() {
+            const $resumen = $('#planificacion-resumen');
+            if (!$resumen.length) { return; }
+            const d = planificacionBorrador;
+            $('#btn-agendar-planificacion').toggleClass('d-none', !!d);
+            $resumen.toggleClass('d-none', !d);
+            if (!d) { return; }
+            const fecha = d.fecha ? d.fecha.split('-').reverse().join('/') : '';
+            const quien = d._tecnico || d._transportista || '';
+            $('#planificacion-resumen-texto').html('<i class="fas fa-calendar-check me-1"></i>')
+                .append(document.createTextNode(TIPO_PLANIF[d.tipo] + ' · ' + fecha + (d.hora ? ' ' + d.hora : '') + (quien ? ' — ' + quien : '')));
+        }
+
+        function abrirPlanificacion(errores) {
+            if (!window.AppPlanificaciones || !window.AppPlanificaciones.abrirBorrador) { return; }
+            window.AppPlanificaciones.abrirBorrador({
+                datos: planificacionBorrador,
+                direccionSugerida: domicilioClienteVenta,
+                errores: errores || null,
+                onConfirmar: (datos) => {
+                    planificacionBorrador = datos;
+                    pintarResumenPlanificacion();
+                    toast('info', 'La planificación se va a agendar al guardar la venta.');
+                },
+            });
+        }
+
+        $('#btn-agendar-planificacion').on('click', () => abrirPlanificacion());
+        $('#btn-editar-planificacion-venta').on('click', (e) => { e.preventDefault(); abrirPlanificacion(); });
+        $('#btn-quitar-planificacion-venta').on('click', (e) => {
+            e.preventDefault();
+            planificacionBorrador = null;
+            pintarResumenPlanificacion();
         });
 
         // Refresco de fila al editar el producto desde el desplegable ▾ del detalle
@@ -1130,7 +1179,17 @@
                 etiquetas: $('#f-etiquetas').val() || [],
                 items: items,
                 conceptos: conceptos.filter((c) => c.concepto),
+                ...(planificacionBorrador ? { planificacion: soloCamposPlanificacion(planificacionBorrador) } : {}),
             };
+        }
+
+        /** Saca los campos internos del resumen (`_tecnico`, `_transportista`) y los vacíos. */
+        function soloCamposPlanificacion(d) {
+            const out = {};
+            Object.keys(d).forEach((k) => {
+                if (k.charAt(0) !== '_' && d[k] !== null && d[k] !== undefined && d[k] !== '') { out[k] = d[k]; }
+            });
+            return out;
         }
 
         /**
@@ -1165,6 +1224,14 @@
                     window.AppErrores.toast(xhr, 'No se salvó la Venta, revise el formulario.');
                     enviando = false;
                     window.AppBtn.loading('#btn-guardar-venta, #btn-cobrar-venta, #btn-enviar-arca-venta', false);
+                    // Spec 107 US6 (FR-036): si lo que no validó es la planificación, se reabre su
+                    // modal con los errores junto a cada campo (sin el prefijo `planificacion.`).
+                    const errores = (xhr.status === 422 && xhr.responseJSON && xhr.responseJSON.errors) || {};
+                    const dePlanificacion = {};
+                    Object.keys(errores).forEach((k) => {
+                        if (k.indexOf('planificacion.') === 0) { dePlanificacion[k.slice('planificacion.'.length)] = errores[k]; }
+                    });
+                    if (planificacionBorrador && Object.keys(dePlanificacion).length) { abrirPlanificacion(dePlanificacion); }
                 });
         }
 
