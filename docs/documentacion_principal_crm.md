@@ -2539,6 +2539,7 @@ numeración local (`tipo_comprobante`/`nro_comprobante`) sin validez fiscal, igu
 | Tiendanube | Configuración de la integración (OAuth 2.1 vía admin-mcp.tiendanube.com, spec 019, corrige a spec 015) + apartado aislado de conexión vía Application REST del Partner Portal (spec 022) — ver §5.3 |
 | Ventas | Valores globales por defecto para "Crear Venta" (Categoría, Vendedor, Lista de Precios, Tipo de Comprobante, días de Vto. de Cobro, **Depósito** — spec 043/049), sección "Presupuestos" (días de Vto. de Validez, spec 044) y sección "Compras" (Categoría de Compra, Tipo de Comprobante, días de Vto. de Pago, **Depósito** — spec 044/049), todo en una misma pantalla/tabla `configuracion_ventas` |
 | Vendedores | ABM de vendedores con activar/desactivar (baja lógica, spec 101) — un vendedor inactivo deja de ofrecerse en los selects de asignación de Venta/Presupuesto/Tiendanube/MercadoLibre, pero conserva su nombre en comprobantes ya emitidos. **Divergencia deliberada**: no hay evidencia en los informes de Contagram relevados de una pantalla de gestión de Vendedores propia (antes vivía sólo como ABM inline desde los selects, spec 020) |
+| WhatsApp | Integración con la WhatsApp Cloud API de Meta (spec 117): credenciales, webhook, número, plantillas y usos, mensaje de prueba e historial de envíos — ver §5.4. Tab visible sólo con la función avanzada `whatsapp` activa |
 
 > **Recuperación de contraseña por email (spec 081, 25/08/2026):** desde el login, un link
 > "¿Olvidaste tu contraseña?" abre un modal (email) que dispara el envío de un correo con un link
@@ -2604,6 +2605,7 @@ toggle Sí/No. Orden relevado (se respeta):
 | 7 | Retenciones | Sí (spec 009) | — |
 | 9 | Depósitos | Sí (spec 005) | ABM de Depósitos |
 | 10 | Lector de código de barras | No | — |
+| 11 | **WhatsApp** | **Sí** (spec 117) | §5.4 — **no existe en Contagram** (divergencia deliberada: Contagram tiene "Enviar WhatsApp" deshabilitado y sin configuración relevable) |
 
 > **Excepción al principio rector**: la función #8 "Ventas sin stock" relevada en Contagram real se
 > quitó del seeder/pantalla en este CRM (2026-08-02) porque el toggle no estaba linkeado a ninguna
@@ -2921,6 +2923,73 @@ Developers; `admin-mcp.tiendanube.com` (observado empíricamente, sin doc públi
 `specs/019-tiendanube-conexion-mcp/`, `specs/017-ventas-tiendanube/`, `specs/018-stock-tiendanube/`,
 `specs/021-vinculacion-automatica-sku/`, `specs/022-tiendanube-conexion-rest/`,
 `specs/023-mercadolibre-catalogo-vivo/`, `specs/024-tiendanube-migracion-rest/`*
+
+### 5.4 Integración con WhatsApp (spec 117, implementada 06/12/2026) — **divergencia deliberada respecto de Contagram**
+
+> ⚠️ **Diseño propio.** Contagram muestra "Enviar WhatsApp" en el menú de fila de Ventas pero
+> **deshabilitado** en la cuenta relevada (`informe_contagram_ingresos.md` §3.6), sin pantalla de
+> configuración que calcar. Investigación de la API de Meta en `docs/investigacion_whatsapp_cloud_api.md`.
+
+**Qué es**: la base de WhatsApp de toda la plataforma, sobre la **WhatsApp Cloud API** oficial de Meta,
+conectada **directo** (sin intermediarios). Primer consumidor: enviar el PDF de una **Venta** o de un
+**Presupuesto**. Próximo consumidor: el módulo **Seguimientos**, que reutiliza configuración, registro de
+mensajes, plantillas/usos y webhook sin cambiar la estructura de datos.
+
+**Decisiones del negocio (06/12/2026)**: número **nuevo dedicado** al CRM (sin coexistencia con la app
+WhatsApp Business del celular: Meta sólo la permite vía partner); los mensajes **entrantes se guardan
+sin bandeja** (los usará Seguimientos); envío **uno por vez**, sin masivo.
+
+**Reglas de Meta que condicionan todo**:
+
+- Fuera de las 24 h desde el último mensaje del cliente sólo se pueden mandar **plantillas aprobadas**.
+  El CRM manda **siempre** por plantilla: categoría *utilidad*, encabezado **documento (PDF)** y cuerpo
+  con variables. El PDF se sube a Meta antes del envío (no se publica en una URL abierta).
+- El estado real (entregado, leído, falló) llega **después**, por webhook firmado.
+- Meta cobra cada mensaje entregado según categoría y país; si recategoriza la plantilla como
+  *marketing*, el CRM lo advierte (cuesta más).
+- Límite de clientes distintos por día: 250 sin verificación del negocio, 2.000 con verificación.
+
+**Pantalla (Configuración & Ajustes → WhatsApp, sólo Admin)**: guía de pasos en Meta; credenciales
+(Phone Number ID, WABA ID, App ID, App Secret y token permanente **cifrados y nunca devueltos a la
+interfaz**, versión de la API); URL y token de verificación del webhook generados por el CRM; "Probar
+conexión" (número, nombre visible y su revisión, estado del número, calidad, límite) que fija el estado
+**No configurada / Conectada / Caída**; "Registrar número" con PIN (no se guarda); plantillas
+sincronizadas desde Meta y creación de las 2 plantillas sugeridas (`crm_envio_venta`,
+`crm_envio_presupuesto`); asignación por **uso** ("Envío de Venta", "Envío de Presupuesto") de una
+plantilla aprobada con encabezado documento y un **dato** para cada variable (catálogo cerrado:
+cliente, tipo y número de documento, fecha, total, negocio, vendedor); mensaje de prueba; historial de
+envíos (sólo salientes).
+
+**Envío**: "Enviar por WhatsApp" en el menú de fila y el detalle de Ventas y Presupuestos (quien puede
+ver el documento, con la función activa). Modal con el teléfono del cliente normalizado a `+549…`
+(celular → teléfono → contactos; editable; opción "Guardar como celular del cliente"), vista previa del
+mensaje y envíos anteriores del documento. El PDF es **el mismo** de "Ver Detalle" (generador común),
+con nombre `Venta-{número}.pdf` / `Presupuesto-{número}.pdf`. Sin reintento automático (podría
+duplicar); doble clic bloqueado; Meta sin respuesta en 30 s → "Falló — Meta no respondió".
+
+**Webhook** (`/webhooks/whatsapp`, público, firma `X-Hub-Signature-256` con el App Secret): estados
+`enviado → entregado → leído` sin retroceder nunca (tolera duplicados y desorden; "falló" sólo antes de
+entregado), mensajes **entrantes guardados** (texto, tipo, archivo sin descargar, cliente reconocido por
+teléfono si coincide uno solo), y cambios de estado/categoría de plantillas.
+
+**El teléfono suele estar en el nombre del cliente** (hallazgo al implementar, 06/12/2026): de ~19.800
+clientes, ~11.300 tienen el teléfono escrito **dentro del nombre** ("TANIA 1157822317", "solange 11
+28504328") —así llegan de Mercado Libre, Tiendanube y de la importación de Contagram— y sólo ~420 lo
+tienen en los campos de teléfono. Por eso el modal propone también el "Teléfono escrito en el nombre",
+el saludo usa el nombre **sin** ese número (y sin mayúsculas sostenidas: "Hola Tania"), y los mensajes
+entrantes reconocen al cliente también por ese número. No se modificó ningún dato de clientes.
+
+**Número del documento en el mensaje y en el nombre del PDF**: el mismo que imprime el PDF — en Venta,
+el número fiscal si tiene CAE y si no `nro_comprobante`; en Presupuesto, el **id** (el PDF imprime
+"PRESUPUESTO {id}", no `nro_presupuesto`).
+
+**Versión de la API de Meta**: `v23.0` por defecto, editable desde la pantalla sin deploy.
+
+**Caída**: un rechazo de autenticación de Meta (token vencido/revocado, permisos) pasa la integración a
+"Caída" y genera una alerta en la campanita de Monitoreo hasta que se reconecta.
+
+Tablas: `wa_configuracion`, `wa_plantillas`, `wa_usos_plantilla`, `wa_mensajes`, `wa_operaciones_log`
+(ver `docs/modelo_datos.md` §8.ter). Detalle en `specs/117-whatsapp-cloud-api/`.
 
 ---
 

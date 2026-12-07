@@ -186,6 +186,21 @@ class Alertas
             }
         }
 
+        // Spec 117 (FR-027): conexión de WhatsApp caída. Derivada del estado vigente, como el
+        // resto: desaparece sola (y se borra su marca de leída) cuando se vuelve a conectar.
+        $whatsapp = DB::table('wa_configuracion')->where('id', 1)->first(['estado', 'ultimo_error', 'updated_at']);
+        if ($whatsapp && $whatsapp->estado === 'caida') {
+            $alertas[] = [
+                'clave' => 'whatsapp:caida',
+                'tipo' => 'whatsapp',
+                'titulo' => 'WhatsApp: conexión caída',
+                'detalle' => (string) ($whatsapp->ultimo_error ?: 'Meta rechazó las credenciales.'),
+                'cuando' => $this->fechaCorta($whatsapp->updated_at),
+                'url' => url('/configuracion?tab=whatsapp'),
+                'orden' => 0,
+            ];
+        }
+
         $vigentes = array_column($alertas, 'clave');
 
         // Limpieza oportunista: la marca de lectura de un problema ya resuelto se borra, así que

@@ -35,4 +35,20 @@ class FuncionAvanzada extends Model
     {
         return (bool) static::where('clave', $clave)->value('activa');
     }
+
+    /**
+     * Igual que `activa()`, pero consulta una sola vez por request: lo usan vistas que se renderizan
+     * por fila (menú de acciones de un listado), para no hacer una consulta por cada fila.
+     */
+    public static function activaEnRequest(string $clave): bool
+    {
+        $atributos = request()->attributes;
+        $llave = 'funcion_avanzada_activa.'.$clave;
+
+        if (! $atributos->has($llave)) {
+            $atributos->set($llave, static::activa($clave));
+        }
+
+        return (bool) $atributos->get($llave);
+    }
 }

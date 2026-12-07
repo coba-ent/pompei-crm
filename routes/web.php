@@ -40,6 +40,9 @@ use App\Http\Controllers\Integraciones\MercadoLibreRetencionPrecioController;
 use App\Http\Controllers\Integraciones\TiendanubeConexionRestController;
 use App\Http\Controllers\Integraciones\TiendanubeConfiguracionController;
 use App\Http\Controllers\Integraciones\TiendanubeWebhookController;
+use App\Http\Controllers\Integraciones\WhatsappConfiguracionController;
+use App\Http\Controllers\Integraciones\WhatsappEnvioController;
+use App\Http\Controllers\Integraciones\WhatsappWebhookController;
 use App\Http\Controllers\ListaPrecioController;
 use App\Http\Controllers\Mensajeria\ConversacionController;
 use App\Http\Controllers\Mensajeria\SugerenciaController;
@@ -77,6 +80,13 @@ Route::prefix('webhooks/tiendanube')->name('webhooks.tiendanube.')->group(functi
 // Webhook de notificaciones de Mercado Libre (spec 032) — Preguntas y Mensajería
 // post-venta, mismo patrón que webhooks/tiendanube/* (sin sesión ni CSRF).
 Route::post('webhooks/mercadolibre', [MercadoLibreMensajeriaWebhookController::class, 'recibir'])->name('webhooks.mercadolibre');
+
+// Spec 117 — webhook de WhatsApp (Meta): verificación (GET) y eventos firmados (POST). Público, sin
+// sesión ni CSRF; la autenticidad la da la firma X-Hub-Signature-256 con el App Secret.
+Route::middleware('throttle:240,1')->group(function () {
+    Route::get('webhooks/whatsapp', [WhatsappWebhookController::class, 'verificar'])->name('webhooks.whatsapp');
+    Route::post('webhooks/whatsapp', [WhatsappWebhookController::class, 'recibir'])->name('webhooks.whatsapp.recibir');
+});
 
 // Toda la app requiere sesión iniciada (spec 013 — controla el acceso al sistema completo).
 Route::middleware('auth')->group(function () {
@@ -666,6 +676,15 @@ Route::middleware('auth')->group(function () {
     Route::patch('tipos-producto/{tipo}', [TipoProductoController::class, 'update'])->name('tipos-producto.update');
     Route::delete('tipos-producto/{tipo}', [TipoProductoController::class, 'destroy'])->name('tipos-producto.destroy');
 
+    // Spec 117 — envío de un documento por WhatsApp. El permiso depende del tipo (ventas.ver /
+    // presupuestos.ver) y lo chequea el controlador.
+    Route::prefix('whatsapp/documentos/{tipo}/{id}')->name('whatsapp.documentos.')
+        ->whereIn('tipo', ['venta', 'presupuesto'])->whereNumber('id')
+        ->group(function () {
+            Route::get('/', [WhatsappEnvioController::class, 'contexto'])->name('contexto');
+            Route::post('enviar', [WhatsappEnvioController::class, 'enviar'])->name('enviar');
+        });
+
     // Configuración & Ajustes (spec 043: pantalla única con tabs, gate único rol Admin)
     Route::prefix('configuracion')->name('configuracion.')->group(function () {
         Route::middleware('admin')->group(function () {
@@ -743,6 +762,22 @@ Route::middleware('auth')->group(function () {
             Route::get('callback-rest', [TiendanubeConexionRestController::class, 'callbackRest'])->name('callbackRest');
             Route::get('estado-rest', [TiendanubeConexionRestController::class, 'estadoRest'])->name('estadoRest');
             Route::post('desconectar-rest', [TiendanubeConexionRestController::class, 'desconectarRest'])->name('desconectarRest');
+        });
+
+        // Configuración & Ajustes → WhatsApp (spec 117)
+        Route::middleware('admin')->prefix('whatsapp')->name('whatsapp.')->group(function () {
+            Route::get('estado', [WhatsappConfiguracionController::class, 'estado'])->name('estado');
+            Route::put('configuracion', [WhatsappConfiguracionController::class, 'guardar'])->name('guardar');
+            Route::post('probar', [WhatsappConfiguracionController::class, 'probar'])->name('probar');
+            Route::post('verify-token/regenerar', [WhatsappConfiguracionController::class, 'regenerarVerifyToken'])->name('regenerarVerifyToken');
+            Route::post('registrar-numero', [WhatsappConfiguracionController::class, 'registrarNumero'])->name('registrarNumero');
+            Route::get('plantillas', [WhatsappConfiguracionController::class, 'plantillas'])->name('plantillas');
+            Route::post('plantillas/sincronizar', [WhatsappConfiguracionController::class, 'sincronizarPlantillas'])->name('plantillas.sincronizar');
+            Route::post('plantillas/sugeridas/{uso}', [WhatsappConfiguracionController::class, 'crearSugerida'])->name('plantillas.crearSugerida');
+            Route::get('usos', [WhatsappConfiguracionController::class, 'usos'])->name('usos');
+            Route::put('usos/{uso}', [WhatsappConfiguracionController::class, 'asignarUso'])->name('usos.asignar');
+            Route::post('mensaje-prueba', [WhatsappConfiguracionController::class, 'mensajePrueba'])->name('mensajePrueba');
+            Route::post('historial/data', [WhatsappConfiguracionController::class, 'historialData'])->name('historial.data');
         });
 
         // Configuración & Ajustes → Mi Perfil (spec 039): datos fiscales del negocio emisor

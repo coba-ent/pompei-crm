@@ -139,6 +139,9 @@
             </div>
             <div class="card-footer text-end">
                 <button type="button" class="btn btn-outline-secondary disabled" title="Próximamente">Enviar Presupuesto</button>
+                @if (\App\Models\FuncionAvanzada::activaEnRequest('whatsapp'))
+                    <button type="button" class="btn btn-outline-success js-whatsapp-enviar" data-tipo="presupuesto" data-id="{{ $presupuesto->id }}"><i class="fab fa-whatsapp me-1"></i>Enviar por WhatsApp</button>
+                @endif
                 <button type="button" class="btn btn-outline-primary" id="btn-imprimir" data-url="{{ route('presupuestos.pdf', $presupuesto) }}">Imprimir Presupuesto</button>
                 <button type="button" class="btn btn-outline-primary" id="btn-exportar" data-url="{{ route('presupuestos.pdf', $presupuesto) }}">Exportar Presupuesto</button>
                 @if (! $presupuesto->convertido())

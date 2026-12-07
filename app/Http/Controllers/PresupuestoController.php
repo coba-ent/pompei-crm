@@ -409,10 +409,8 @@ class PresupuestoController extends Controller
 
     public function pdf(Presupuesto $presupuesto)
     {
-        $presupuesto->load(['items', 'conceptos', 'cliente.condicionIva', 'categoria', 'listaPrecio', 'vendedor']);
-        $datosEmpresa = DatosEmpresa::instancia();
-
-        $pdf = Pdf::loadView('presupuestos.pdf', compact('presupuesto', 'datosEmpresa'));
+        // Spec 117: el armado vive en GeneradorPdf para que WhatsApp mande el mismo documento.
+        $pdf = app(\App\Services\Documentos\GeneradorPdf::class)->documentoPresupuesto($presupuesto);
 
         return $pdf->stream('presupuesto-'.$presupuesto->id.'.pdf', ['Content-Disposition' => 'inline']);
     }

@@ -5,6 +5,7 @@
     $funcionMercadoLibre = $funciones->firstWhere('clave', 'mercadolibre');
     $funcionTiendanube = $funciones->firstWhere('clave', 'tiendanube');
     $funcionFacturacionElectronica = $funciones->firstWhere('clave', 'facturacion_electronica');
+    $funcionWhatsapp = $funciones->firstWhere('clave', 'whatsapp');
 @endphp
 
 @section('content')
@@ -47,6 +48,11 @@
                     <i class="{{ $funcionFacturacionElectronica->icono ?? 'fas fa-file-invoice' }} me-1"></i> Facturación Electrónica
                 </button>
             </li>
+            <li class="nav-item {{ $funcionWhatsapp?->activa ? '' : 'd-none' }}" role="presentation" data-tab-clave="whatsapp">
+                <button class="nav-link" id="tab-whatsapp-btn" data-bs-toggle="tab" data-bs-target="#tab-whatsapp" type="button" role="tab">
+                    <i class="{{ $funcionWhatsapp->icono ?? 'fab fa-whatsapp' }} me-1"></i> WhatsApp
+                </button>
+            </li>
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="tab-ventas-btn" data-bs-toggle="tab" data-bs-target="#tab-ventas" type="button" role="tab">
                     <i class="fas fa-cash-register me-1"></i> Ventas
@@ -75,6 +81,9 @@
             <div class="tab-pane fade" id="tab-arca" role="tabpanel" data-tab-pane-clave="facturacion_electronica">
                 @include('configuracion.facturacion-electronica._tab')
             </div>
+            <div class="tab-pane fade" id="tab-whatsapp" role="tabpanel" data-tab-pane-clave="whatsapp">
+                @include('configuracion.whatsapp._tab')
+            </div>
             <div class="tab-pane fade" id="tab-ventas" role="tabpanel">
                 @include('configuracion.ventas._tab')
             </div>
@@ -94,7 +103,7 @@
 @section('local-js')
 <script>
     window.ConfiguracionTabsData = {
-        clavesFuncionConTab: ['depositos', 'mercadolibre', 'tiendanube', 'facturacion_electronica'],
+        clavesFuncionConTab: ['depositos', 'mercadolibre', 'tiendanube', 'facturacion_electronica', 'whatsapp'],
     };
 </script>
 @vite(['resources/js/configuracion-tabs.js', 'resources/js/funciones-avanzadas.js'])
@@ -137,6 +146,26 @@
     };
 </script>
 @vite(['resources/js/mercadolibre.js'])
+
+<script>
+    window.WhatsappConfig = {
+        rutas: {
+            estado: @json(route('configuracion.whatsapp.estado')),
+            guardar: @json(route('configuracion.whatsapp.guardar')),
+            probar: @json(route('configuracion.whatsapp.probar')),
+            regenerar: @json(route('configuracion.whatsapp.regenerarVerifyToken')),
+            registrar: @json(route('configuracion.whatsapp.registrarNumero')),
+            plantillas: @json(route('configuracion.whatsapp.plantillas')),
+            sincronizar: @json(route('configuracion.whatsapp.plantillas.sincronizar')),
+            sugeridaBase: @json(url('configuracion/whatsapp/plantillas/sugeridas')),
+            usos: @json(route('configuracion.whatsapp.usos')),
+            usoBase: @json(url('configuracion/whatsapp/usos')),
+            prueba: @json(route('configuracion.whatsapp.mensajePrueba')),
+            historial: @json(route('configuracion.whatsapp.historial.data')),
+        },
+    };
+</script>
+@vite(['resources/js/whatsapp-configuracion.js'])
 
 <script>
     window.TiendanubeConfig = {

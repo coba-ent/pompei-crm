@@ -435,6 +435,9 @@
                 @endif
             </div>
             <div class="card-footer text-end" style="position:relative; z-index:2;">
+                @if (\App\Models\FuncionAvanzada::activaEnRequest('whatsapp'))
+                    <button type="button" class="btn btn-outline-success js-whatsapp-enviar" data-tipo="venta" data-id="{{ $venta->id }}"><i class="fab fa-whatsapp me-1"></i>Enviar por WhatsApp</button>
+                @endif
                 <button type="button" class="btn btn-outline-primary js-imprimir" data-id="{{ $venta->id }}">Imprimir Detalle</button>
                 <button type="button" class="btn btn-outline-primary js-imprimir-ticket" data-id="{{ $venta->id }}">Imprimir Ticket</button>
             </div>

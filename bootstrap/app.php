@@ -23,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: [
             'webhooks/tiendanube/*',
             'webhooks/mercadolibre',
+            'webhooks/whatsapp',
         ]);
     })
     ->withSchedule(function (Schedule $schedule) {

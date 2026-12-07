@@ -741,17 +741,8 @@ class VentaController extends Controller
 
     public function pdf(Venta $venta)
     {
-        $venta->load(['items', 'conceptos', 'cliente.condicionIva', 'categoria', 'listaPrecio', 'vendedor', 'comprobanteFiscal.puntoVenta', 'cobros.cuentaTesoreria']);
-        $datosEmpresa = DatosEmpresa::instancia();
-
-        $qrDataUri = null;
-        if ($url = $venta->comprobanteFiscal?->urlQrAfip()) {
-            $qrDataUri = (new \Endroid\QrCode\Builder\Builder)
-                ->build(data: $url, size: 150)
-                ->getDataUri();
-        }
-
-        $pdf = Pdf::loadView('ventas.pdf', compact('venta', 'qrDataUri', 'datosEmpresa'));
+        // Spec 117: el armado vive en GeneradorPdf para que WhatsApp mande el mismo documento.
+        $pdf = app(\App\Services\Documentos\GeneradorPdf::class)->documentoVenta($venta);
 
         return $pdf->stream('venta-'.$venta->nro_comprobante.'.pdf', ['Content-Disposition' => 'inline']);
     }

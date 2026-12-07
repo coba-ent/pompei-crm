@@ -115,6 +115,17 @@ class FuncionAvanzadaSeeder extends Seeder
                 'activa' => false,
                 'ruta_configuracion' => 'configuracion.mercadolibre.bot',
             ],
+            [
+                // Spec 117. También la inserta una migración, porque producción no corre seeders.
+                'clave' => 'whatsapp',
+                'orden' => 12,
+                'nombre' => 'WhatsApp',
+                'descripcion' => 'Enviar ventas y presupuestos por WhatsApp con la API oficial de Meta.',
+                'icono' => 'fab fa-whatsapp',
+                'disponible' => true,
+                'activa' => false,
+                'ruta_configuracion' => null,
+            ],
         ];
 
         foreach ($funciones as $datos) {

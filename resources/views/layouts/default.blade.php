@@ -199,6 +199,18 @@
      de arriba para vivir acá: lo usan los bundles de Venta/Compra/Presupuesto/NC-ND. --}}
 @vite(['resources/js/errores-validacion.js'])
 
+{{-- Spec 117: modal compartido "Enviar por WhatsApp" (Ventas y Presupuestos). Sólo con la función
+     avanzada activa: sin ella no hay modal, ni script, ni opción en los menús. --}}
+@auth
+@if (\App\Models\FuncionAvanzada::activaEnRequest('whatsapp'))
+@include('whatsapp._modal_enviar_documento')
+<script>
+    window.WhatsappEnvio = { base: @json(url('whatsapp/documentos')) };
+</script>
+@vite(['resources/js/whatsapp-envio.js'])
+@endif
+@endauth
+
 {{-- Barra superior de Monitoreo (spec 073): indicador + campanita. Sólo con permiso, para que sin
      él no haya ni una llamada al endpoint de resumen (FR-025). --}}
 @can('monitoreo.ver')

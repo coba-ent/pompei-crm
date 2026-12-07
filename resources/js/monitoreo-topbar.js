@@ -110,6 +110,15 @@
         if (porTipo.ml_stock > 0) {
             $lista.append(renglonCategoria(porTipo.ml_stock, { singular: 'publicación de Mercado Libre', plural: 'publicaciones de Mercado Libre' }, 'publicaciones'));
         }
+        // Spec 117: conexión de WhatsApp caída (una sola alerta, con su motivo).
+        items.filter(function (i) { return i.tipo === 'whatsapp' && !i.leida; }).forEach(function (i) {
+            $lista.append(
+                '<a href="' + $('<div>').text(i.url).html() + '" class="small d-flex align-items-start gap-2 text-decoration-none text-body py-2 border-bottom">' +
+                '<i class="fab fa-whatsapp text-danger mt-1"></i>' +
+                '<span><strong>' + $('<div>').text(i.titulo).html() + '</strong><br>' + $('<div>').text(i.detalle).html() + '</span>' +
+                '</a>'
+            );
+        });
     }
 
     function cargar() {

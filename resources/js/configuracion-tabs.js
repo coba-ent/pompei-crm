@@ -22,6 +22,17 @@
             return;
         }
 
+        // `?tab=<clave>` abre esa pestaña al entrar (spec 117: link "configurar WhatsApp" desde el
+        // modal de envío). Sólo si la pestaña está visible, es decir, si su función está activa.
+        const tabPedida = new URLSearchParams(window.location.search).get('tab');
+        if (tabPedida) {
+            const $li = $tabs.find('[data-tab-clave="' + tabPedida + '"]').not('.d-none');
+            const boton = $li.find('button').get(0);
+            if (boton && window.bootstrap) {
+                window.bootstrap.Tab.getOrCreateInstance(boton).show();
+            }
+        }
+
         $(document).on('configuracion:funcion-actualizada', function (e, funcion) {
             if (!funcion || claves.indexOf(funcion.clave) === -1) {
                 return;

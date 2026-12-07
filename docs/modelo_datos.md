@@ -1068,6 +1068,37 @@ cuando no hay `ComprobanteFiscal` aprobado asociado — no se duplican columnas 
 
 ---
 
+## 8.ter Configuración & Ajustes: integración con WhatsApp (spec 117, implementada 06/12/2026)
+
+Ver `docs/documentacion_principal_crm.md` §5.4. Esquema completo en
+`specs/117-whatsapp-cloud-api/data-model.md`. Prefijo `wa_` (mismo criterio que `ml_`/`tn_`).
+
+- **`funciones_avanzadas`**: fila nueva clave `whatsapp` (insertada por migración idempotente, nace
+  inactiva).
+- **`wa_configuracion`** (fila única): `phone_number_id`, `waba_id`, `app_id`, `app_secret` y
+  `access_token` (**cifrados**, `$hidden`), `version_api`, `verify_token` (cifrado, visible para el
+  admin), `estado` (`no_configurada`/`conectada`/`caida`), `ultimo_error`, datos del número traídos de
+  Meta (`numero_visible`, `nombre_visible`, `estado_nombre`, `estado_numero`, `calidad`,
+  `limite_mensajeria`), `verificada_en`, `ultimo_webhook_en`, `plantillas_sincronizadas_en`,
+  `actualizada_por`.
+- **`wa_plantillas`**: copia local de las plantillas de la cuenta (`meta_id` único, `nombre` string(191) —no 512: el
+  índice único compuesto con `idioma` no entra en utf8mb4—, `nombre`+`idioma` únicos, `categoria`, `estado`, `formato_parametros`, `tipo_encabezado`, `cuerpo`, `variables` json,
+  `motivo_rechazo`, `sugerida_para`). Las que desaparecen de Meta quedan `ELIMINADA`, no se borran.
+- **`wa_usos_plantilla`**: un registro por uso del CRM (`uso` único: `envio_venta`,
+  `envio_presupuesto`, mañana los de Seguimientos) con `plantilla_id` y `mapa_variables` json
+  (variable → dato del catálogo del uso). Usos y datos son enums de código: sumar uno no migra.
+- **`wa_mensajes`**: todo mensaje enviado o recibido. `direccion` (`saliente`/`entrante`), `wamid`
+  único, `telefono` E.164, `bsuid`, `nombre_perfil`, `cliente_id` (nullable), `origen_tipo` +
+  `origen_id` (string + id, **sin** morph de Eloquent) + `origen_etiqueta` (snapshot), `uso`,
+  `plantilla_id`, `tipo`, `cuerpo`, `archivo_nombre`, `media_id`, `media_mime`, `responde_a_wamid`,
+  `es_prueba`, `usuario_id`, `estado` (`aceptado`/`enviado`/`entregado`/`leido`/`fallido`/`recibido`,
+  nunca retrocede), fechas de cada transición, `meta_timestamp`, `error_codigo`, `error_mensaje`,
+  `categoria_facturacion`, `facturable`. Retención indefinida.
+- **`wa_operaciones_log`**: mismas columnas y retención (30 días / 5.000) que `tn_rest_operaciones_log`;
+  nunca credenciales, PIN ni el PDF.
+- **`clientes.telefono_celular`**: sin cambio de esquema; se actualiza con el E.164 sólo si el usuario
+  lo pide en el modal de envío.
+
 ## 9. Tablas descartadas (pendientes de re-relevamiento)
 
 Las siguientes tablas existieron en una versión anterior del modelo (spec 003 a 015) y fueron
