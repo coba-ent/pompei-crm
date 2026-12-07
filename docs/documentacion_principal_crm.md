@@ -2949,7 +2949,9 @@ sin bandeja** (los usará Seguimientos); envío **uno por vez**, sin masivo.
   *marketing*, el CRM lo advierte (cuesta más).
 - Límite de clientes distintos por día: 250 sin verificación del negocio, 2.000 con verificación.
 
-**Pantalla (Configuración & Ajustes → WhatsApp, sólo Admin)**: guía de pasos en Meta; credenciales
+**Pantalla (Configuración & Ajustes → WhatsApp, sólo Admin)**: guía de pasos en Meta (desplegable;
+su tarjeta lleva `h-auto` porque el `.card` del template fija un alto que, cerrada, cortaba el
+encabezado — arreglo del 07/12/2026); credenciales
 (Phone Number ID, WABA ID, App ID, App Secret y token permanente **cifrados y nunca devueltos a la
 interfaz**, versión de la API); URL y token de verificación del webhook generados por el CRM; "Probar
 conexión" (número, nombre visible y su revisión, estado del número, calidad, límite) que fija el estado

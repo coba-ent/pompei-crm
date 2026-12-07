@@ -1,7 +1,7 @@
 {{-- Spec 117 (FR-004) — pasos en Meta. Fuente: docs/investigacion_whatsapp_cloud_api.md §2. --}}
-<div class="card mb-0">
+<div class="card mb-0 h-auto">
     <div class="card-header">
-        <a class="fw-bold text-decoration-none d-flex justify-content-between align-items-center" data-bs-toggle="collapse" href="#wa-guia" role="button" aria-expanded="false" aria-controls="wa-guia">
+        <a class="fw-bold text-decoration-none w-100 d-flex justify-content-between align-items-center" data-bs-toggle="collapse" href="#wa-guia" role="button" aria-expanded="false" aria-controls="wa-guia">
             <span><i class="fas fa-book-open me-1"></i> Guía: cómo conectar el número en Meta (se hace una sola vez)</span>
             <i class="fas fa-chevron-down"></i>
         </a>
