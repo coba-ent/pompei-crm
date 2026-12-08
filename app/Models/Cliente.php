@@ -58,6 +58,9 @@ class Cliente extends Model
         'saldo_inicial_fecha' => 'date:Y-m-d',
         'descuento_general_pct' => 'decimal:2',
         'activo' => 'boolean',
+        // Spec 118: "No enviar seguimientos" (se escribe con forceFill, no es fillable).
+        'no_enviar_seguimientos' => 'boolean',
+        'no_enviar_seguimientos_en' => 'datetime',
     ];
 
     public function condicionIva(): BelongsTo

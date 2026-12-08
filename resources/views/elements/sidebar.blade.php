@@ -82,6 +82,12 @@
 									<li><a href="{{ route('ingresos.tiendanube.index') }}">Tiendanube</a></li>
 								@endif
 							@endcan
+							{{-- Spec 118: Seguimientos por WhatsApp (sólo con la función WhatsApp activa). --}}
+							@if (\App\Models\FuncionAvanzada::activaEnRequest('whatsapp'))
+								@can('seguimientos.ver')
+									<li><a href="{{ route('seguimientos.index') }}">Seguimientos</a></li>
+								@endcan
+							@endif
 							@can('otros-ingresos.ver')
 								<li class="d-flex align-items-center">
 										<a href="{{ route('otros-ingresos.index') }}" class="flex-grow-1">Otros Ingresos</a>

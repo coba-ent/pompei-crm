@@ -206,6 +206,8 @@ class WhatsappConfiguracionController extends Controller
                     'uso' => $uso->value,
                     'etiqueta' => $uso->etiqueta(),
                     'requiere_documento' => $uso->requiereDocumento(),
+                    // Spec 118: los usos de Seguimientos son Marketing a propósito; no se advierte.
+                    'marketing_esperado' => $uso->categoriaSugerida() === 'MARKETING',
                     'datos' => collect($uso->datos())->map(fn ($d) => ['clave' => $d->value, 'etiqueta' => $d->etiqueta()])->values(),
                     'plantilla_id' => $plantilla?->id,
                     'plantilla' => $plantilla ? self::plantillaJson($plantilla) : null,
@@ -237,6 +239,9 @@ class WhatsappConfiguracionController extends Controller
         }
         if ($uso->requiereDocumento() && ! $plantilla->conDocumento()) {
             $errores['plantilla_id'][] = 'Para enviar documentos, la plantilla tiene que tener encabezado de tipo Documento (PDF).';
+        }
+        if (! $uso->requiereDocumento() && $plantilla->conDocumento()) {
+            $errores['plantilla_id'][] = 'Este uso no manda PDF: elegí una plantilla sin encabezado de documento.';
         }
         foreach ($plantilla->listaVariables() as $variable) {
             $dato = $mapa[$variable] ?? null;

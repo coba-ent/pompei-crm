@@ -65,7 +65,7 @@ class EnviadorDocumentos
             $cuerpoConMarca = $this->renderizador->vistaPrevia($uso->plantilla, $conMarca);
             $vistaPrevia = [
                 'plantilla' => $uso->plantilla->nombre,
-                'archivo_nombre' => $this->nombreArchivo($documento),
+                'archivo_nombre' => $documento->uso()->requiereDocumento() ? $this->nombreArchivo($documento) : null,
                 'cuerpo' => $this->renderizador->vistaPrevia($uso->plantilla, $valores),
                 'cuerpo_con_marca' => str_contains($cuerpoConMarca, self::MARCA_NOMBRE) ? $cuerpoConMarca : null,
                 'marca_nombre' => self::MARCA_NOMBRE,
@@ -126,15 +126,20 @@ class EnviadorDocumentos
         $plantilla = $uso->plantilla;
         $valores = $this->renderizador->valores($plantilla, $uso->mapa_variables ?? [], $this->datosCon($documento, $nombreSaludo));
 
-        try {
-            $pdf = $documento->pdf();
-        } catch (\Throwable $e) {
-            report($e);
+        // Spec 118: un uso sin documento (recordatorio de recambio) manda sólo la plantilla.
+        $conDocumento = $documento->uso()->requiereDocumento();
+        $pdf = null;
+        if ($conDocumento) {
+            try {
+                $pdf = $documento->pdf();
+            } catch (\Throwable $e) {
+                report($e);
 
-            return ['ok' => false, 'status' => 500, 'mensaje' => 'No se pudo generar el PDF del documento. No se envió nada.'];
+                return ['ok' => false, 'status' => 500, 'mensaje' => 'No se pudo generar el PDF del documento. No se envió nada.'];
+            }
         }
 
-        $nombreArchivo = $this->nombreArchivo($documento, $pdf->nombreArchivo);
+        $nombreArchivo = $pdf ? $this->nombreArchivo($documento, $pdf->nombreArchivo) : null;
 
         $base = [
             'direccion' => WhatsappMensaje::SALIENTE,
@@ -151,19 +156,22 @@ class EnviadorDocumentos
             'usuario_id' => $usuario?->id,
         ];
 
-        $subida = $this->cliente->subirMedia($pdf->contenido, $nombreArchivo);
-        if (! $subida->ok || ! $subida->get('id')) {
-            return $this->registrarFalla($base, $subida);
+        $mediaId = null;
+        if ($pdf) {
+            $subida = $this->cliente->subirMedia($pdf->contenido, $nombreArchivo);
+            if (! $subida->ok || ! $subida->get('id')) {
+                return $this->registrarFalla($base, $subida);
+            }
+            $mediaId = (string) $subida->get('id');
+            $base['media_id'] = $mediaId;
         }
 
-        $mediaId = (string) $subida->get('id');
         $respuesta = $this->cliente->enviarMensaje($this->renderizador->payload(
             $plantilla,
             $telefono,
             $this->renderizador->componentes($plantilla, $valores, $mediaId, $nombreArchivo),
         ));
 
-        $base['media_id'] = $mediaId;
         $wamid = $respuesta->get('messages.0.id');
         if (! $respuesta->ok || ! $wamid) {
             return $this->registrarFalla($base, $respuesta);

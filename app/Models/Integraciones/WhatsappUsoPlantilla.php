@@ -48,6 +48,11 @@ class WhatsappUsoPlantilla extends Model
             return 'La plantilla "'.$plantilla->nombre.'" no tiene encabezado de documento (PDF).';
         }
 
+        // Spec 118: un uso sin PDF (recordatorio de recambio) no puede completar un encabezado documento.
+        if (! $this->uso->requiereDocumento() && $plantilla->conDocumento()) {
+            return 'La plantilla "'.$plantilla->nombre.'" lleva un PDF de encabezado y "'.$this->uso->etiqueta().'" no manda documento.';
+        }
+
         $mapa = $this->mapa_variables ?? [];
         foreach ($plantilla->listaVariables() as $variable) {
             $dato = $mapa[$variable] ?? null;

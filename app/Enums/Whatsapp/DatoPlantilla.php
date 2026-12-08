@@ -17,6 +17,10 @@ enum DatoPlantilla: string
     case DocumentoTotal = 'documento_total';
     case EmpresaNombre = 'empresa_nombre';
     case VendedorNombre = 'vendedor_nombre';
+    // Spec 118 — Seguimientos.
+    case DiasDesdeEmision = 'dias_desde_emision';
+    case ProductoNombre = 'producto_nombre';
+    case FechaUltimaCompra = 'fecha_ultima_compra';
 
     public function etiqueta(): string
     {
@@ -28,6 +32,9 @@ enum DatoPlantilla: string
             self::DocumentoTotal => 'Total',
             self::EmpresaNombre => 'Nombre del negocio',
             self::VendedorNombre => 'Vendedor',
+            self::DiasDesdeEmision => 'Días desde la emisión',
+            self::ProductoNombre => 'Producto',
+            self::FechaUltimaCompra => 'Fecha de la última compra',
         };
     }
 
@@ -41,6 +48,9 @@ enum DatoPlantilla: string
             self::DocumentoTotal => '-',
             self::EmpresaNombre => 'nuestro negocio',
             self::VendedorNombre => 'nuestro equipo',
+            self::DiasDesdeEmision => 'unos',
+            self::ProductoNombre => 'tu producto',
+            self::FechaUltimaCompra => 'hace un tiempo',
         };
     }
 
@@ -55,6 +65,9 @@ enum DatoPlantilla: string
             self::DocumentoTotal => '$ 125.400,00',
             self::EmpresaNombre => 'Mi Negocio',
             self::VendedorNombre => 'Ana',
+            self::DiasDesdeEmision => '7',
+            self::ProductoNombre => 'Cartucho carbón activado',
+            self::FechaUltimaCompra => '06/12/2025',
         };
     }
 }

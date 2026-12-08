@@ -73,6 +73,8 @@ class AppServiceProvider extends ServiceProvider
 
         Venta::observe(VentaAuditoriaObserver::class);
         Presupuesto::observe(PresupuestoAuditoriaObserver::class);
+        // Spec 118: cancela el seguimiento programado de un presupuesto que deja de calificar.
+        Presupuesto::observe(\App\Observers\PresupuestoSeguimientoObserver::class);
         Cobro::observe(CobroAuditoriaObserver::class);
         Gasto::observe(GastoAuditoriaObserver::class);
         Compra::observe(CompraAuditoriaObserver::class);

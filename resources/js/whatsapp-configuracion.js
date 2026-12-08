@@ -214,7 +214,7 @@
                     (u.listo ? '<span class="badge bg-success">Listo</span>' : '<span class="badge bg-warning text-dark">Falta configurar</span>') +
                     '</div>' +
                     '<div class="small mb-1">Plantilla: ' + (p ? esc(p.nombre) + ' (' + esc(p.idioma) + ')' : '<span class="text-muted">sin asignar</span>') + '</div>' +
-                    (p && p.es_marketing ? '<div class="small text-warning mb-1"><i class="fas fa-exclamation-triangle me-1"></i>Meta la clasificó como marketing: cada envío cuesta más.</div>' : '') +
+                    (p && p.es_marketing && !u.marketing_esperado ? '<div class="small text-warning mb-1"><i class="fas fa-exclamation-triangle me-1"></i>Meta la clasificó como marketing: cada envío cuesta más.</div>' : '') +
                     (u.motivo ? '<div class="small text-danger mb-1">' + esc(u.motivo) + '</div>' : '') +
                     (u.vista_previa ? '<div class="small bg-light border rounded p-2 mb-2">' + esc(u.vista_previa) + '</div>' : '') +
                     '<button type="button" class="btn btn-sm btn-outline-primary js-wa-asignar" data-uso="' + esc(u.uso) + '">Asignar plantilla</button>' +

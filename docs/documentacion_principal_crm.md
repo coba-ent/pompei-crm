@@ -2938,6 +2938,9 @@ mensajes, plantillas/usos y webhook sin cambiar la estructura de datos.
 **Decisiones del negocio (06/12/2026)**: número **nuevo dedicado** al CRM (sin coexistencia con la app
 WhatsApp Business del celular: Meta sólo la permite vía partner); los mensajes **entrantes se guardan
 sin bandeja** (los usará Seguimientos); envío **uno por vez**, sin masivo.
+**Revisado por la spec 118 (08/12/2026)**: el "uno por vez" sigue valiendo para el botón "Enviar por
+WhatsApp"; los **Seguimientos** (§5.5) salen solos y en lote, con ventana horaria y tope diario propios,
+y sus plantillas se proponen en categoría **Marketing** (no Utilidad).
 
 **Reglas de Meta que condicionan todo**:
 
@@ -3003,6 +3006,77 @@ el número fiscal si tiene CAE y si no `nro_comprobante`; en Presupuesto, el **i
 
 Tablas: `wa_configuracion`, `wa_plantillas`, `wa_usos_plantilla`, `wa_mensajes`, `wa_operaciones_log`
 (ver `docs/modelo_datos.md` §8.ter). Detalle en `specs/117-whatsapp-cloud-api/`.
+
+### 5.5 Seguimientos por WhatsApp (spec 118, implementada 08/12/2026) — **diseño propio**
+
+**Qué es**: el segundo consumidor de WhatsApp (§5.4). Un motor de **envíos programados** que salen
+**solos**, sin aprobación, con dos usos pedidos por el cliente (audio del 08/12/2026):
+
+1. **Seguimiento de presupuestos** — para presupuestos grandes que no se concretan. Botón "Programar
+   seguimiento" en el menú de fila y el detalle del presupuesto (en 48 h, 72 h, 7 días o fecha y hora;
+   teléfono con `+54 9` fijo; nombre del saludo; vista previa) y una **regla** opcional en la
+   configuración: "a los N días (1–90) de la emisión, si sigue pendiente y sin venta", con importe mínimo
+   opcional. La regla **sólo aplica a presupuestos creados después de activarla** (no barre el
+   histórico), genera uno por presupuesto y no duplica el del botón; desactivarla cancela sólo los
+   suyos. Se manda el **PDF vigente** del presupuesto. Un presupuesto tiene como máximo **un**
+   seguimiento programado. Convertirlo en venta, rechazarlo, aceptarlo o eliminarlo **cancela** el
+   programado (además se re-verifica al momento de enviar). Un presupuesto vencido pero pendiente
+   recibe el seguimiento igual.
+2. **Recordatorio de recambio** — clientes del purificador de agua cuyo cartucho se cambia una vez por
+   año ("Cartucho carbón activado CAG-10 H2O Natura": 163 ventas, 109 clientes). Se marcan productos
+   "con recambio" con un intervalo en meses (1–36); cada venta (de cualquier canal) programa un
+   recordatorio al cliente a `fecha de emisión + intervalo` (salvo clientes comodín, que agrupan a
+   muchas personas; cambiar el intervalo recalcula los que nacieron de una compra); una compra nueva lo reprograma (uno por
+   cliente y producto); si la venta se elimina se recalcula desde la anterior; tras enviarse se programa
+   el siguiente (anual mientras siga en la lista). Se pueden **agregar clientes a mano** (con fecha) y
+   **quitarlos** (quedan excluidos aunque vuelvan a comprar). Al marcar un producto, "Incluir compras
+   anteriores" programa los recambios futuros y lista los ya vencidos para que el admin decida. Se
+   habla de "recambio" y no de "reposición" porque "reposición" ya es el punto de reposición de stock.
+
+**Reglas del motor**: corre cada minuto; envía sólo dentro de una **ventana horaria** (por defecto 9 a
+20 h, lunes a sábado, hora de Argentina) y hasta un **tope diario** (por defecto 100; lo que excede sale
+al día siguiente). Lo que nace de una fecha (regla, recambio) sale a las **10:00**. **Nunca** se envía
+dos veces ni se reintenta solo: un fallo o un envío interrumpido queda *Fallido* con el motivo y se
+reintenta a mano (crea un seguimiento nuevo vinculado). Sin teléfono utilizable → *Omitido*. Sin
+plantilla aprobada → queda programado con aviso. Función `whatsapp` inactiva o integración caída → no
+sale nada hasta que vuelve.
+
+**Marketing**: las plantillas sugeridas (`crm_seguimiento_presupuesto` con PDF y
+`crm_recordatorio_recambio` sin PDF) son categoría **Marketing**: cuestan más, Meta limita cuántas
+recibe cada persona (error 131049, reintentar no antes de 24 h) y el cliente puede darse de baja (error
+131050): en ese caso el cliente queda marcado **"No enviar seguimientos"** y se cancelan sus
+programados hasta que alguien lo destilde.
+
+**Pantalla (Ingresos → Seguimientos)**: tabla con tipo, cliente, documento/producto, teléfono, fecha
+programada, origen (Botón/Regla/Compra/Manual) y estado visible (*Programado, Enviado, Entregado, Leído,
+Respondido, Cancelado, Fallido, Omitido*), KPIs y acciones Cancelar / Cambiar fecha / Enviar ahora /
+Reintentar. *Respondido* = el primer mensaje del mismo teléfono dentro de los 7 días posteriores al
+envío, con su texto. Pestañas **Recambio** y **Configuración** sólo Admin. Permisos nuevos
+`seguimientos.ver` y `seguimientos.gestionar` (sin asignar por defecto a otros roles). Sin
+`logs_auditoria` (la auditoría queda para stock y precio — decisión del 08/12/2026).
+
+**Fuera de alcance**: bandeja para responder desde el CRM, secuencias de varios mensajes por regla,
+campañas a listas arbitrarias, seguimiento de ventas impagas, otros canales.
+
+**Requisito operativo**: para mandarles a clientes reales hace falta la **línea propia de Pompei** (hoy
+producción usa la línea de prueba de BL Studio, sólo para pruebas internas).
+
+**Hallazgos al implementar (08/12/2026)**:
+- Los **presupuestos se borran físicamente** (no tienen soft delete): el seguimiento queda sin link y,
+  si estaba programado, se cancela en el evento `deleting` (antes de que la FK quede en null).
+- Los nombres de producto importados arrastran códigos y marcas ("Cartucho carbon activado CAG-10 H2O
+  Natura DERVICH 29333 H20 Natura-CAG-10"): cada producto con recambio tiene un **"Cómo se nombra en el
+  mensaje"** opcional ("el cartucho del purificador").
+- Con la base real, marcar el cartucho H2O Natura con "Incluir compras anteriores" da **103 clientes**
+  (6 compras son de clientes comodín), **11 recambios futuros** y **92 vencidos** para revisar: por eso
+  los vencidos nunca salen solos.
+- "Enviar ahora" no cuenta para el tope diario: cada seguimiento guarda si salió por el comando
+  (`envio_automatico`).
+- El comando es `seguimientos:procesar` (cada minuto; `--sin-enviar` reconcilia sin llamar a Meta).
+  La función inactiva devuelve 404 en todas las rutas por el middleware `funcion:whatsapp`.
+
+Tablas: `seguimientos`, `seguimientos_configuracion`, `productos_recambio`, `recambio_clientes` y 3
+columnas en `clientes` (ver `docs/modelo_datos.md` §8.quater). Detalle en `specs/118-seguimientos-whatsapp/`.
 
 ---
 
@@ -4145,6 +4219,24 @@ salieron de esta lista:
   cambia ni hay que revincular**. Cambian los títulos, que los recalcula ML. Relevamiento completo,
   citas de la guía de ML y plan en
   [requerimiento_ml_unificar_publicaciones_por_color.md](requerimiento_ml_unificar_publicaciones_por_color.md).
+
+- **Requerimiento del cliente (08/12/2026) — especificado en la spec 118, ver §5.5: Seguimientos por WhatsApp — fase 2.** Es el
+  "próximo consumidor" de la integración de WhatsApp (§5.4). Dos casos pedidos por audio:
+  1. **Seguimiento de presupuestos**: los presupuestos grandes (ej. $3M) que no se convierten en
+     venta. Un botón en el presupuesto ("hacer seguimiento en 7 días / 48 h / 72 h") y/o una regla
+     automática (todo presupuesto que no pasó a venta en N días) que mande por WhatsApp el PDF del
+     presupuesto con un mensaje tipo "Hola, ¿cómo estás? Tenemos este presupuesto pendiente hace 7
+     días, ¿pudiste resolverlo? Cualquier cosa, a tu disposición".
+  2. **Reposición de cartuchos (compradores recurrentes)**: elegir clientes y mandarles una vez por
+     año un aviso de que tienen que cambiar el cartucho del purificador de agua que se instala en las
+     casas. En la base el candidato es **"Cartucho carbón activado CAG-10 H2O Natura"** (163 ventas, 109
+     clientes) más el servicio "Colocación cartucho H2o" (38 ventas): los destinatarios se pueden
+     deducir de quién lo compró y cuándo, además de agregarlos a mano.
+  Choca con dos decisiones de la spec 117 que hay que revisar en la spec nueva: "envío **uno por vez,
+  sin masivo**" (acá hay envíos automáticos) y la categoría de plantilla (un seguimiento comercial o
+  un recordatorio de recompra Meta los considera, casi seguro, **Marketing**, no Utilidad: más caros,
+  con baja voluntaria del cliente y tope de mensajes de marketing por usuario). Además, para mandarles
+  a clientes reales hace falta la línea propia de Pompei (hoy está la de prueba de BL Studio).
 
 ### 7.x Pendiente técnico — filtros por fecha sobre columnas `DATETIME` en UTC
 

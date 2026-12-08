@@ -32,20 +32,27 @@ class PlantillasSugeridas
             return ['ok' => false, 'status' => 422, 'mensaje' => 'La plantilla "'.$nombre.'" ya existe en la cuenta. Sincronizá para ver su estado.'];
         }
 
-        $pdf = $this->pdfEjemplo();
-        $manual = ' Podés crearla a mano en WhatsApp Manager → Plantillas (categoría Utilidad, encabezado Documento, idioma Español (ARG)) y después sincronizar.';
+        $manual = ' Podés crearla a mano en WhatsApp Manager → Plantillas (categoría '
+            .($uso->categoriaSugerida() === 'MARKETING' ? 'Marketing' : 'Utilidad')
+            .($uso->requiereDocumento() ? ', encabezado Documento' : ', sin encabezado')
+            .', idioma Español (ARG)) y después sincronizar.';
 
-        $sesion = $this->cliente->crearSesionSubida('ejemplo.pdf', strlen($pdf));
-        if (! $sesion->ok || ! $sesion->get('id')) {
-            return ['ok' => false, 'status' => 200, 'mensaje' => 'No se pudo subir el PDF de ejemplo a Meta: '.$sesion->mensajeError.$manual];
+        $handle = null;
+        if ($uso->requiereDocumento()) {
+            $pdf = $this->pdfEjemplo();
+            $sesion = $this->cliente->crearSesionSubida('ejemplo.pdf', strlen($pdf));
+            if (! $sesion->ok || ! $sesion->get('id')) {
+                return ['ok' => false, 'status' => 200, 'mensaje' => 'No se pudo subir el PDF de ejemplo a Meta: '.$sesion->mensajeError.$manual];
+            }
+
+            $subida = $this->cliente->subirEjemplo((string) $sesion->get('id'), $pdf);
+            if (! $subida->ok || ! $subida->get('h')) {
+                return ['ok' => false, 'status' => 200, 'mensaje' => 'No se pudo subir el PDF de ejemplo a Meta: '.$subida->mensajeError.$manual];
+            }
+            $handle = (string) $subida->get('h');
         }
 
-        $subida = $this->cliente->subirEjemplo((string) $sesion->get('id'), $pdf);
-        if (! $subida->ok || ! $subida->get('h')) {
-            return ['ok' => false, 'status' => 200, 'mensaje' => 'No se pudo subir el PDF de ejemplo a Meta: '.$subida->mensajeError.$manual];
-        }
-
-        $payload = $this->payload($uso, (string) $subida->get('h'));
+        $payload = $this->payload($uso, $handle);
         $creada = $this->cliente->crearPlantilla($payload);
         if (! $creada->ok || ! $creada->get('id')) {
             return ['ok' => false, 'status' => 200, 'mensaje' => 'Meta no aceptó la plantilla: '.$creada->mensajeError.$manual];
@@ -55,7 +62,7 @@ class PlantillasSugeridas
             'id' => $creada->get('id'),
             'name' => $nombre,
             'language' => self::IDIOMA,
-            'category' => $creada->get('category', 'UTILITY'),
+            'category' => $creada->get('category', $uso->categoriaSugerida()),
             'status' => $creada->get('status', 'PENDING'),
             'parameter_format' => 'positional',
             'components' => $payload['components'],
@@ -76,22 +83,25 @@ class PlantillasSugeridas
         ];
     }
 
-    public function payload(UsoPlantilla $uso, string $headerHandle): array
+    public function payload(UsoPlantilla $uso, ?string $headerHandle): array
     {
         $ejemplo = [];
         foreach ($uso->mapaSugerido() as $dato) {
             $ejemplo[] = DatoPlantilla::from($dato)->ejemplo();
         }
 
+        $componentes = [];
+        if ($uso->requiereDocumento()) {
+            $componentes[] = ['type' => 'HEADER', 'format' => 'DOCUMENT', 'example' => ['header_handle' => [(string) $headerHandle]]];
+        }
+        $componentes[] = ['type' => 'BODY', 'text' => $uso->cuerpoSugerido(), 'example' => ['body_text' => [$ejemplo]]];
+
         return [
             'name' => $uso->nombrePlantillaSugerida(),
             'language' => self::IDIOMA,
-            'category' => 'UTILITY',
+            'category' => $uso->categoriaSugerida(),
             'parameter_format' => 'positional',
-            'components' => [
-                ['type' => 'HEADER', 'format' => 'DOCUMENT', 'example' => ['header_handle' => [$headerHandle]]],
-                ['type' => 'BODY', 'text' => $uso->cuerpoSugerido(), 'example' => ['body_text' => [$ejemplo]]],
-            ],
+            'components' => $componentes,
         ];
     }
 

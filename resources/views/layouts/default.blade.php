@@ -208,6 +208,14 @@
     window.WhatsappEnvio = { base: @json(url('whatsapp/documentos')) };
 </script>
 @vite(['resources/js/whatsapp-envio.js'])
+{{-- Spec 118: modal "Programar seguimiento" (presupuestos), sólo con permiso de gestionar. --}}
+@can('seguimientos.gestionar')
+@include('seguimientos._modal_programar')
+<script>
+    window.SeguimientoProgramar = { base: @json(url('seguimientos')) };
+</script>
+@vite(['resources/js/seguimiento-programar.js'])
+@endcan
 @endif
 @endauth
 

@@ -42,6 +42,10 @@ use App\Http\Controllers\Integraciones\TiendanubeConfiguracionController;
 use App\Http\Controllers\Integraciones\TiendanubeWebhookController;
 use App\Http\Controllers\Integraciones\WhatsappConfiguracionController;
 use App\Http\Controllers\Integraciones\WhatsappEnvioController;
+use App\Http\Controllers\Seguimientos\RecambioController;
+use App\Http\Controllers\Seguimientos\SeguimientoConfiguracionController;
+use App\Http\Controllers\Seguimientos\SeguimientoController;
+use App\Http\Controllers\Seguimientos\SeguimientoPresupuestoController;
 use App\Http\Controllers\Integraciones\WhatsappWebhookController;
 use App\Http\Controllers\ListaPrecioController;
 use App\Http\Controllers\Mensajeria\ConversacionController;
@@ -684,6 +688,46 @@ Route::middleware('auth')->group(function () {
             Route::get('/', [WhatsappEnvioController::class, 'contexto'])->name('contexto');
             Route::post('enviar', [WhatsappEnvioController::class, 'enviar'])->name('enviar');
         });
+
+    // Spec 118 — Seguimientos por WhatsApp. La función `whatsapp` inactiva → 404 (`funcion:whatsapp`).
+    // Programar desde un presupuesto exige además `presupuestos.ver` (lo chequea el controlador).
+    Route::middleware(['funcion:whatsapp', 'permiso:seguimientos.gestionar'])->prefix('seguimientos/presupuesto/{presupuesto}')
+        ->name('seguimientos.presupuesto.')->whereNumber('presupuesto')->group(function () {
+            Route::get('/', [SeguimientoPresupuestoController::class, 'contexto'])->name('contexto');
+            Route::post('/', [SeguimientoPresupuestoController::class, 'programar'])->name('programar');
+        });
+
+    Route::middleware('funcion:whatsapp')->prefix('seguimientos')->name('seguimientos.')->group(function () {
+        // Recambio y configuración: sólo Admin. Rutas fijas ANTES de `{seguimiento}`.
+        Route::middleware('admin')->prefix('recambio')->name('recambio.')->group(function () {
+            Route::get('productos', [RecambioController::class, 'productos'])->name('productos');
+            Route::post('productos', [RecambioController::class, 'guardar'])->name('productos.guardar');
+            Route::put('productos/{productoRecambio}', [RecambioController::class, 'actualizar'])->name('productos.actualizar');
+            Route::post('productos/{productoRecambio}/clientes/data', [RecambioController::class, 'clientesData'])->name('clientes.data');
+            Route::post('productos/{productoRecambio}/clientes', [RecambioController::class, 'agregar'])->name('clientes.agregar');
+            Route::post('productos/{productoRecambio}/vencidos/aceptar', [RecambioController::class, 'aceptarVencidos'])->name('vencidos.aceptar');
+            Route::delete('productos/{productoRecambio}/clientes/{integrante}', [RecambioController::class, 'quitar'])->name('clientes.quitar');
+            Route::post('productos/{productoRecambio}/clientes/{integrante}/restaurar', [RecambioController::class, 'restaurar'])->name('clientes.restaurar');
+        });
+        Route::middleware('admin')->prefix('configuracion')->name('configuracion.')->group(function () {
+            Route::get('/', [SeguimientoConfiguracionController::class, 'mostrar'])->name('mostrar');
+            Route::put('/', [SeguimientoConfiguracionController::class, 'guardar'])->name('guardar');
+        });
+
+        Route::middleware('permiso:seguimientos.ver')->group(function () {
+            Route::get('/', [SeguimientoController::class, 'index'])->name('index');
+            Route::post('data', [SeguimientoController::class, 'data'])->name('data');
+            Route::get('kpis', [SeguimientoController::class, 'kpis'])->name('kpis');
+        });
+
+        Route::middleware('permiso:seguimientos.gestionar')->group(function () {
+            Route::post('clientes/{cliente}/no-enviar', [SeguimientoController::class, 'noEnviar'])->name('clientes.noEnviar');
+            Route::post('{seguimiento}/cancelar', [SeguimientoController::class, 'cancelar'])->name('cancelar');
+            Route::post('{seguimiento}/reprogramar', [SeguimientoController::class, 'reprogramar'])->name('reprogramar');
+            Route::post('{seguimiento}/enviar-ahora', [SeguimientoController::class, 'enviarAhora'])->name('enviarAhora');
+            Route::post('{seguimiento}/reintentar', [SeguimientoController::class, 'reintentar'])->name('reintentar');
+        });
+    });
 
     // Configuración & Ajustes (spec 043: pantalla única con tabs, gate único rol Admin)
     Route::prefix('configuracion')->name('configuracion.')->group(function () {

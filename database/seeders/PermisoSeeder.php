@@ -127,6 +127,11 @@ class PermisoSeeder extends Seeder
                 'editar' => 'Editar técnicos',
                 'eliminar' => 'Eliminar técnicos',
             ],
+            // Spec 118 — Seguimientos por WhatsApp. Sin asignar a roles: Admin pasa todo.
+            'seguimientos' => [
+                'ver' => 'Ver seguimientos',
+                'gestionar' => 'Programar, cancelar, reprogramar y reintentar seguimientos',
+            ],
         ];
 
         foreach ($catalogo as $modulo => $acciones) {

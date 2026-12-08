@@ -42,12 +42,23 @@ class NombreCliente
         return $nombre;
     }
 
+    /** Spec 118: un cliente comodín no recibe recordatorios de recambio por compra. */
+    public static function esComodin(?Cliente $cliente): bool
+    {
+        if (! $cliente) {
+            return true;
+        }
+        $nombre = trim((string) preg_replace('/\s+/u', ' ', (string) preg_replace(self::PATRON_TELEFONO, ' ', (string) $cliente->nombre)));
+
+        return $nombre === '' || self::esGenerico($nombre);
+    }
+
     /**
      * Clientes "comodín" que no son una persona: "CONSUMIDOR FINAL" (el de mostrador), "NO USAR MAS"
      * (los dos con más ventas de la importación) y "ENVIOS". Saludarlos por ese nombre ("Hola
      * consumidor final") queda mal: se usa el reemplazo genérico del dato.
      */
-    private static function esGenerico(string $nombre): bool
+    public static function esGenerico(string $nombre): bool
     {
         $n = mb_strtolower(trim((string) preg_replace('/[^\p{L}\s]/u', ' ', $nombre)));
         $n = (string) preg_replace('/\s+/u', ' ', strtr($n, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u']));

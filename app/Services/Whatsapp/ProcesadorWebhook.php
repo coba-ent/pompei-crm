@@ -5,6 +5,7 @@ namespace App\Services\Whatsapp;
 use App\Enums\Whatsapp\EstadoMensaje;
 use App\Models\Integraciones\WhatsappMensaje;
 use App\Models\Integraciones\WhatsappPlantilla;
+use App\Services\Seguimientos\RespuestasSeguimiento;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
@@ -20,6 +21,7 @@ class ProcesadorWebhook
     public function __construct(
         private readonly TraductorErroresWhatsapp $traductor,
         private readonly ResolutorClientePorTelefono $resolutor,
+        private readonly RespuestasSeguimiento $seguimientos,
     ) {}
 
     public function procesar(array $payload): void
@@ -82,6 +84,11 @@ class ProcesadorWebhook
         }
 
         $mensaje->aplicarEstado($nuevo, self::fecha($status['timestamp'] ?? null), $extra);
+
+        // Spec 118: rechazos de marketing (baja voluntaria / tope por persona) sobre un seguimiento.
+        if ($nuevo === EstadoMensaje::Fallido) {
+            $this->seguimientos->fallido($mensaje->refresh());
+        }
     }
 
     private function entrante(array $m, $contactos): void
@@ -102,7 +109,7 @@ class ProcesadorWebhook
             $clienteId = WhatsappMensaje::query()->where('wamid', $respondeA)->value('cliente_id');
         }
 
-        WhatsappMensaje::create([
+        $entrante = WhatsappMensaje::create([
             'direccion' => WhatsappMensaje::ENTRANTE,
             'wamid' => $wamid,
             'telefono' => $desde !== '' ? '+'.ltrim($desde, '+') : '',
@@ -118,6 +125,9 @@ class ProcesadorWebhook
             'estado' => EstadoMensaje::Recibido,
             'meta_timestamp' => self::fecha($m['timestamp'] ?? null),
         ]);
+
+        // Spec 118 (R9): ¿es la respuesta a un seguimiento?
+        $this->seguimientos->entrante($entrante);
     }
 
     private function estadoPlantilla(array $valor): void

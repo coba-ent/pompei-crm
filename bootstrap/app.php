@@ -15,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'permiso' => \App\Http\Middleware\VerificarPermiso::class,
             'admin' => \App\Http\Middleware\SoloAdmin::class,
+            'funcion' => \App\Http\Middleware\RequiereFuncionAvanzada::class,
         ]);
 
         $middleware->appendToGroup('web', \App\Http\Middleware\AplicarDuracionSesion::class);
@@ -57,6 +58,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // spec 034 (FR-016): revisión diaria del certificado fiscal ARCA.
         $schedule->command('arca:avisar-vencimiento-certificado')
             ->daily();
+
+        // spec 118: seguimientos por WhatsApp — reconcilia y envía lo vencido. El propio comando
+        // respeta la ventana horaria y el tope diario; nunca envía dos veces (reclamo atómico).
+        $schedule->command('seguimientos:procesar')
+            ->everyMinute()
+            ->withoutOverlapping();
 
         // spec 116: la revisión de tipos de publicación ya no tiene schedule propio. La dispara
         // `mercadolibre:sincronizar-stock` en cada corrida, frenada por la misma

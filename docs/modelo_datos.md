@@ -1099,6 +1099,36 @@ Ver `docs/documentacion_principal_crm.md` §5.4. Esquema completo en
 - **`clientes.telefono_celular`**: sin cambio de esquema; se actualiza con el E.164 sólo si el usuario
   lo pide en el modal de envío.
 
+## 8.quater Seguimientos por WhatsApp (spec 118, implementada 08/12/2026)
+
+Ver `docs/documentacion_principal_crm.md` §5.5. Esquema completo en
+`specs/118-seguimientos-whatsapp/data-model.md`.
+
+- **`seguimientos`**: un envío programado. `tipo` (`presupuesto`/`recambio`), `estado`
+  (`programado`/`enviando`/`enviado`/`cancelado`/`fallido`/`omitido`), `origen`
+  (`boton`/`regla`/`compra`/`manual`), `cliente_id` (cascade), `presupuesto_id`, `producto_recambio_id`,
+  `venta_id` (compra que lo originó), `telefono` (null = se resuelve al enviar), `nombre_saludo`,
+  `programado_para` (UTC), **`clave_programado`** (única nullable: `presupuesto:{id}` o
+  `recambio:{producto}:{cliente}` sólo mientras está programado/enviando — garantiza uno solo),
+  `reclamado_en`, `envio_automatico` (cuenta para el tope diario), `enviado_en`, `wa_mensaje_id`, `motivo` + `motivo_detalle`, `reintento_de_id`
+  (auto-FK), `respuesta_mensaje_id` + `respondido_en`, `creado_por_id` (null = sistema),
+  `actualizado_por_id`.
+- **`seguimientos_configuracion`** (fila única): regla (`regla_activa`, `regla_dias`,
+  `regla_importe_minimo`, `regla_activada_en`), ventana (`ventana_desde`, `ventana_hasta`,
+  `ventana_dias` json), `tope_diario`.
+- **`productos_recambio`**: `producto_id` único, `intervalo_meses`, `nombre_mensaje` (cómo se nombra en el WhatsApp; los nombres importados arrastran códigos), `activo`, `desde` (corte de compras
+  nuevas), `historicas_incluidas_en`.
+- **`recambio_clientes`**: cliente ↔ producto con recambio (único), `origen` (compra/manual),
+  `ultima_compra_en`, `ultima_venta_id`, `proxima_fecha`, `telefono`, `excluido` + `excluido_en`,
+  `vencido_pendiente`.
+- **`clientes`**: `no_enviar_seguimientos` (bool), `no_enviar_seguimientos_en`,
+  `no_enviar_seguimientos_motivo`.
+- **`wa_usos_plantilla`**: sin cambio de esquema; suma los usos `seguimiento_presupuesto` y
+  `recordatorio_recambio` (enum de código). `wa_mensajes` del seguimiento de presupuesto usa
+  `origen_tipo = presupuesto` (aparece en sus envíos anteriores); el de recambio `origen_tipo = recambio`
+  + id del seguimiento.
+- **Permisos**: `seguimientos.ver`, `seguimientos.gestionar`.
+
 ## 9. Tablas descartadas (pendientes de re-relevamiento)
 
 Las siguientes tablas existieron en una versión anterior del modelo (spec 003 a 015) y fueron
