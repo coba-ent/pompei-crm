@@ -2964,7 +2964,18 @@ envíos (sólo salientes).
 
 **Envío**: "Enviar por WhatsApp" en el menú de fila y el detalle de Ventas y Presupuestos (quien puede
 ver el documento, con la función activa). Modal con el teléfono del cliente normalizado a `+549…`
-(celular → teléfono → contactos; editable; opción "Guardar como celular del cliente"), vista previa del
+(celular → teléfono → contactos; editable; opción "Guardar como celular del cliente"). **El campo
+lleva `+54 9` fijo adelante** (input-group): se escribe sólo código de área + número (`249 401-5745`),
+y el servidor arma el número completo; también acepta el número pegado con 0, 15 o `+54`, y rechaza lo
+que no tiene código de área. Lo mismo en el "Mensaje de prueba" de Configuración (cambio del
+08/12/2026: antes se pedía el formato internacional completo a mano, y un envío real de prueba quedó
+guardado como `+542492015745`, sin el 9 y con un dígito mal tipeado). El saludo usa el nombre de pila
+del cliente (o su nombre sin el teléfono pegado); los clientes **comodín** —"CONSUMIDOR FINAL",
+"NO USAR MAS…", "ENVIOS"— no se usan para saludar y van con el reemplazo genérico ("Hola cliente"),
+salvo que tengan nombre de pila cargado. El modal suma el campo **"Nombre para el saludo"** (precargado
+con ese nombre, vacío en los comodín; la vista previa se actualiza al escribir) para que en una venta de
+mostrador el vendedor ponga a quién le habla; sólo aparece si la plantilla usa el nombre del cliente
+(08/12/2026). Vista previa del
 mensaje y envíos anteriores del documento. El PDF es **el mismo** de "Ver Detalle" (generador común),
 con nombre `Venta-{número}.pdf` / `Presupuesto-{número}.pdf`. Sin reintento automático (podría
 duplicar); doble clic bloqueado; Meta sin respuesta en 30 s → "Falló — Meta no respondió".

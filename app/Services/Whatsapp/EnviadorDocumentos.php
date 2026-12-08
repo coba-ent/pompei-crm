@@ -59,10 +59,18 @@ class EnviadorDocumentos
         if ($motivo === null) {
             $uso = WhatsappUsoPlantilla::para($documento->uso());
             $valores = $this->renderizador->valores($uso->plantilla, $uso->mapa_variables ?? [], $documento->datos());
+            // Misma vista previa con una marca en lugar del nombre: el modal la reemplaza en vivo
+            // con lo que se escriba en "Nombre para el saludo".
+            $conMarca = $this->renderizador->valores($uso->plantilla, $uso->mapa_variables ?? [], $this->datosCon($documento, self::MARCA_NOMBRE));
+            $cuerpoConMarca = $this->renderizador->vistaPrevia($uso->plantilla, $conMarca);
             $vistaPrevia = [
                 'plantilla' => $uso->plantilla->nombre,
                 'archivo_nombre' => $this->nombreArchivo($documento),
                 'cuerpo' => $this->renderizador->vistaPrevia($uso->plantilla, $valores),
+                'cuerpo_con_marca' => str_contains($cuerpoConMarca, self::MARCA_NOMBRE) ? $cuerpoConMarca : null,
+                'marca_nombre' => self::MARCA_NOMBRE,
+                'nombre_saludo' => $documento->datos()[DatoPlantilla::ClienteNombre->value] ?? null,
+                'nombre_reemplazo' => DatoPlantilla::ClienteNombre->reemplazo(),
             ];
         }
 
@@ -90,7 +98,7 @@ class EnviadorDocumentos
     /**
      * @return array{ok: bool, status: int, mensaje: string, envio?: array}
      */
-    public function enviar(DocumentoEnviable $documento, string $telefono, bool $guardarEnCliente, ?User $usuario): array
+    public function enviar(DocumentoEnviable $documento, string $telefono, bool $guardarEnCliente, ?User $usuario, ?string $nombreSaludo = null): array
     {
         if ($motivo = $this->motivoNoListo($documento->uso())) {
             return ['ok' => false, 'status' => 422, 'mensaje' => $motivo];
@@ -106,17 +114,17 @@ class EnviadorDocumentos
         }
 
         try {
-            return $this->enviarConCandado($documento, $telefono, $guardarEnCliente, $usuario);
+            return $this->enviarConCandado($documento, $telefono, $guardarEnCliente, $usuario, $nombreSaludo);
         } finally {
             $candado->release();
         }
     }
 
-    private function enviarConCandado(DocumentoEnviable $documento, string $telefono, bool $guardarEnCliente, ?User $usuario): array
+    private function enviarConCandado(DocumentoEnviable $documento, string $telefono, bool $guardarEnCliente, ?User $usuario, ?string $nombreSaludo): array
     {
         $uso = WhatsappUsoPlantilla::para($documento->uso());
         $plantilla = $uso->plantilla;
-        $valores = $this->renderizador->valores($plantilla, $uso->mapa_variables ?? [], $documento->datos());
+        $valores = $this->renderizador->valores($plantilla, $uso->mapa_variables ?? [], $this->datosCon($documento, $nombreSaludo));
 
         try {
             $pdf = $documento->pdf();
@@ -257,6 +265,23 @@ class EnviadorDocumentos
         $limpio = preg_replace('/[^A-Za-z0-9\-]/', '', (string) $numero) ?: 'sn';
 
         return ucfirst($documento->tipo()).'-'.$limpio.'.pdf';
+    }
+
+    private const MARCA_NOMBRE = '[[NOMBRE]]';
+
+    /**
+     * Los datos del documento con el nombre del saludo que escribió el usuario en el modal (las ventas
+     * de mostrador no saben a quién le hablan). Vacío = el que se deduce del cliente.
+     */
+    private function datosCon(DocumentoEnviable $documento, ?string $nombreSaludo): array
+    {
+        $datos = $documento->datos();
+        $nombre = RenderizadorPlantilla::sanear((string) $nombreSaludo);
+        if ($nombre !== '') {
+            $datos[DatoPlantilla::ClienteNombre->value] = mb_substr($nombre, 0, 60);
+        }
+
+        return $datos;
     }
 
     public static function resumen(WhatsappMensaje $m): array

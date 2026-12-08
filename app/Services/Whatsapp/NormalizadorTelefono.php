@@ -48,6 +48,20 @@ class NormalizadorTelefono
         return $this->argentino($digitos, false);
     }
 
+    /**
+     * Lo que el usuario escribe al enviar: el campo ya muestra `+54 9` fijo, así que alcanza con el
+     * código de área y el número (`249 401-5745`). También acepta el número pegado con 0, 15 o +54.
+     * Devuelve null si no se puede saber con certeza a qué número va (por ejemplo, sin código de área).
+     */
+    public function paraEnvio(?string $telefono): ?string
+    {
+        $r = $this->normalizar($telefono);
+
+        return $r['seguro'] && self::valido($r['e164']) ? $r['e164'] : null;
+    }
+
+    public const AYUDA_ENVIO = 'Escribí el código de área sin 0 y el número sin 15, por ejemplo 249 401-5745 (el +54 9 ya está incluido).';
+
     public static function valido(?string $e164): bool
     {
         return is_string($e164) && preg_match('/^\+[1-9]\d{7,14}$/', $e164) === 1;

@@ -269,8 +269,9 @@ class WhatsappConfiguracionController extends Controller
             'plantilla_id' => ['required', 'integer', 'exists:wa_plantillas,id'],
         ], [], ['plantilla_id' => 'plantilla', 'telefono' => 'teléfono']);
 
-        if (! NormalizadorTelefono::valido($request->input('telefono'))) {
-            return response()->json(['ok' => false, 'errors' => ['telefono' => ['Usá el formato internacional, por ejemplo +5491155556666.']]], 422);
+        $telefono = app(NormalizadorTelefono::class)->paraEnvio($request->input('telefono'));
+        if ($telefono === null) {
+            return response()->json(['ok' => false, 'errors' => ['telefono' => [NormalizadorTelefono::AYUDA_ENVIO]]], 422);
         }
 
         $plantilla = WhatsappPlantilla::findOrFail($request->integer('plantilla_id'));
@@ -278,7 +279,7 @@ class WhatsappConfiguracionController extends Controller
             return response()->json(['ok' => false, 'errors' => ['plantilla_id' => ['La plantilla todavía no está aprobada por Meta.']]], 422);
         }
 
-        $r = $enviador->enviarPrueba($plantilla, (string) $request->input('telefono'), $request->user(), $sugeridas);
+        $r = $enviador->enviarPrueba($plantilla, $telefono,$request->user(), $sugeridas);
 
         return response()->json(['ok' => $r['ok'], 'mensaje' => $r['mensaje']], $r['status']);
     }

@@ -30,7 +30,7 @@ class NombreCliente
             $nombre = trim((string) preg_replace('/\s+/u', ' ', (string) preg_replace(self::PATRON_TELEFONO, ' ', (string) $cliente->nombre)));
         }
 
-        if ($nombre === '') {
+        if ($nombre === '' || self::esGenerico($nombre)) {
             return null;
         }
 
@@ -40,6 +40,20 @@ class NombreCliente
         }
 
         return $nombre;
+    }
+
+    /**
+     * Clientes "comodín" que no son una persona: "CONSUMIDOR FINAL" (el de mostrador), "NO USAR MAS"
+     * (los dos con más ventas de la importación) y "ENVIOS". Saludarlos por ese nombre ("Hola
+     * consumidor final") queda mal: se usa el reemplazo genérico del dato.
+     */
+    private static function esGenerico(string $nombre): bool
+    {
+        $n = mb_strtolower(trim((string) preg_replace('/[^\p{L}\s]/u', ' ', $nombre)));
+        $n = (string) preg_replace('/\s+/u', ' ', strtr($n, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u']));
+
+        return in_array($n, ['consumidor final', 'consumidor', 'cf', 'envios', 'envio'], true)
+            || str_starts_with($n, 'no usar');
     }
 
     /** El teléfono escrito dentro del nombre del cliente, tal como está (o null). */

@@ -7,6 +7,7 @@ use App\Models\FuncionAvanzada;
 use App\Services\Whatsapp\Documentos\DocumentoEnviable;
 use App\Services\Whatsapp\Documentos\DocumentosEnviables;
 use App\Services\Whatsapp\EnviadorDocumentos;
+use App\Services\Whatsapp\NormalizadorTelefono;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -42,11 +43,15 @@ class WhatsappEnvioController extends Controller
         $request->validate([
             'telefono' => ['required', 'string', 'max:20'],
             'guardar_en_cliente' => ['nullable', 'boolean'],
-        ], [], ['telefono' => 'teléfono']);
+            'nombre_saludo' => ['nullable', 'string', 'max:60'],
+        ], [], ['telefono' => 'teléfono', 'nombre_saludo' => 'nombre para el saludo']);
 
-        $telefono = preg_replace('/[^\d+]/', '', (string) $request->input('telefono'));
+        $telefono = app(NormalizadorTelefono::class)->paraEnvio($request->input('telefono'));
+        if ($telefono === null) {
+            return response()->json(['ok' => false, 'mensaje' => NormalizadorTelefono::AYUDA_ENVIO, 'errors' => ['telefono' => [NormalizadorTelefono::AYUDA_ENVIO]]], 422);
+        }
 
-        $resultado = $this->enviador->enviar($documento, $telefono, $request->boolean('guardar_en_cliente'), $request->user());
+        $resultado = $this->enviador->enviar($documento, $telefono, $request->boolean('guardar_en_cliente'), $request->user(), $request->input('nombre_saludo'));
 
         $cuerpo = ['ok' => $resultado['ok'], 'mensaje' => $resultado['mensaje']];
         if (isset($resultado['envio'])) {

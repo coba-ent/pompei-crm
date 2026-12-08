@@ -135,6 +135,24 @@ class EnvioDocumentoTest extends TestCase
         $this->assertStringStartsWith('Hola Juan', $m->cuerpo);
     }
 
+    /** Ventas de mostrador: el vendedor escribe a quién le habla. */
+    public function test_nombre_para_el_saludo_escrito_en_el_modal(): void
+    {
+        $this->usoListo(UsoPlantilla::EnvioPresupuesto);
+        $p = $this->presupuesto(['nombre' => 'CONSUMIDOR FINAL', 'nombre_pila' => null]);
+
+        $c = $this->getJson(route('whatsapp.documentos.contexto', ['tipo' => 'presupuesto', 'id' => $p->id]))->assertOk();
+        $this->assertNull($c->json('vista_previa.nombre_saludo'));
+        $this->assertStringStartsWith('Hola [[NOMBRE]]', $c->json('vista_previa.cuerpo_con_marca'));
+        $this->assertStringStartsWith('Hola cliente', $c->json('vista_previa.cuerpo'));
+
+        $this->fakeMetaOk();
+        $this->postJson(route('whatsapp.documentos.enviar', ['tipo' => 'presupuesto', 'id' => $p->id]), ['telefono' => '2494015745', 'nombre_saludo' => '  Marta  '])
+            ->assertOk();
+
+        $this->assertStringStartsWith('Hola Marta', WhatsappMensaje::sole()->cuerpo);
+    }
+
     public function test_una_venta_tambien_se_envia_con_su_plantilla(): void
     {
         $this->usoListo(UsoPlantilla::EnvioVenta);
@@ -204,11 +222,27 @@ class EnvioDocumentoTest extends TestCase
         $p = $this->presupuesto();
         Http::fake();
 
-        $this->postJson(route('whatsapp.documentos.enviar', ['tipo' => 'presupuesto', 'id' => $p->id]), ['telefono' => '11 5555 6666'])
+        $this->postJson(route('whatsapp.documentos.enviar', ['tipo' => 'presupuesto', 'id' => $p->id]), ['telefono' => '5555 6666'])
             ->assertStatus(422);
 
         Http::assertNothingSent();
         $this->assertSame(0, WhatsappMensaje::count());
+    }
+
+    /** El campo muestra "+54 9" fijo: se escribe sólo código de área + número. */
+    public function test_telefono_sin_codigo_de_pais_se_completa_con_54_9(): void
+    {
+        $this->usoListo(UsoPlantilla::EnvioPresupuesto);
+        Http::fake([
+            'graph.facebook.com/*/media' => Http::response(['id' => 'MEDIA123']),
+            'graph.facebook.com/*/messages' => fn () => Http::response(['messages' => [['id' => 'wamid.'.uniqid(), 'message_status' => 'accepted']]]),
+        ]);
+
+        foreach (['249 401-5745', '0249 15 401-5745', '+54 9 249 401 5745'] as $escrito) {
+            $p = $this->presupuesto();
+            $this->postJson(route('whatsapp.documentos.enviar', ['tipo' => 'presupuesto', 'id' => $p->id]), ['telefono' => $escrito])->assertOk();
+            $this->assertSame('+5492494015745', WhatsappMensaje::latest('id')->first()->telefono, $escrito);
+        }
     }
 
     public function test_sin_plantilla_aprobada_no_esta_listo(): void

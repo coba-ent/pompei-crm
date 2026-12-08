@@ -25,6 +25,17 @@ class NombreClienteTest extends TestCase
         $this->assertNull(NombreCliente::paraSaludo(null));
     }
 
+    /** "Hola consumidor final" queda mal: los clientes comodín usan el saludo genérico. */
+    public function test_clientes_comodin_no_se_usan_para_saludar(): void
+    {
+        foreach (['CONSUMIDOR FINAL', 'consumidor final', 'Consumidor Final.', 'NO USAR MAS', 'NO USAR MAS 2', 'ENVIOS', 'Envíos'] as $nombre) {
+            $this->assertNull(NombreCliente::paraSaludo($this->cliente($nombre)), $nombre);
+        }
+        // Si el comodín tiene nombre de pila cargado, se usa ése.
+        $this->assertSame('Marta', NombreCliente::paraSaludo($this->cliente('CONSUMIDOR FINAL', 'Marta')));
+        $this->assertSame('Plomero', NombreCliente::paraSaludo($this->cliente('Plomero')));
+    }
+
     public function test_telefono_en_el_nombre(): void
     {
         $this->assertSame('1157822317', NombreCliente::telefonoEnNombre($this->cliente('TANIA 1157822317')));

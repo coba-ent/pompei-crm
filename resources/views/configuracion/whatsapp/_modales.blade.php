@@ -76,8 +76,12 @@
             </div>
             <div class="modal-body">
                 <div class="mb-2">
-                    <label class="form-label">Teléfono (formato internacional)</label>
-                    <input type="text" class="form-control form-control-sm" name="telefono" placeholder="+5491155556666">
+                    <label class="form-label">Teléfono</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text">+54 9</span>
+                        <input type="text" class="form-control" name="telefono" placeholder="249 401-5745" inputmode="tel">
+                    </div>
+                    <div class="form-text">Código de área sin 0 y número sin 15.</div>
                     <div class="form-text">Con el número de prueba de Meta, sólo llega a los números autorizados en el panel de la app.</div>
                 </div>
                 <div class="mb-0">

@@ -18,12 +18,21 @@
                 <div class="d-none" id="wa-envio-form">
                     <label class="form-label fw-semibold mb-1">Teléfono</label>
                     <div class="list-group list-group-flush mb-2" id="wa-envio-telefonos"></div>
-                    <input type="text" class="form-control form-control-sm" id="wa-envio-telefono" placeholder="+5491155556666" autocomplete="off">
-                    <div class="form-text">Formato internacional: + código de país, para Argentina <code>+54 9</code> + código de área sin 0 + número sin 15.</div>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text">+54 9</span>
+                        <input type="text" class="form-control" id="wa-envio-telefono" placeholder="249 401-5745" autocomplete="off" inputmode="tel">
+                    </div>
+                    <div class="form-text">Código de área sin 0 y número sin 15.</div>
                     <div class="small text-warning d-none" id="wa-envio-revisar"><i class="fas fa-exclamation-triangle me-1"></i>No se pudo saber con certeza el código de área: revisá el número antes de enviar.</div>
                     <div class="form-check mt-2">
                         <input class="form-check-input" type="checkbox" id="wa-envio-guardar">
                         <label class="form-check-label small" for="wa-envio-guardar">Guardar como celular del cliente</label>
+                    </div>
+
+                    <div class="mt-3 d-none" id="wa-envio-nombre-cont">
+                        <label class="form-label fw-semibold mb-1" for="wa-envio-nombre">Nombre para el saludo</label>
+                        <input type="text" class="form-control form-control-sm" id="wa-envio-nombre" maxlength="60" autocomplete="off">
+                        <div class="form-text">Cómo empieza el mensaje: "Hola <em>nombre</em>". Vacío, saluda con "Hola <span id="wa-envio-nombre-reemplazo">cliente</span>".</div>
                     </div>
 
                     <label class="form-label fw-semibold mt-3 mb-1">Así lo va a recibir el cliente</label>

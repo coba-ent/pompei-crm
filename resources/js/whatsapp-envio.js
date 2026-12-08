@@ -17,6 +17,7 @@
 
     let actual = null; // { tipo, id }
     let enviando = false;
+    let vista = null; // vista_previa del contexto
 
     function toast(tipo, mensaje) {
         if (window.toastr && window.toastr[tipo]) {
@@ -46,8 +47,13 @@
         });
     }
 
+    // El campo lleva "+54 9" fijo adelante: se muestra sólo código de área + número.
+    function nacional(e164) {
+        return e164 && e164.indexOf('+549') === 0 ? e164.slice(4) : (e164 || '');
+    }
+
     function elegirTelefono(e164, seguro) {
-        $('#wa-envio-telefono').val(e164 || '');
+        $('#wa-envio-telefono').val(nacional(e164));
         $('#wa-envio-revisar').toggleClass('d-none', !e164 || seguro !== false);
         $('#wa-envio-telefonos .list-group-item').each(function () {
             $(this).toggleClass('active', $(this).data('e164') === e164);
@@ -85,15 +91,36 @@
         elegirTelefono(c.telefono_propuesto, c.telefono_propuesto_seguro);
 
         $('#wa-envio-archivo').text(c.vista_previa.archivo_nombre);
-        $('#wa-envio-cuerpo').text(c.vista_previa.cuerpo);
+        vista = c.vista_previa;
+        // Sólo si la plantilla saluda por nombre: las ventas de mostrador no saben a quién le hablan.
+        $('#wa-envio-nombre-cont').toggleClass('d-none', !vista.cuerpo_con_marca);
+        $('#wa-envio-nombre').val(vista.nombre_saludo || '').attr('placeholder', 'Ej.: Marta');
+        $('#wa-envio-nombre-reemplazo').text(vista.nombre_reemplazo || 'cliente');
+        pintarCuerpo();
     }
+
+    function pintarCuerpo() {
+        if (!vista) {
+            return;
+        }
+        if (!vista.cuerpo_con_marca) {
+            $('#wa-envio-cuerpo').text(vista.cuerpo);
+            return;
+        }
+        const nombre = $.trim($('#wa-envio-nombre').val()).replace(/\s+/g, ' ') || vista.nombre_reemplazo || 'cliente';
+        $('#wa-envio-cuerpo').text(vista.cuerpo_con_marca.split(vista.marca_nombre).join(nombre));
+    }
+
+    $(document).on('input', '#wa-envio-nombre', pintarCuerpo);
 
     function reiniciar() {
         $('#wa-envio-cargando').removeClass('d-none');
         $('#wa-envio-no-listo, #wa-envio-form, #wa-envio-btn, #wa-envio-anteriores-cont, #wa-envio-revisar').addClass('d-none');
         $('#wa-envio-documento, #wa-envio-archivo, #wa-envio-cuerpo').text('');
-        $('#wa-envio-telefono').val('');
+        $('#wa-envio-telefono, #wa-envio-nombre').val('');
+        $('#wa-envio-nombre-cont').addClass('d-none');
         $('#wa-envio-guardar').prop('checked', false);
+        vista = null;
     }
 
     $(document).on('click', '.js-whatsapp-enviar', function (ev) {
@@ -123,8 +150,9 @@
             return;
         }
         const telefono = $.trim($('#wa-envio-telefono').val());
-        if (!/^\+[1-9]\d{7,14}$/.test(telefono.replace(/[\s-]/g, ''))) {
-            toast('warning', 'Escribí el teléfono en formato internacional, por ejemplo +5491155556666.');
+        // El número completo lo arma el servidor (agrega el +54 9 y saca 0 / 15).
+        if (telefono.replace(/\D/g, '').length < 10) {
+            toast('warning', 'Escribí el código de área sin 0 y el número sin 15, por ejemplo 249 401-5745.');
             return;
         }
 
@@ -134,8 +162,9 @@
         $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Enviando…');
 
         $.post(url('/enviar'), {
-            telefono: telefono.replace(/[\s-]/g, ''),
+            telefono: telefono,
             guardar_en_cliente: $('#wa-envio-guardar').is(':checked') ? 1 : 0,
+            nombre_saludo: $.trim($('#wa-envio-nombre').val()),
         })
             .done(function (r) {
                 if (r.ok) {
