@@ -3047,7 +3047,7 @@ recibe cada persona (error 131049, reintentar no antes de 24 h) y el cliente pue
 131050): en ese caso el cliente queda marcado **"No enviar seguimientos"** y se cancelan sus
 programados hasta que alguien lo destilde.
 
-**Pantalla (Ingresos → Seguimientos)**: tabla con tipo, cliente, documento/producto, teléfono, fecha
+**Pantalla (Mensajería → Seguimientos)**: tabla con tipo, cliente, documento/producto, teléfono, fecha
 programada, origen (Botón/Regla/Compra/Manual) y estado visible (*Programado, Enviado, Entregado, Leído,
 Respondido, Cancelado, Fallido, Omitido*), KPIs y acciones Cancelar / Cambiar fecha / Enviar ahora /
 Reintentar. *Respondido* = el primer mensaje del mismo teléfono dentro de los 7 días posteriores al
@@ -3407,6 +3407,9 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
   Configuración & Ajustes) → `/mensajeria`. Vista tipo bandeja + chat (referencia visual: `chat.blade.php`
   del template NexaDash), no un listado tabular puro — excepción razonable a la regla de DataTables para
   el panel de mensajes de una conversación puntual (el listado de conversaciones sí usa DataTables/AJAX).
+  **Revisión 08/12/2026**: el desplegable "Mensajería" ahora está visible y agrupa **Seguimientos** (WhatsApp,
+  spec 118) y la bandeja de este bot ("Bot de Mercado Libre"). La bandeja sigue oculta a propósito
+  (`$bandejaMlVisible = false` en `sidebar.blade.php`) mientras el webhook de ML esté desconectado.
 - **Recepción**: webhook nuevo `POST /webhooks/mercadolibre` (notificaciones de los topics `questions` y
   `messages` de Mercado Libre — callback URL ya configurada por el usuario en el DevCenter, 2026-08-02),
   procesado de forma idempotente (upsert por el ID nativo de ML) para tolerar reintentos de notificación.

@@ -28,24 +28,33 @@
 								<span class="nav-text">Calendario</span>
 							</a></li>
 						@endcan
-						{{-- Módulo Mensajería oculto a propósito (desactivado + webhook de ML desconectado, ver
-						     MercadoLibreMensajeriaWebhookController::recibir). Reactivar: sacar este @if(false)
-						     y volver a dejar el @can('mensajeria.ver') solo. --}}
-						@if (false)
-							@can('mensajeria.ver')
-								<li><a class="has-arrow " href="javascript:void(0);" aria-expanded="false">
-									<div class="menu-icon">
-										<svg width="24" height="24" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-											<path d="M14 1a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H4.414A2 2 0 0 0 3 12.586l-2 2V3a2 2 0 0 1 2-2h11z" fill="#6F767E" />
-										</svg>
-									</div>
-									<span class="nav-text">Mensajería</span>
-								</a>
-									<ul aria-expanded="false">
-										<li><a href="{{ route('mensajeria.index') }}">Bandeja</a></li>
-									</ul>
-								</li>
-							@endcan
+						{{-- Mensajería: desplegable propio con lo que habla con clientes por chat.
+						     - Seguimientos por WhatsApp (spec 118): con la función WhatsApp activa.
+						     - Bandeja del bot de Mercado Libre (specs 032/033): oculta a propósito (desactivada +
+						       webhook de ML desconectado, ver MercadoLibreMensajeriaWebhookController::recibir).
+						       Reactivar: poner $bandejaMlVisible en true. --}}
+						@php
+							$bandejaMlVisible = false && auth()->user()?->can('mensajeria.ver');
+							$seguimientosVisible = \App\Models\FuncionAvanzada::activaEnRequest('whatsapp') && auth()->user()?->can('seguimientos.ver');
+						@endphp
+						@if ($bandejaMlVisible || $seguimientosVisible)
+							<li><a class="has-arrow " href="javascript:void(0);" aria-expanded="false">
+								<div class="menu-icon">
+									<svg width="24" height="24" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+										<path d="M14 1a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H4.414A2 2 0 0 0 3 12.586l-2 2V3a2 2 0 0 1 2-2h11z" fill="#6F767E" />
+									</svg>
+								</div>
+								<span class="nav-text">Mensajería</span>
+							</a>
+								<ul aria-expanded="false">
+									@if ($seguimientosVisible)
+										<li><a href="{{ route('seguimientos.index') }}">Seguimientos</a></li>
+									@endif
+									@if ($bandejaMlVisible)
+										<li><a href="{{ route('mensajeria.index') }}">Bot de Mercado Libre</a></li>
+									@endif
+								</ul>
+							</li>
 						@endif
 
 					
@@ -82,12 +91,6 @@
 									<li><a href="{{ route('ingresos.tiendanube.index') }}">Tiendanube</a></li>
 								@endif
 							@endcan
-							{{-- Spec 118: Seguimientos por WhatsApp (sólo con la función WhatsApp activa). --}}
-							@if (\App\Models\FuncionAvanzada::activaEnRequest('whatsapp'))
-								@can('seguimientos.ver')
-									<li><a href="{{ route('seguimientos.index') }}">Seguimientos</a></li>
-								@endcan
-							@endif
 							@can('otros-ingresos.ver')
 								<li class="d-flex align-items-center">
 										<a href="{{ route('otros-ingresos.index') }}" class="flex-grow-1">Otros Ingresos</a>

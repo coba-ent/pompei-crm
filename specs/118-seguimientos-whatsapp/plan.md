@@ -19,7 +19,7 @@ usos.
 3. **Comando `seguimientos:procesar`** cada minuto: reconcilia regla y recambio, cancela lo que dejó de
    valer y envía lo vencido dentro de la ventana horaria y del tope diario, con reclamo atómico (nunca
    dos veces) y sin reintento automático.
-4. **Pantalla Seguimientos** (Ingresos → Seguimientos): tabla server-side con estado visible combinado
+4. **Pantalla Seguimientos** (Mensajería → Seguimientos): tabla server-side con estado visible combinado
    (Programado → Enviado → Entregado → Leído → Respondido / Fallido / Cancelado / Omitido), KPIs,
    acciones en modales; pestañas Recambio y Configuración sólo Admin.
 5. **Webhook**: 131050 (baja de marketing) marca al cliente "No enviar seguimientos"; 131049 (tope de

@@ -69,7 +69,7 @@ en silencio):
   teléfono. Se muestra el texto del primero.
 - Q: Un reintento, ¿reusa el seguimiento o crea otro? → A: **Crea uno nuevo** vinculado al anterior
   (que queda *Fallido* u *Omitido* como registro); así el historial de intentos no se pierde.
-- Q: ¿Dónde vive la pantalla Seguimientos? → A: En el sidebar, **Ingresos → Seguimientos**, visible
+- Q: ¿Dónde vive la pantalla Seguimientos? → A: En el sidebar, **Mensajería → Seguimientos** (revisado 08/12/2026: primero se puso en Ingresos; el usuario pidió un desplegable propio "Mensajería" que también agrupa el bot de Mercado Libre), visible
   con la función WhatsApp activa y el permiso "Ver seguimientos". La configuración del módulo va en
   una pestaña de esa misma pantalla, sólo Admin; los usos de plantilla siguen en Configuración →
   WhatsApp.
@@ -378,7 +378,7 @@ verificar que sale a las 10 h del día siguiente.
   posteriores al envío y antes de otro seguimiento enviado a ese teléfono.
 - **FR-034**: Reintentar un seguimiento *Fallido* u *Omitido* MUST crear un seguimiento nuevo vinculado
   al anterior, que conserva su estado como registro del intento.
-- **FR-035**: La pantalla Seguimientos MUST estar en el sidebar en Ingresos → Seguimientos; la
+- **FR-035**: La pantalla Seguimientos MUST estar en el sidebar en Mensajería → Seguimientos (desplegable propio que comparte con la bandeja del bot de Mercado Libre); la
   configuración del módulo es una pestaña de esa pantalla visible sólo para Admin.
 - **FR-033**: La pantalla MUST tener una sección de lista de recambio por producto: clientes, fecha de la
   última compra, próximo recordatorio, y las acciones de agregar y quitar.

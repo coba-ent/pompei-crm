@@ -125,7 +125,7 @@
 ## R10 — Permisos y dónde vive
 
 - **Decision**: permisos `seguimientos.ver` y `seguimientos.gestionar` (módulo `seguimientos`) en
-  `PermisoSeeder`, sin asignar a otros roles. Sidebar: Ingresos → Seguimientos, con
+  `PermisoSeeder`, sin asignar a otros roles. Sidebar: Mensajería → Seguimientos, con
   `FuncionAvanzada::activaEnRequest('whatsapp')` + `@can('seguimientos.ver')`. La pestaña
   Configuración de la pantalla y la lista de recambio exigen `esAdmin()`. Los dos usos nuevos aparecen
   solos en Configuración → WhatsApp → Usos (la pantalla itera `UsoPlantilla::cases()`).

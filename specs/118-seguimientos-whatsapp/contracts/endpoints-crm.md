@@ -73,4 +73,4 @@ diagnóstico). Sale sin hacer nada si la función `whatsapp` está inactiva o la
   `seguimientos.gestionar`.
 - `presupuestos/documento.blade.php`: tarjeta "Seguimiento" con el programado (Cambiar fecha /
   Cancelar). Los enviados ya aparecen en "Envíos anteriores" del modal de WhatsApp (origen presupuesto).
-- Sidebar: Ingresos → Seguimientos.
+- Sidebar: Mensajería → Seguimientos (desplegable propio, revisado 08/12/2026; antes colgaba de Ingresos).

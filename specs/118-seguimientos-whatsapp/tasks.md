@@ -99,7 +99,7 @@ cada implementación y deben fallar primero. SQLite en memoria + `Http::fake()` 
 - [X] T039 [US4] Completar `app/Http/Controllers/Seguimientos/SeguimientoController.php`: `index`, `data` (Yajra, horas en AR, "sale el …" si fuera de ventana), `kpis`, `enviarAhora`, `reintentar`, `clientesNoEnviar` + rutas (`permiso:seguimientos.ver` / `.gestionar`)
 - [X] T040 [US4] Vista `resources/views/seguimientos/index.blade.php` + `_tab_seguimientos.blade.php` + `_modales.blade.php` (KPIs, filtros con `data-fecha-ar` y Select2 de cliente ajax, tabla DataTables con `fixedColumnsLeft`, modales de reprogramar/reintentar/confirmar) extendiendo `layouts.default`
 - [X] T041 [US4] `resources/js/seguimientos.js`: DataTable server-side (stateSave, colvis, colReorder sin referencias por índice), filtros, KPIs, acciones AJAX con Toastr, link al presupuesto/producto
-- [X] T042 [US4] Sidebar `resources/views/elements/sidebar.blade.php`: Ingresos → Seguimientos con `FuncionAvanzada::activaEnRequest('whatsapp')` y `@can('seguimientos.ver')`
+- [X] T042 [US4] Sidebar `resources/views/elements/sidebar.blade.php`: Mensajería → Seguimientos con `FuncionAvanzada::activaEnRequest('whatsapp')` y `@can('seguimientos.ver')`
 
 ---
 
