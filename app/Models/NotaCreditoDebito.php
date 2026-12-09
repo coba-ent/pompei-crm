@@ -130,8 +130,8 @@ class NotaCreditoDebito extends Model
 
     /**
      * Habilita la acción manual "Enviar a ARCA" (spec 097, FR-003): tipo A/B/C, sin CAE propio
-     * aprobado, con el comprobante original (Venta/Compra) ya aprobado por ARCA, y con la Función
-     * Avanzada de Facturación Electrónica activa — mismo criterio que `Venta::puedeEnviarseAArca()`
+     * aprobado, con el comprobante original (Venta/Compra) ya aprobado por ARCA, y con un certificado
+     * fiscal activo (spec 119) — mismo criterio que `Venta::puedeEnviarseAArca()`
      * (spec 040) más la condición extra del comprobante original.
      */
     public function puedeEnviarseAArca(Venta|Compra|null $comprobanteOriginal): bool
@@ -144,7 +144,7 @@ class NotaCreditoDebito extends Model
             return false;
         }
 
-        if (! FuncionAvanzada::activa('facturacion_electronica')) {
+        if (! \App\Support\FacturacionElectronica::habilitada()) {
             return false;
         }
 

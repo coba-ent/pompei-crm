@@ -3,14 +3,12 @@
 namespace Tests\Feature\Integraciones;
 
 use App\Enums\Tiendanube\EstadoConexion;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\TiendanubeConexionRest;
 use App\Models\Integraciones\TiendanubeVarianteProducto;
 use App\Models\Producto;
 use App\Models\User;
 use App\Services\Tiendanube\Excepciones\VinculacionAutomaticaFallidaException;
 use App\Services\Tiendanube\VinculadorAutomatico;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
@@ -31,8 +29,6 @@ class TiendanubeVinculacionAutomaticaTest extends TestCase
 
         $this->actingAs(User::factory()->create());
 
-        (new FuncionAvanzadaSeeder())->run();
-        FuncionAvanzada::where('clave', 'tiendanube')->update(['activa' => true]);
 
         TiendanubeConexionRest::actual()->update([
             'access_token' => 'atk',

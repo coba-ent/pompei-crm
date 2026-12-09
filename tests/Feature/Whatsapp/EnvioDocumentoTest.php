@@ -30,7 +30,6 @@ class EnvioDocumentoTest extends TestCase
     {
         parent::setUp();
         $this->hacerAdmin();
-        $this->activarFuncion();
         $this->configurar();
     }
 
@@ -334,22 +333,22 @@ class EnvioDocumentoTest extends TestCase
         $this->getJson(route('whatsapp.documentos.contexto', ['tipo' => 'venta', 'id' => 999999]))->assertNotFound();
     }
 
-    public function test_con_la_funcion_inactiva_no_hay_envio(): void
+    public function test_sin_credenciales_no_hay_envio(): void
     {
-        $this->activarFuncion(false);
+        $this->quitarCredenciales();
         $p = $this->presupuesto();
 
         $this->getJson(route('whatsapp.documentos.contexto', ['tipo' => 'presupuesto', 'id' => $p->id]))->assertNotFound();
     }
 
-    public function test_el_menu_de_fila_ofrece_whatsapp_solo_con_la_funcion_activa(): void
+    public function test_el_menu_de_fila_ofrece_whatsapp_solo_con_whatsapp_configurado(): void
     {
         $p = $this->presupuesto();
         $html = view('presupuestos._row_actions', ['presupuesto' => $p])->render();
         $this->assertStringContainsString('js-whatsapp-enviar', $html);
 
-        $this->activarFuncion(false);
-        request()->attributes->remove('funcion_avanzada_activa.whatsapp');
+        $this->quitarCredenciales();
+        request()->attributes->remove('whatsapp_configurada');
         $html = view('presupuestos._row_actions', ['presupuesto' => $p])->render();
         $this->assertStringNotContainsString('js-whatsapp-enviar', $html);
     }

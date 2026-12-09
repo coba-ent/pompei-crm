@@ -2,7 +2,6 @@
 
 namespace App\Services\MercadoLibre;
 
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
 use App\Models\Integraciones\MercadoLibreCuenta;
 use App\Models\Integraciones\MercadoLibreOperacionLog;
@@ -357,10 +356,6 @@ class SincronizadorPrecios
      */
     public function motivoBloqueoEscritura(): ?string
     {
-        if (! (bool) FuncionAvanzada::where('clave', 'mercadolibre')->value('activa')) {
-            return 'La función "Mercado Libre" está desactivada en Funciones Avanzadas.';
-        }
-
         if (MercadoLibreConfiguracion::actual()->modo_solo_lectura) {
             return 'Bloqueada por el modo sólo lectura: las escrituras hacia Mercado Libre están deshabilitadas.';
         }

@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Integraciones;
 
 use App\Http\Controllers\Controller;
 use App\Jobs\GenerarSugerenciaMercadoLibre;
-use App\Models\FuncionAvanzada;
+use App\Models\Integraciones\MercadoLibreBotConfiguracion;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
 use App\Models\Integraciones\MercadoLibreOperacionLog;
 use App\Services\MercadoLibre\Mensajeria\RecepcionMensajeMercadoLibre;
@@ -54,7 +54,7 @@ class MercadoLibreMensajeriaWebhookController extends Controller
         // // Spec 033, US2 (FR-004/FR-005): sólo mensajes del comprador disparan sugerencia — un
         // // mensaje propio notificado por ML (enviado desde otro lado) no necesita borrador. El
         // // dispatch() sólo encola, no bloquea la respuesta del webhook.
-        // if (FuncionAvanzada::where('clave', 'mercadolibre_bot')->value('activa')) {
+        // if (MercadoLibreBotConfiguracion::actual()->activo) {
         //     foreach ($mensajesNuevos as $mensaje) {
         //         if ($mensaje->origen === 'comprador') {
         //             GenerarSugerenciaMercadoLibre::dispatch($mensaje);

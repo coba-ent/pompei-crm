@@ -3,7 +3,6 @@
 namespace Tests\Feature\Integraciones;
 
 use App\Enums\MercadoLibre\EstadoConexion;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
 use App\Models\Integraciones\MercadoLibreCuenta;
 use App\Models\Integraciones\MercadoLibrePublicacionProducto;
@@ -12,7 +11,6 @@ use App\Models\PrecioProducto;
 use App\Models\Producto;
 use App\Models\Rol;
 use App\Services\MercadoLibre\SincronizadorPrecios;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -36,8 +34,6 @@ class SincronizadorPreciosTest extends TestCase
         $admin = Rol::firstOrCreate(['nombre' => 'Admin'], ['es_sistema' => true]);
         auth()->user()->roles()->attach($admin->id);
 
-        (new FuncionAvanzadaSeeder())->run();
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => true]);
 
         MercadoLibreConfiguracion::actual()->update([
             'client_id' => '123456789012', 'client_secret' => 'clave-secreta-de-prueba-32chars', 'site_id' => 'MLA',
@@ -87,9 +83,9 @@ class SincronizadorPreciosTest extends TestCase
         $this->assertTrue($vinculo->fresh()->precio_pendiente);
     }
 
-    public function test_bloqueado_por_funcion_desactivada_no_envia_y_conserva_pendiente(): void
+    public function test_bloqueado_sin_cuenta_conectada_no_envia_y_conserva_pendiente(): void
     {
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => false]);
+        \App\Models\Integraciones\MercadoLibreCuenta::query()->update(['estado' => 'desconectada']);
 
         $producto = Producto::factory()->create();
         $vinculo = MercadoLibrePublicacionProducto::create(['ml_item_id' => 'MLA1', 'producto_id' => $producto->id]);

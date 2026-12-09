@@ -25,7 +25,6 @@ trait ConSeguimientos
     {
         Carbon::setTestNow(Carbon::parse('2026-12-09 15:00:00', 'UTC'));
         $this->hacerAdmin();
-        $this->activarFuncion();
         $this->configurar();
         $this->usoListo(UsoPlantilla::SeguimientoPresupuesto, $this->plantilla([
             'nombre' => 'crm_seguimiento_presupuesto',

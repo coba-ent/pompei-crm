@@ -286,9 +286,7 @@ class MercadoLibreConfiguracionController extends Controller
             return response()->json(['ok' => false, 'mensaje' => 'No hay ninguna cuenta conectada.'], 409);
         }
 
-        // T051a: la prueba de conexión debe poder ejecutarse aunque la función "mercadolibre" esté
-        // desactivada — es una de las dos excepciones al guard FR-005b (la otra es la vinculación).
-        $respuesta = $cliente->obtener('probar_conexion', '/users/me', ['omitir_guard_funcion' => true]);
+        $respuesta = $cliente->obtener('probar_conexion', '/users/me');
 
         if ($respuesta->fallo()) {
             return response()->json([

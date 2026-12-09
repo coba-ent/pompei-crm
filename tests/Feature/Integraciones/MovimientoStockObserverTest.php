@@ -11,14 +11,12 @@ use App\Models\Integraciones\MercadoLibreCuenta;
 use App\Models\Integraciones\MercadoLibreOrden;
 use App\Models\Integraciones\MercadoLibreOrdenItem;
 use App\Models\Integraciones\MercadoLibrePublicacionProducto;
-use App\Models\FuncionAvanzada;
 use App\Models\Producto;
 use App\Models\Rol;
 use App\Models\Venta;
 use App\Services\MercadoLibre\ConversorOrdenAVenta;
 use App\Services\Stock\StockService;
 use Database\Seeders\CondicionIvaSeeder;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -147,8 +145,6 @@ class MovimientoStockObserverTest extends TestCase
 
     private function convertirOrdenMercadoLibre(Producto $producto, float $cantidad = 1): Venta
     {
-        (new FuncionAvanzadaSeeder())->run();
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => true]);
         (new CondicionIvaSeeder())->run();
 
         MercadoLibreConfiguracion::actual()->update([

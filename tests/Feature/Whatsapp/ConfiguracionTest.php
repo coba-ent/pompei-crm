@@ -22,7 +22,6 @@ class ConfiguracionTest extends TestCase
     {
         parent::setUp();
         $this->hacerAdmin();
-        $this->activarFuncion();
     }
 
     private function datosValidos(array $extra = []): array

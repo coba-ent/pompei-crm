@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Enums\MercadoLibre\EstadoConexion;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
 use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreCuenta;
@@ -11,7 +10,6 @@ use App\Models\Integraciones\MercadoLibreMensaje;
 use App\Models\Integraciones\MercadoLibreOrden;
 use App\Models\Integraciones\MercadoLibrePublicacionProducto;
 use App\Models\Producto;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -38,8 +36,6 @@ class MercadoLibreMensajeriaWebhookTest extends TestCase
             'site_id' => 'MLA',
         ]);
 
-        (new FuncionAvanzadaSeeder())->run();
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => true]);
 
         MercadoLibreCuenta::create([
             'ml_user_id' => 1, 'nickname' => 'CUENTA', 'site_id' => 'MLA',

@@ -20,13 +20,14 @@ class GuardarConfiguracionBotMercadoLibreRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return $this->user()->tienePermiso('configuracion.funciones');
+        return $this->user()->esAdmin();
     }
 
     public function rules(): array
     {
         return [
             'instrucciones_tono' => ['nullable', 'string', 'max:2000'],
+            'activo' => ['sometimes', 'boolean'],
         ];
     }
 }

@@ -4,13 +4,11 @@ namespace Tests\Feature\Integraciones;
 
 use App\Enums\MercadoLibre\EstadoConexion;
 use App\Models\Deposito;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
 use App\Models\Integraciones\MercadoLibreCuenta;
 use App\Models\Integraciones\MercadoLibrePublicacionProducto;
 use App\Models\Producto;
 use App\Models\Rol;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -34,8 +32,6 @@ class RevisionTiposEnCronStockTest extends TestCase
         $admin = Rol::firstOrCreate(['nombre' => 'Admin'], ['es_sistema' => true]);
         auth()->user()->roles()->attach($admin->id);
 
-        (new FuncionAvanzadaSeeder)->run();
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => true]);
 
         MercadoLibreConfiguracion::actual()->update([
             'client_id' => '123456789012', 'client_secret' => 'clave-secreta-de-prueba-32chars', 'site_id' => 'MLA',
@@ -104,16 +100,6 @@ class RevisionTiposEnCronStockTest extends TestCase
         $this->artisan('mercadolibre:sincronizar-stock')->assertSuccessful();
 
         $this->assertSame(1, $this->multigets());
-    }
-
-    /** Con la función desactivada el cliente bloquea también las lecturas (FR-005b de spec 012): ni se intenta. */
-    public function test_con_la_funcion_desactivada_no_consulta(): void
-    {
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => false]);
-
-        $this->artisan('mercadolibre:sincronizar-stock')->assertSuccessful();
-
-        $this->assertSame(0, $this->multigets());
     }
 
     public function test_si_el_stock_se_rompe_la_revision_corre_igual(): void

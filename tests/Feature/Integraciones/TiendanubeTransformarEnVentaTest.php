@@ -6,7 +6,6 @@ use App\Enums\Tiendanube\EstadoConexion;
 use App\Enums\Tiendanube\EstadoConversion;
 use App\Models\CuentaTesoreria;
 use App\Models\Deposito;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\TiendanubeConexionRest;
 use App\Models\Integraciones\TiendanubeOrden;
 use App\Models\Integraciones\TiendanubeOrdenItem;
@@ -15,7 +14,6 @@ use App\Models\Producto;
 use App\Models\Rol;
 use App\Services\Tiendanube\ConversorOrdenAVenta;
 use Database\Seeders\CondicionIvaSeeder;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -38,8 +36,6 @@ class TiendanubeTransformarEnVentaTest extends TestCase
         $admin = Rol::firstOrCreate(['nombre' => 'Admin'], ['es_sistema' => true]);
         auth()->user()->roles()->attach($admin->id);
 
-        (new FuncionAvanzadaSeeder())->run();
-        FuncionAvanzada::where('clave', 'tiendanube')->update(['activa' => true]);
         (new CondicionIvaSeeder())->run();
 
         TiendanubeConexionRest::actual()->update([
@@ -93,18 +89,6 @@ class TiendanubeTransformarEnVentaTest extends TestCase
         foreach (TiendanubeOrden::all() as $orden) {
             $this->assertSame(auth()->id(), $orden->convertida_por);
         }
-    }
-
-    public function test_funcion_avanzada_desactivada_bloquea_el_lote_sin_tocar_ordenes(): void
-    {
-        $this->crearOrden();
-        FuncionAvanzada::where('clave', 'tiendanube')->update(['activa' => false]);
-
-        $respuesta = $this->postJson(route('ingresos.tiendanube.transformarTodasEnVenta'));
-
-        $respuesta->assertStatus(409)->assertJsonPath('ok', false);
-        $this->assertDatabaseCount('ventas', 0);
-        $this->assertSame(1, TiendanubeOrden::where('estado_conversion', EstadoConversion::Lista->value)->count());
     }
 
     public function test_modo_solo_lectura_bloquea_el_lote_sin_tocar_ordenes(): void

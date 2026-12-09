@@ -4,7 +4,6 @@ namespace Tests\Feature\Integraciones;
 
 use App\Enums\Tiendanube\EstadoConexion;
 use App\Models\Deposito;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\TiendanubeConexionRest;
 use App\Models\Integraciones\TiendanubeRestOperacionLog;
 use App\Models\Integraciones\TiendanubeVarianteProducto;
@@ -12,7 +11,6 @@ use App\Models\Producto;
 use App\Models\Rol;
 use App\Services\Stock\StockService;
 use App\Services\Tiendanube\SincronizadorStock;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -36,8 +34,6 @@ class TiendanubeSincronizacionStockRestTest extends TestCase
         $admin = Rol::firstOrCreate(['nombre' => 'Admin'], ['es_sistema' => true]);
         auth()->user()->roles()->attach($admin->id);
 
-        (new FuncionAvanzadaSeeder())->run();
-        FuncionAvanzada::where('clave', 'tiendanube')->update(['activa' => true]);
 
         TiendanubeConexionRest::actual()->update([
             'access_token' => 'atk', 'store_id' => '999', 'estado' => EstadoConexion::Conectada,
@@ -231,11 +227,11 @@ class TiendanubeSincronizacionStockRestTest extends TestCase
         }
     }
 
-    public function test_bloqueada_por_funcion_desactivada_deja_un_unico_registro(): void
+    public function test_bloqueada_sin_conexion_deja_un_unico_registro(): void
     {
         $this->crearVinculoPendiente();
         $this->crearVinculoPendiente();
-        FuncionAvanzada::where('clave', 'tiendanube')->update(['activa' => false]);
+        \App\Models\Integraciones\TiendanubeConexionRest::actual()->update(['estado' => \App\Enums\Tiendanube\EstadoConexion::Caida]);
         Http::fake();
 
         $respuesta = $this->postJson(route('ingresos.tiendanube.sincronizarStock'));

@@ -4,7 +4,6 @@ namespace Tests\Feature\Whatsapp;
 
 use App\Enums\Whatsapp\EstadoConexionWhatsapp;
 use App\Enums\Whatsapp\UsoPlantilla;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\WhatsappConfiguracion;
 use App\Models\Integraciones\WhatsappPlantilla;
 use App\Models\Integraciones\WhatsappUsoPlantilla;
@@ -26,11 +25,11 @@ trait ConWhatsapp
         auth()->user()->roles()->syncWithoutDetaching(Rol::firstOrCreate(['nombre' => 'Admin'], ['es_sistema' => true])->id);
     }
 
-    protected function activarFuncion(bool $activa = true): void
+    /** Spec 119: "WhatsApp inactivo" ahora es "sin credenciales cargadas". */
+    protected function quitarCredenciales(): void
     {
-        FuncionAvanzada::query()->updateOrCreate(['clave' => 'whatsapp'], [
-            'nombre' => 'WhatsApp', 'descripcion' => 'x', 'orden' => 12, 'disponible' => true, 'activa' => $activa,
-        ]);
+        WhatsappConfiguracion::instancia()->forceFill(['phone_number_id' => null, 'access_token' => null])->save();
+        request()->attributes->remove('whatsapp_configurada');
     }
 
     protected function configurar(EstadoConexionWhatsapp $estado = EstadoConexionWhatsapp::Conectada): WhatsappConfiguracion

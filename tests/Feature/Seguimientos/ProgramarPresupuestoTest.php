@@ -108,9 +108,9 @@ class ProgramarPresupuestoTest extends TestCase
         $this->postJson($this->url($p), ['cuando' => '7d', 'telefono' => '2494015745'])->assertOk();
     }
 
-    public function test_funcion_inactiva_404(): void
+    public function test_sin_credenciales_404(): void
     {
-        $this->activarFuncion(false);
+        $this->quitarCredenciales();
         $this->getJson(route('seguimientos.presupuesto.contexto', $this->presupuestoPendiente()))->assertNotFound();
     }
 

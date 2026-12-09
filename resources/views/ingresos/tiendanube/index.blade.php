@@ -28,6 +28,15 @@
             </div>
         </div>
 
+        @unless ($conectada ?? true)
+            <div class="alert alert-warning d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <span><i class="fas fa-plug me-1"></i> La cuenta de Tiendanube no está conectada: no se traen órdenes nuevas ni se sincroniza stock.</span>
+                @if (auth()->user()?->esAdmin())
+                    <a href="{{ route('configuracion.index', ['tab' => 'tiendanube']) }}" class="btn btn-sm btn-outline-warning">Configurar</a>
+                @endif
+            </div>
+        @endunless
+
         <div class="card">
             <div class="card-body">
                 <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">

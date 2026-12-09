@@ -8,7 +8,6 @@ use App\Models\Cliente;
 use App\Models\CondicionIva;
 use App\Models\CuentaTesoreria;
 use App\Models\Deposito;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
 use App\Models\Integraciones\MercadoLibreOperacionLog;
 use App\Models\Integraciones\MercadoLibreOrden;
@@ -155,13 +154,9 @@ class ConversorOrdenAVenta
         ];
     }
 
-    /** Mismos cortes que `SincronizadorOrdenes::verificarCortes()` (función avanzada + modo sólo lectura). */
+    /** Mismos cortes que `SincronizadorOrdenes::verificarCortes()` (modo sólo lectura). */
     private function verificarCortesBatch(): ?array
     {
-        if (! (bool) FuncionAvanzada::where('clave', 'mercadolibre')->value('activa')) {
-            return ['ok' => false, 'tipo' => 'bloqueada', 'mensaje' => 'La función "Mercado Libre" está desactivada en Funciones Avanzadas.'];
-        }
-
         if (MercadoLibreConfiguracion::actual()->modo_solo_lectura) {
             return ['ok' => false, 'tipo' => 'bloqueada', 'mensaje' => 'Bloqueada por el modo sólo lectura: la conversión está deshabilitada mientras esté activo.'];
         }

@@ -1,7 +1,7 @@
 # Contrato: endpoints internos del CRM (spec 118)
 
 Respuestas JSON `{ok, mensaje?, …}`; validación 422 con `errors` estándar. Todo el grupo responde 404
-si la función avanzada `whatsapp` está inactiva. Fechas hacia/desde el backend en ISO (`YYYY-MM-DD` y
+si WhatsApp no está configurado (middleware `whatsapp.configurada`, spec 119). Fechas hacia/desde el backend en ISO (`YYYY-MM-DD` y
 `YYYY-MM-DDTHH:MM` hora de Argentina); la UI usa `data-fecha-ar` (CLAUDE.md #6).
 
 ## Programar desde un presupuesto — prefijo `seguimientos/presupuesto/{presupuesto}`, nombre `seguimientos.presupuesto.*`

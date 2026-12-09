@@ -2,7 +2,6 @@
 
 namespace App\Services\MercadoLibre;
 
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
 use App\Models\Integraciones\MercadoLibreCuenta;
 use App\Models\Integraciones\MercadoLibreOperacionLog;
@@ -52,10 +51,9 @@ class SincronizadorTiposPublicacion
             return null;
         }
 
-        // Con la función desactivada el cliente bloquea también las lecturas (FR-005b de spec 012): ni
-        // se intenta, para no dejar una línea de bloqueo por tanda en cada corrida. El modo sólo
-        // lectura sí deja leer; ahí lo que se posterga es el envío de precio (FR-010a).
-        if (! FuncionAvanzada::where('clave', 'mercadolibre')->value('activa') || ! MercadoLibreCuenta::conectada()->exists()) {
+        // Sin cuenta conectada ni se intenta, para no dejar una línea de bloqueo por tanda en cada
+        // corrida. El modo sólo lectura sí deja leer; ahí lo que se posterga es el envío de precio (FR-010a).
+        if (! MercadoLibreCuenta::conectada()->exists()) {
             return null;
         }
 

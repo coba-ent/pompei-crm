@@ -3,7 +3,6 @@
 namespace Tests\Feature\Integraciones;
 
 use App\Enums\MercadoLibre\EstadoConexion;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
 use App\Models\Integraciones\MercadoLibreCuenta;
 use App\Models\Integraciones\MercadoLibrePublicacionProducto;
@@ -11,7 +10,6 @@ use App\Models\Producto;
 use App\Models\User;
 use App\Services\MercadoLibre\Excepciones\VinculacionAutomaticaFallidaException;
 use App\Services\MercadoLibre\VinculadorAutomatico;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
@@ -33,8 +31,6 @@ class MercadoLibreVinculacionAutomaticaTest extends TestCase
 
         $this->actingAs(User::factory()->create());
 
-        (new FuncionAvanzadaSeeder())->run();
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => true]);
 
         MercadoLibreConfiguracion::actual()->update([
             'client_id' => '123456789012',

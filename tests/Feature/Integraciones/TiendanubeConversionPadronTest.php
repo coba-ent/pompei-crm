@@ -8,7 +8,6 @@ use App\Models\Cliente;
 use App\Models\CondicionIva;
 use App\Models\CuentaTesoreria;
 use App\Models\Deposito;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\TiendanubeConexionRest;
 use App\Models\Integraciones\TiendanubeOrden;
 use App\Models\Integraciones\TiendanubeOrdenItem;
@@ -21,7 +20,6 @@ use App\Services\Arca\ClienteWsaa;
 use App\Services\Arca\Excepciones\ArcaNoDisponibleException;
 use App\Services\Tiendanube\ConversorOrdenAVenta;
 use Database\Seeders\CondicionIvaSeeder;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -39,8 +37,6 @@ class TiendanubeConversionPadronTest extends TestCase
         $admin = Rol::firstOrCreate(['nombre' => 'Admin'], ['es_sistema' => true]);
         auth()->user()->roles()->attach($admin->id);
 
-        (new FuncionAvanzadaSeeder())->run();
-        FuncionAvanzada::where('clave', 'tiendanube')->update(['activa' => true]);
         (new CondicionIvaSeeder())->run();
 
         TiendanubeConexionRest::actual()->update([

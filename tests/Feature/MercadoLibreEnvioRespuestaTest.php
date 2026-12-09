@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Enums\MercadoLibre\EstadoConexion;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
 use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreCuenta;
@@ -11,7 +10,6 @@ use App\Models\Integraciones\MercadoLibreMensaje;
 use App\Models\Integraciones\MercadoLibreSugerencia;
 use App\Models\Permiso;
 use App\Models\Rol;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -39,8 +37,6 @@ class MercadoLibreEnvioRespuestaTest extends TestCase
         Permiso::updateOrCreate(['codigo' => 'mensajeria.ver'], ['descripcion' => 'Ver', 'modulo' => 'mensajeria']);
         Permiso::updateOrCreate(['codigo' => 'mensajeria.responder'], ['descripcion' => 'Responder', 'modulo' => 'mensajeria']);
 
-        (new FuncionAvanzadaSeeder())->run();
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => true]);
 
         MercadoLibreConfiguracion::actual()->update([
             'client_id' => '123456789012', 'client_secret' => 'clave-secreta-de-prueba-32chars', 'site_id' => 'MLA',

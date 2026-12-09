@@ -29,13 +29,13 @@
 							</a></li>
 						@endcan
 						{{-- Mensajería: desplegable propio con lo que habla con clientes por chat.
-						     - Seguimientos por WhatsApp (spec 118): con la función WhatsApp activa.
+						     - Seguimientos por WhatsApp (spec 118): con WhatsApp configurado (spec 119).
 						     - Bandeja del bot de Mercado Libre (specs 032/033): oculta a propósito (desactivada +
 						       webhook de ML desconectado, ver MercadoLibreMensajeriaWebhookController::recibir).
 						       Reactivar: poner $bandejaMlVisible en true. --}}
 						@php
 							$bandejaMlVisible = false && auth()->user()?->can('mensajeria.ver');
-							$seguimientosVisible = \App\Models\FuncionAvanzada::activaEnRequest('whatsapp') && auth()->user()?->can('seguimientos.ver');
+							$seguimientosVisible = \App\Models\Integraciones\WhatsappConfiguracion::configuradaEnRequest() && auth()->user()?->can('seguimientos.ver');
 						@endphp
 						@if ($bandejaMlVisible || $seguimientosVisible)
 							<li><a class="has-arrow " href="javascript:void(0);" aria-expanded="false">
@@ -84,12 +84,8 @@
 										<a href="{{ route('ventas.index') }}" class="flex-grow-1">Ventas</a>
 										<a href="{{ route('ventas.create') }}" class="menu-crear-btn" title="Crear nuevo"><i class="fas fa-plus-circle"></i></a>
 									</li>
-								@if (\App\Models\FuncionAvanzada::where('clave', 'mercadolibre')->value('activa'))
-									<li><a href="{{ route('ingresos.mercadolibre.index') }}">Mercado Libre</a></li>
-								@endif
-								@if (\App\Models\FuncionAvanzada::where('clave', 'tiendanube')->value('activa'))
-									<li><a href="{{ route('ingresos.tiendanube.index') }}">Tiendanube</a></li>
-								@endif
+								<li><a href="{{ route('ingresos.mercadolibre.index') }}">Mercado Libre</a></li>
+								<li><a href="{{ route('ingresos.tiendanube.index') }}">Tiendanube</a></li>
 							@endcan
 							@can('otros-ingresos.ver')
 								<li class="d-flex align-items-center">

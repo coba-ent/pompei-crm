@@ -16,10 +16,11 @@ class MercadoLibreBotConfiguracion extends Model
     protected $table = 'ml_bot_configuracion';
 
     protected $fillable = [
-        'instrucciones_tono', 'actualizada_por', 'actualizada_en',
+        'instrucciones_tono', 'activo', 'actualizada_por', 'actualizada_en',
     ];
 
     protected $casts = [
+        'activo' => 'boolean',
         'actualizada_en' => 'datetime',
     ];
 
@@ -35,6 +36,7 @@ class MercadoLibreBotConfiguracion extends Model
         if (! $configuracion) {
             $configuracion = new static();
             $configuracion->id = 1;
+            $configuracion->activo = false;
             $configuracion->save();
         }
 

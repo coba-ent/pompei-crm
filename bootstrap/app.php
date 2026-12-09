@@ -15,7 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'permiso' => \App\Http\Middleware\VerificarPermiso::class,
             'admin' => \App\Http\Middleware\SoloAdmin::class,
-            'funcion' => \App\Http\Middleware\RequiereFuncionAvanzada::class,
+            'whatsapp.configurada' => \App\Http\Middleware\RequiereWhatsappConfigurada::class,
         ]);
 
         $middleware->appendToGroup('web', \App\Http\Middleware\AplicarDuracionSesion::class);

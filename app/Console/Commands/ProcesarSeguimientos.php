@@ -3,7 +3,6 @@
 namespace App\Console\Commands;
 
 use App\Enums\Whatsapp\EstadoConexionWhatsapp;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\WhatsappConfiguracion;
 use App\Models\Seguimientos\Seguimiento;
 use App\Services\Seguimientos\EnviadorSeguimientos;
@@ -32,8 +31,8 @@ class ProcesarSeguimientos extends Command
         EnviadorSeguimientos $enviador,
         VentanaEnvio $ventana,
     ): int {
-        if (! FuncionAvanzada::activa('whatsapp')) {
-            $this->info('La función WhatsApp está inactiva.');
+        if (! WhatsappConfiguracion::configuradaEnRequest()) {
+            $this->info('WhatsApp no está configurado.');
 
             return self::SUCCESS;
         }

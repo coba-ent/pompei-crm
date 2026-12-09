@@ -3,7 +3,6 @@
 namespace App\Services\MercadoLibre;
 
 use App\Enums\MercadoLibre\EstadoConexion;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
 use App\Models\Integraciones\MercadoLibreCuenta;
 use App\Models\Integraciones\MercadoLibreOperacionLog;
@@ -43,15 +42,10 @@ class ClienteMercadoLibre
     }
 
     /**
-     * @param  array  $opciones  Query params (GET) o cuerpo JSON (otros métodos). La clave
-     *                           `omitir_guard_funcion` (bool) exime del guard FR-005b — sólo la usan
-     *                           el flujo de vinculación y "Probar conexión" (T051a).
+     * @param  array  $opciones  Query params (GET) o cuerpo JSON (otros métodos).
      */
     public function peticion(string $operacion, string $metodo, string $endpoint, array $opciones = []): RespuestaMercadoLibre
     {
-        $omitirGuardFuncion = (bool) ($opciones['omitir_guard_funcion'] ?? false);
-        unset($opciones['omitir_guard_funcion']);
-
         // `encabezados` viaja aparte del cuerpo: lo necesita el control de concurrencia
         // de user-products (`x-version`), que va en header y no en el JSON.
         $encabezados = (array) ($opciones['encabezados'] ?? []);
@@ -59,15 +53,6 @@ class ClienteMercadoLibre
 
         $metodo = strtoupper($metodo);
         $sentido = $metodo === 'GET' ? 'lectura' : 'escritura';
-
-        // FR-005b: con la función "mercadolibre" desactivada, toda operación se
-        // bloquea (lectura y escritura) salvo el propio flujo de reconfiguración.
-        if (! $omitirGuardFuncion && ! $this->funcionMercadoLibreActiva()) {
-            return $this->registrarBloqueada(
-                $operacion, $metodo, $endpoint, $sentido, $opciones,
-                'La función "Mercado Libre" está desactivada en Funciones Avanzadas.'
-            );
-        }
 
         // R7/SC-005: kill-switch de escrituras, verificado en este único punto.
         if ($sentido === 'escritura' && MercadoLibreConfiguracion::actual()->modo_solo_lectura) {
@@ -306,11 +291,6 @@ class ClienteMercadoLibre
 
             throw new ConexionCaidaException($mensaje);
         }
-    }
-
-    private function funcionMercadoLibreActiva(): bool
-    {
-        return (bool) FuncionAvanzada::where('clave', 'mercadolibre')->value('activa');
     }
 
     private function mensajePermisoFaltante($respuestaHttp): string

@@ -3,7 +3,6 @@
 namespace App\Services\MercadoLibre;
 
 use App\Models\Deposito;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
 use App\Models\Integraciones\MercadoLibreCuenta;
 use App\Models\Integraciones\MercadoLibrePublicacionProducto;
@@ -62,16 +61,12 @@ class SincronizadorStockFull
     }
 
     /**
-     * Cortes de una operación de **lectura** (research R6): la función avanzada tiene que
-     * estar activa y tiene que haber una cuenta conectada, pero —a diferencia del push—
+     * Cortes de una operación de **lectura** (research R6): tiene que haber una cuenta
+     * conectada, pero —a diferencia del push—
      * el modo sólo lectura NO corta (FR-014a).
      */
     private function verificarCortesLectura(): ?array
     {
-        if (! (bool) FuncionAvanzada::where('clave', 'mercadolibre')->value('activa')) {
-            return $this->resultado(false, 'La función "Mercado Libre" está desactivada en Funciones Avanzadas.', tipo: 'bloqueada');
-        }
-
         if (! MercadoLibreCuenta::conectada()->exists()) {
             return $this->resultado(false, 'No hay ninguna cuenta de Mercado Libre conectada. Volvé a conectar la cuenta.', tipo: 'bloqueada');
         }

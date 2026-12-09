@@ -202,7 +202,7 @@
 {{-- Spec 117: modal compartido "Enviar por WhatsApp" (Ventas y Presupuestos). Sólo con la función
      avanzada activa: sin ella no hay modal, ni script, ni opción en los menús. --}}
 @auth
-@if (\App\Models\FuncionAvanzada::activaEnRequest('whatsapp'))
+@if (\App\Models\Integraciones\WhatsappConfiguracion::configuradaEnRequest())
 @include('whatsapp._modal_enviar_documento')
 <script>
     window.WhatsappEnvio = { base: @json(url('whatsapp/documentos')) };

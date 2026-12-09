@@ -39,8 +39,11 @@ class TiendanubeVentaController extends Controller
     public function index()
     {
         $CurrentPage = 'ingresos-tiendanube';
+        // Spec 119: el link del menú está siempre visible; sin conexión se avisa acá.
+        $conexion = \App\Models\Integraciones\TiendanubeConexionRest::actual();
+        $conectada = $conexion->estaCompleta() && $conexion->estado !== \App\Enums\Tiendanube\EstadoConexion::Caida;
 
-        return view('ingresos.tiendanube.index', compact('CurrentPage'));
+        return view('ingresos.tiendanube.index', compact('CurrentPage', 'conectada'));
     }
 
     public function datatable(Request $request): JsonResponse

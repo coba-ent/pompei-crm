@@ -15,18 +15,22 @@
         </div>
 
         <div class="alert alert-info small">
-            La activación/desactivación del bot se maneja desde
-            <a href="{{ route('configuracion.funciones.index') }}">Funciones Avanzadas</a> — acá sólo se
-            configura el tono. Con el bot apagado, igual se puede pedir una sugerencia bajo demanda desde
-            la Mensajería.
+            Con el bot apagado, igual se puede pedir una sugerencia bajo demanda desde la Mensajería.
         </div>
 
         <div class="card">
             <div class="card-header">
-                <h6 class="mb-0 fw-bold">Tono / instrucciones</h6>
+                <h6 class="mb-0 fw-bold">Encendido y tono</h6>
             </div>
             <div class="card-body">
                 <form id="form-bot-mercadolibre">
+                    {{-- Spec 119: el encendido del bot vive acá (antes, en Funciones Avanzadas). --}}
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="bot-activo"
+                            {{ $configuracion->activo ? 'checked' : '' }}>
+                        <label class="form-check-label fw-bold" for="bot-activo">Bot activo</label>
+                        <div><small class="text-muted">Genera automáticamente una sugerencia de respuesta para cada mensaje nuevo de un comprador.</small></div>
+                    </div>
                     <div class="mb-3">
                         <label for="instrucciones-tono" class="form-label">Instrucciones para la IA</label>
                         <textarea id="instrucciones-tono" name="instrucciones_tono" class="form-control" rows="6"
@@ -79,7 +83,11 @@
             $.ajax({
                 url: window.BotMercadoLibreConfig.rutas.guardar,
                 method: 'PUT',
-                data: { instrucciones_tono: $('#instrucciones-tono').val() },
+                // `activo` como 1/0: Laravel no acepta "true"/"false" como boolean en form-urlencoded.
+                data: {
+                    instrucciones_tono: $('#instrucciones-tono').val(),
+                    activo: $('#bot-activo').is(':checked') ? 1 : 0,
+                },
             }).done(function (resp) {
                 toast('success', resp.mensaje || 'Configuración guardada.');
             }).fail(function (xhr) {

@@ -2,20 +2,24 @@
 
 namespace Tests\Feature\Configuracion;
 
-use App\Models\FuncionAvanzada;
+use App\Models\Permiso;
 use App\Models\Rol;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
-/** Spec 043 (FR-007a): tab por defecto "Funciones Avanzadas"; tabs de funciones con pantalla propia sólo visibles si están activas. */
+/**
+ * Spec 043 revisada por la spec 119: Configuración & Ajustes ya no tiene "Funciones Avanzadas"; todas
+ * las pestañas están siempre visibles y Depósitos es la de por defecto.
+ */
 class TabsConfiguracionTest extends TestCase
 {
     use RefreshDatabase;
 
     private function actingAsAdmin(): User
     {
-        $admin = Rol::create(['nombre' => 'Admin', 'es_sistema' => true]);
+        $admin = Rol::firstOrCreate(['nombre' => 'Admin'], ['es_sistema' => true]);
         $user = User::factory()->create();
         $user->roles()->attach($admin->id);
         $this->actingAs($user);
@@ -23,48 +27,40 @@ class TabsConfiguracionTest extends TestCase
         return $user;
     }
 
-    public function test_el_tab_funciones_avanzadas_esta_activo_por_defecto(): void
+    public function test_depositos_es_la_pestana_por_defecto_y_no_hay_funciones_avanzadas(): void
     {
         $this->actingAsAdmin();
 
         $response = $this->get(route('configuracion.index'));
 
         $response->assertOk();
-        $response->assertSeeInOrder([
-            'nav-link active',
-            'id="tab-funciones-btn"',
-        ], false);
+        $response->assertSeeInOrder(['nav-link active', 'id="tab-depositos-btn"'], false);
+        $response->assertDontSee('tab-funciones', false);
+        $response->assertDontSee('Funciones Avanzadas');
     }
 
-    public function test_tab_de_funcion_inactiva_no_aparece(): void
+    public function test_todas_las_pestanas_estan_visibles(): void
     {
         $this->actingAsAdmin();
-        FuncionAvanzada::create([
-            'clave' => 'depositos', 'nombre' => 'Depósitos', 'descripcion' => 'x',
-            'orden' => 1, 'disponible' => true, 'activa' => false,
-        ]);
 
-        $response = $this->get(route('configuracion.index'));
+        $html = $this->get(route('configuracion.index'))->assertOk()->getContent();
 
-        $response->assertOk();
-        preg_match('/<li class="([^"]*)" role="presentation" data-tab-clave="depositos">/', $response->getContent(), $matches);
-        $this->assertNotEmpty($matches);
-        $this->assertStringContainsString('d-none', $matches[1]);
+        foreach (['depositos', 'mercadolibre', 'tiendanube', 'facturacion_electronica', 'whatsapp', 'ventas', 'vendedores'] as $clave) {
+            $this->assertMatchesRegularExpression(
+                '/<li class="nav-item" role="presentation" data-tab-clave="'.$clave.'">/',
+                $html,
+                "La pestaña {$clave} tiene que estar visible."
+            );
+        }
+        $this->assertStringNotContainsString('d-none" role="presentation" data-tab-clave', $html);
     }
 
-    public function test_tab_de_funcion_activa_aparece_sin_d_none(): void
+    public function test_la_pantalla_de_funciones_avanzadas_ya_no_existe(): void
     {
         $this->actingAsAdmin();
-        FuncionAvanzada::create([
-            'clave' => 'depositos', 'nombre' => 'Depósitos', 'descripcion' => 'x',
-            'orden' => 1, 'disponible' => true, 'activa' => true,
-        ]);
 
-        $response = $this->get(route('configuracion.index'));
-
-        $response->assertOk();
-        preg_match('/<li class="([^"]*)" role="presentation" data-tab-clave="depositos">/', $response->getContent(), $matches);
-        $this->assertNotEmpty($matches);
-        $this->assertStringNotContainsString('d-none', $matches[1]);
+        $this->get('/configuracion/funciones')->assertNotFound();
+        $this->assertFalse(Schema::hasTable('funciones_avanzadas'));
+        $this->assertNull(Permiso::where('codigo', 'configuracion.funciones')->first());
     }
 }

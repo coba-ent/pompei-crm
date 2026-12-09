@@ -7,7 +7,6 @@ use App\Enums\MercadoLibre\EstadoConversion;
 use App\Models\Cliente;
 use App\Models\CuentaTesoreria;
 use App\Models\Deposito;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
 use App\Models\Integraciones\MercadoLibreCuenta;
 use App\Models\Integraciones\MercadoLibreOrden;
@@ -17,7 +16,6 @@ use App\Models\Producto;
 use App\Models\Rol;
 use App\Services\MercadoLibre\ConversorOrdenAVenta;
 use Database\Seeders\CondicionIvaSeeder;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -39,8 +37,6 @@ class MercadoLibreTransformarEnVentaTest extends TestCase
         $admin = Rol::firstOrCreate(['nombre' => 'Admin'], ['es_sistema' => true]);
         auth()->user()->roles()->attach($admin->id);
 
-        (new FuncionAvanzadaSeeder())->run();
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => true]);
         (new CondicionIvaSeeder())->run();
 
         MercadoLibreConfiguracion::actual()->update([
@@ -100,18 +96,6 @@ class MercadoLibreTransformarEnVentaTest extends TestCase
         foreach (MercadoLibreOrden::all() as $orden) {
             $this->assertSame(auth()->id(), $orden->convertida_por);
         }
-    }
-
-    public function test_funcion_avanzada_desactivada_bloquea_el_lote_sin_tocar_ordenes(): void
-    {
-        $this->crearOrden();
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => false]);
-
-        $respuesta = $this->postJson(route('ingresos.mercadolibre.transformarTodasEnVenta'));
-
-        $respuesta->assertStatus(409)->assertJsonPath('ok', false);
-        $this->assertDatabaseCount('ventas', 0);
-        $this->assertSame(1, MercadoLibreOrden::where('estado_conversion', EstadoConversion::Lista->value)->count());
     }
 
     public function test_modo_solo_lectura_bloquea_el_lote_sin_tocar_ordenes(): void

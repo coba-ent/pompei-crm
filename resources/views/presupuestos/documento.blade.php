@@ -139,7 +139,7 @@
             </div>
             <div class="card-footer text-end">
                 <button type="button" class="btn btn-outline-secondary disabled" title="Próximamente">Enviar Presupuesto</button>
-                @if (\App\Models\FuncionAvanzada::activaEnRequest('whatsapp'))
+                @if (\App\Models\Integraciones\WhatsappConfiguracion::configuradaEnRequest())
                     <button type="button" class="btn btn-outline-success js-whatsapp-enviar" data-tipo="presupuesto" data-id="{{ $presupuesto->id }}"><i class="fab fa-whatsapp me-1"></i>Enviar por WhatsApp</button>
                     @can('seguimientos.gestionar')
                         @if (! $presupuesto->convertido())
@@ -157,7 +157,7 @@
 
         {{-- Spec 118 (FR-012): seguimiento programado y los ya enviados/cancelados de este presupuesto.
              Lo arma resources/js/seguimiento-programar.js a partir del contexto. --}}
-        @if (\App\Models\FuncionAvanzada::activaEnRequest('whatsapp'))
+        @if (\App\Models\Integraciones\WhatsappConfiguracion::configuradaEnRequest())
             @can('seguimientos.gestionar')
                 <div class="card h-auto d-none" id="seg-presupuesto-card" data-id="{{ $presupuesto->id }}">
                     <div class="card-header"><h5 class="card-title mb-0"><i class="far fa-clock me-1"></i> Seguimiento por WhatsApp</h5></div>

@@ -4,7 +4,6 @@ namespace Tests\Feature\Integraciones;
 
 use App\Enums\MercadoLibre\EstadoConexion;
 use App\Models\Deposito;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
 use App\Models\Integraciones\MercadoLibreCuenta;
 use App\Models\Integraciones\MercadoLibreOperacionLog;
@@ -14,7 +13,6 @@ use App\Models\Producto;
 use App\Models\Rol;
 use App\Services\MercadoLibre\SincronizadorStockFull;
 use App\Services\Stock\StockService;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -40,8 +38,6 @@ class MercadoLibreStockFullTest extends TestCase
         $admin = Rol::firstOrCreate(['nombre' => 'Admin'], ['es_sistema' => true]);
         auth()->user()->roles()->attach($admin->id);
 
-        (new FuncionAvanzadaSeeder())->run();
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => true]);
 
         $this->general = Deposito::create(['nombre' => 'Principal', 'activo' => true]);
         $this->depositoFull = Deposito::create(['nombre' => 'Mercado Libre Full', 'activo' => true]);
@@ -282,9 +278,9 @@ class MercadoLibreStockFullTest extends TestCase
     }
 
     /** La función desactivada sí corta: es el interruptor general de la integración. */
-    public function test_la_funcion_desactivada_corta_el_reflejo(): void
+    public function test_sin_cuenta_conectada_corta_el_reflejo(): void
     {
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => false]);
+        \App\Models\Integraciones\MercadoLibreCuenta::query()->update(['estado' => 'desconectada']);
         $this->vinculoFull('MLA1', 'INV1');
         Http::fake();
 

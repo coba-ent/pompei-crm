@@ -4,7 +4,6 @@ namespace App\Services\MercadoLibre;
 
 use App\Enums\MercadoLibre\EstadoConversion;
 use App\Enums\MercadoLibre\MotivoRequiereAtencion;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
 use App\Models\Integraciones\MercadoLibreCuenta;
 use App\Models\Integraciones\MercadoLibreOperacionLog;
@@ -67,16 +66,12 @@ class SincronizadorOrdenes
     }
 
     /**
-     * Cortes previos al bucle de paginación (FR-017/FR-018): función
-     * desactivada, modo sólo lectura o conexión caída/no configurada. Un único
+     * Cortes previos al bucle de paginación (FR-017/FR-018): modo sólo
+     * lectura o conexión caída/no configurada. Un único
      * registro en el historial por corte, nunca uno por página.
      */
     private function verificarCortes(): ?array
     {
-        if (! (bool) FuncionAvanzada::where('clave', 'mercadolibre')->value('activa')) {
-            return $this->bloquear('La función "Mercado Libre" está desactivada en Funciones Avanzadas.');
-        }
-
         if (MercadoLibreConfiguracion::actual()->modo_solo_lectura) {
             return $this->bloquear('Bloqueada por el modo sólo lectura: la sincronización está deshabilitada mientras esté activo.');
         }

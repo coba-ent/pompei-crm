@@ -43,8 +43,10 @@ class MercadoLibreVentaController extends Controller
     public function index()
     {
         $CurrentPage = 'ingresos-mercadolibre';
+        // Spec 119: el link del menú está siempre visible; sin cuenta conectada se avisa acá.
+        $conectada = \App\Models\Integraciones\MercadoLibreCuenta::conectada()->exists();
 
-        return view('ingresos.mercadolibre.index', compact('CurrentPage'));
+        return view('ingresos.mercadolibre.index', compact('CurrentPage', 'conectada'));
     }
 
     public function datatable(Request $request): JsonResponse

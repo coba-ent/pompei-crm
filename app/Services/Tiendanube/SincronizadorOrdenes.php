@@ -5,7 +5,6 @@ namespace App\Services\Tiendanube;
 use App\Enums\Tiendanube\EstadoConexion;
 use App\Enums\Tiendanube\EstadoConversion;
 use App\Enums\Tiendanube\MotivoRequiereAtencion;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\TiendanubeConexionRest;
 use App\Models\Integraciones\TiendanubeOrden;
 use App\Models\Integraciones\TiendanubeRestOperacionLog;
@@ -63,16 +62,12 @@ class SincronizadorOrdenes
     }
 
     /**
-     * Cortes previos al bucle de paginación (FR-017/FR-018): función
-     * desactivada, modo sólo lectura o conexión caída/no configurada. Un único
+     * Cortes previos al bucle de paginación (FR-017/FR-018): modo sólo
+     * lectura o conexión caída/no configurada. Un único
      * registro en el historial por corte, nunca uno por página.
      */
     private function verificarCortes(): ?array
     {
-        if (! (bool) FuncionAvanzada::where('clave', 'tiendanube')->value('activa')) {
-            return $this->bloquear('La función "Tiendanube" está desactivada en Funciones Avanzadas.');
-        }
-
         $conexion = TiendanubeConexionRest::actual();
 
         if ($conexion->modo_solo_lectura) {

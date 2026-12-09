@@ -3,7 +3,6 @@
 namespace App\Services\Tiendanube;
 
 use App\Enums\Tiendanube\EstadoConexion;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\TiendanubeConexionRest;
 use App\Models\Integraciones\TiendanubeRestOperacionLog;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -37,18 +36,11 @@ class ClienteTiendanubeRest
 
     /**
      * Operación de escritura: `POST`/`PUT /{store_id}/{recurso}`, sujeta al
-     * guard de función avanzada activa y al kill-switch de modo sólo lectura
+     * kill-switch de modo sólo lectura (spec 119: ya no hay guard de función avanzada)
      * (FR-017 de spec 024, hereda FR-012 de spec 015/019).
      */
     public function escribir(string $metodo, string $recurso, array $payload = []): RespuestaTiendanube
     {
-        if (! $this->funcionTiendanubeActiva()) {
-            return $this->registrarBloqueada(
-                strtoupper($metodo), $recurso, 'escritura',
-                'La función "Tiendanube" está desactivada en Funciones Avanzadas.'
-            );
-        }
-
         $conexion = TiendanubeConexionRest::actual();
 
         if ($conexion->modo_solo_lectura) {
@@ -180,11 +172,6 @@ class ClienteTiendanubeRest
 
             return RespuestaTiendanube::ok($respuestaHttp->json() ?? [], $codigo, $respuestaHttp->headers());
         }
-    }
-
-    private function funcionTiendanubeActiva(): bool
-    {
-        return (bool) FuncionAvanzada::where('clave', 'tiendanube')->value('activa');
     }
 
     private function esperaSegundos(int $intento): int

@@ -278,7 +278,7 @@ class Venta extends Model
 
     /**
      * Habilita la acción manual "Enviar a ARCA" (spec 040): tipo A/B/C, todavía sin CAE aprobado, y
-     * con la Función Avanzada de Facturación Electrónica activa.
+     * con un certificado fiscal activo (spec 119; antes, la Función Avanzada de Facturación Electrónica).
      */
     public function puedeEnviarseAArca(): bool
     {
@@ -286,7 +286,7 @@ class Venta extends Model
             return false;
         }
 
-        if (! FuncionAvanzada::activa('facturacion_electronica')) {
+        if (! \App\Support\FacturacionElectronica::habilitada()) {
             return false;
         }
 

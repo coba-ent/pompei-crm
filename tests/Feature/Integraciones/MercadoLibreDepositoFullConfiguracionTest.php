@@ -3,13 +3,11 @@
 namespace Tests\Feature\Integraciones;
 
 use App\Models\Deposito;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
 use App\Models\Integraciones\MercadoLibrePublicacionProducto;
 use App\Models\Producto;
 use App\Models\Rol;
 use App\Services\Stock\StockService;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -35,8 +33,6 @@ class MercadoLibreDepositoFullConfiguracionTest extends TestCase
         $admin = Rol::firstOrCreate(['nombre' => 'Admin'], ['es_sistema' => true]);
         auth()->user()->roles()->attach($admin->id);
 
-        (new FuncionAvanzadaSeeder())->run();
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => true]);
 
         $this->general = Deposito::create(['nombre' => 'Principal', 'activo' => true]);
         $this->full = Deposito::create(['nombre' => 'Mercado Libre Full', 'activo' => true]);

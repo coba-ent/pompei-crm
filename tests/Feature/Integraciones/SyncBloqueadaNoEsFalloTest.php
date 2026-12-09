@@ -3,12 +3,10 @@
 namespace Tests\Feature\Integraciones;
 
 use App\Enums\Tiendanube\EstadoConexion;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\TiendanubeConexionRest;
 use App\Models\Rol;
 use App\Services\Tiendanube\SincronizadorOrdenes;
 use App\Services\Tiendanube\SincronizadorStock;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -37,8 +35,6 @@ class SyncBloqueadaNoEsFalloTest extends TestCase
         $admin = Rol::firstOrCreate(['nombre' => 'Admin'], ['es_sistema' => true]);
         auth()->user()->roles()->attach($admin->id);
 
-        (new FuncionAvanzadaSeeder)->run();
-        FuncionAvanzada::where('clave', 'tiendanube')->update(['activa' => true]);
 
         TiendanubeConexionRest::actual()->update([
             'access_token' => 'token-vigente-de-prueba',
@@ -69,9 +65,9 @@ class SyncBloqueadaNoEsFalloTest extends TestCase
     }
 
     /** La función desactivada en Funciones Avanzadas es el otro camino de bloqueo. */
-    public function test_la_funcion_desactivada_no_reporta_fallo(): void
+    public function test_la_conexion_caida_no_reporta_fallo(): void
     {
-        FuncionAvanzada::where('clave', 'tiendanube')->update(['activa' => false]);
+        \App\Models\Integraciones\TiendanubeConexionRest::actual()->update(['estado' => \App\Enums\Tiendanube\EstadoConexion::Caida]);
 
         $this->artisan('tiendanube:sincronizar-stock --forzar')->assertExitCode(0);
         $this->artisan('tiendanube:sincronizar-ordenes --forzar')->assertExitCode(0);

@@ -594,7 +594,8 @@ porque ya son un único modelo (`Producto` con campo `tipo`).
 > Retenciones sobre Cobranza, Recibos, integración WhatsApp y el botón "Analizar" (IA) — ver §3.5.
 
 El menú lateral "Ingresos" despliega 3 opciones — Presupuestos, Ventas, Otros Ingresos — más una
-cuarta, **Abonos**, que sólo aparece (de forma permanente) cuando esa función avanzada está activada.
+cuarta, **Abonos**, que en Contagram sólo aparece cuando esa función avanzada está activada; en este CRM
+está siempre disponible (spec 119, §5.1).
 Presupuestos y Ventas forman un flujo secuencial (un Presupuesto se convierte en Venta con un clic);
 Otros Ingresos y Abonos son independientes.
 
@@ -868,7 +869,8 @@ Otros Ingresos y Abonos son independientes.
   `informe_contagram_funciones_avanzadas.md`)*: no está en el modal simple "Nuevo Cobro"; el botón vive
   **dentro de la sección de Cobranzas del Detalle de Venta**. Campos: Fecha, Monto, Tipo de Retención,
   N° de Comprobante (opcional), Descripción (opcional). Se refleja en el informe "Cuentas Corrientes de
-  Clientes" (pestaña Movimientos). Requiere la función avanzada "Retenciones" activada.
+  Clientes" (pestaña Movimientos). En Contagram requiere la función avanzada "Retenciones"; en este CRM
+  está siempre disponible (spec 119, §5.1).
 - **Detalle de Venta** (`/sales/:id`): barra de ecuación (Total Venta + ND − NC = Cobrado → A Cobrar),
   tabla de Cobranzas (Id, Fecha, Medio de cobro, Nota, Total, Comprobante) con "+ Agregar Cobranza" y
   ahora también "+ Agregar Retención", documento imprimible con sello **"NO VÁLIDO COMO FACTURA"**
@@ -888,8 +890,9 @@ Otros Ingresos y Abonos son independientes.
 
 ### 3.2.bis Mercado Libre (`/ingresos/mercadolibre`) — spec 012
 
-Entrada **condicional** del menú Ingresos: aparece sólo cuando la función avanzada "Mercado Libre"
-está activa (mismo patrón que Abonos, §3.4).
+Entrada del menú Ingresos **siempre visible** (con `ventas.ver`) desde la spec 119 (09/12/2026); antes
+aparecía sólo con la función avanzada "Mercado Libre" activa. Sin cuenta conectada, la pantalla muestra
+un aviso con link a la configuración.
 
 > **Estructura verificada contra Contagram (27/07/2026).** El relevamiento con capturas
 > (`informe_contagram_funciones_avanzadas.md` §3) nunca completó el flujo de Mercado Libre, por lo que
@@ -898,7 +901,8 @@ está activa (mismo patrón que Abonos, §3.4).
 > **Ingresos → MercadoLibre**; el usuario selecciona un cliente (existente o nuevo), elige o crea el
 > producto, y se abre el formulario **Nueva Venta** para guardar, facturar y cobrar. La venta
 > resultante se filtra en el listado de Ventas por **"Creada Desde → MercadoLibre"**. La tarjeta de
-> Funciones Avanzadas ofrece un botón **"Ver mis Órdenes"**.
+> Funciones Avanzadas ofrece un botón **"Ver mis Órdenes"** (Contagram; en este CRM esa pantalla se
+> eliminó en la spec 119).
 > *Fuentes: [cómo funciona](https://help.contagram.com/es/articles/10922610-como-funciona-la-integracion-con-mercadolibre) ·
 > [dónde veo las ventas](https://help.contagram.com/es/articles/10922778-donde-veo-las-ventas-que-provienen-de-mercadolibre) ·
 > [cómo integro la cuenta](https://help.contagram.com/es/articles/10922769-como-integro-mi-cuenta-de-mercadolibre-a-contagram).*
@@ -1083,8 +1087,8 @@ nuevas** — extiende las ya construidas por la spec 012.
   **después** de traerlas, para que el valor empujado ya contemple las órdenes recién sincronizadas.
   Además hay acción manual **"Sincronizar stock ahora"** en la pantalla de Mercado Libre, junto a
   "Sincronizar ahora".
-- **Es una escritura**: queda bloqueada por el **modo sólo lectura** y por la desactivación de la
-  función avanzada "Mercado Libre" (§5.1), igual que cualquier otra escritura del módulo. En ambos
+- **Es una escritura**: queda bloqueada por el **modo sólo lectura** y por la falta de cuenta conectada
+  (desde la spec 119 ya no existe el switch de función avanzada, §5.1), igual que cualquier otra escritura del módulo. En ambos
   casos los cambios pendientes **se conservan** para el próximo intento válido — un corte nunca pierde
   un pendiente. Lo mismo con la conexión caída.
 - **Rechazos**: si Mercado Libre rechaza una publicación puntual (pausada, cerrada, inexistente), el
@@ -1513,8 +1517,8 @@ Lo que condiciona el diseño:
 
 ### 3.2.quater Tiendanube (`/ingresos/tiendanube`) — spec 017
 
-Entrada **condicional** del menú Ingresos: aparece sólo cuando la función avanzada "Tiendanube" está
-activa (mismo patrón que Mercado Libre y Abonos). Continúa la conexión de la spec 019 (§5.3, corrige a
+Entrada del menú Ingresos **siempre visible** (con `ventas.ver`) desde la spec 119 (antes, sólo con la
+función avanzada "Tiendanube" activa); sin conexión, la pantalla muestra un aviso con link a la configuración. Continúa la conexión de la spec 019 (§5.3, corrige a
 la 015) con el mismo alcance funcional que la etapa 2 de Mercado Libre (§3.2.bis), adaptado a las
 diferencias reales de la API de Tiendanube — **sin relevamiento propio de Contagram** (el relevamiento
 con capturas no pudo completarse para esta tarjeta, §5.3): el diseño sigue el patrón ya construido para
@@ -1702,7 +1706,7 @@ Deliberadamente minimalista — sin selector de columnas, sin "Analizar", sin ac
   (mismo catálogo de cuentas de Tesorería que la Cobranza de Ventas), Descripción, checkbox **"Marcar
   como pendiente"** (registra el ingreso sin darlo por cobrado).
 
-### 3.4 Abonos (feature avanzada — activable desde Configuración & Ajustes → Funciones Avanzadas)
+### 3.4 Abonos (feature avanzada en Contagram; en este CRM siempre disponible — spec 119)
 
 Ventas recurrentes automáticas (suscripciones). Al activar el toggle, Contagram agrega
 permanentemente **"Abonos"** al menú "Ingresos" (entre "Ingresos" y "Presupuestos").
@@ -1934,8 +1938,8 @@ Venta/Compra con `ComprobanteFiscal` aprobado **disparaba sola** la solicitud de
 había dejado esto expresamente fuera de su alcance. Ahora, igual que Venta: crear la nota **ya NO** envía
 nada; el envío es una acción manual **"Enviar a ARCA"** en el menú de fila de la tabla de NC/ND (Detalle
 de Venta/Compra), disponible sólo si la nota es tipo A/B/C, no tiene su propio `ComprobanteFiscal`
-aprobado, el comprobante original sí lo tiene, y la Función Avanzada de Facturación Electrónica está
-activa (`NotaCreditoDebito::puedeEnviarseAArca()`). El resultado real de ARCA se muestra en modales
+aprobado, el comprobante original sí lo tiene, y hay un **certificado fiscal activo** (spec 119; antes,
+la Función Avanzada de Facturación Electrónica) (`NotaCreditoDebito::puedeEnviarseAArca()`). El resultado real de ARCA se muestra en modales
 **propios** de NC/ND (`#modal-confirmar-arca-nota`/`#modal-resultado-arca-nota`, independientes de los de
 Venta) — un rechazo de precondición va por toast. Además, el payload de IVA hacia ARCA dejó de calcular
 el neto/IVA de toda la nota como `monto / 1.21` fijo: cuando **todos** los ítems de la nota tienen línea
@@ -2395,11 +2399,11 @@ precargado con ese mismo correlativo como valor sugerido de partida; el usuario 
 o reemplazarlo por el número real de la factura del Proveedor (punto de venta + número). El campo sigue
 siendo obligatorio — no se puede guardar la Compra con el campo vacío. Es independiente de
 `punto_venta_proveedor`/`numero_comprobante_proveedor`/`cae_proveedor` (campos ya existentes, sólo
-usados cuando la función avanzada "Facturación Electrónica" está activa y se carga el CAE real del
-Proveedor) — divergencia deliberada, sin capturas de Contagram real que confirmen este comportamiento
+usados cuando se carga el CAE real del Proveedor; desde la spec 119 ya no dependen de la función
+avanzada "Facturación Electrónica") — divergencia deliberada, sin capturas de Contagram real que confirmen este comportamiento
 específico. Línea de
-producto/servicio con buscador + ícono de **lector de código de barras** (materializa la Función
-Avanzada homónima). Grilla de ítems: Producto, Cant., Precio, Desc. (%), Subtotal, **IVA**, Total —
+producto/servicio con buscador + ícono de **lector de código de barras** (en Contagram materializa la Función
+Avanzada homónima; en este CRM no se construye — descartada en la spec 119). Grilla de ítems: Producto, Cant., Precio, Desc. (%), Subtotal, **IVA**, Total —
 **diferencia clave frente a Ventas**: el IVA **no viene preseleccionado** al agregar un producto
 (muestra "Elegir" en vez del 21% automático de Ventas); mientras esté sin elegir, el panel de totales
 muestra "Importe Neto No Gravado" en vez de "Importe Neto Gravado". Selector de IVA: mismas alícuotas
@@ -2502,7 +2506,7 @@ numeración local (`tipo_comprobante`/`nro_comprobante`) sin validez fiscal, igu
 
 ---
 
-## 5. Módulo Configuración & Ajustes (alcance actual: Empresa, Depósitos, Funciones Avanzadas, Ventas)
+## 5. Módulo Configuración & Ajustes (alcance actual: Empresa, Depósitos, Ventas e integraciones)
 
 > **Actualización (spec 043, 04/08/2026):** reorganización de acceso y navegación de este módulo.
 > "Mi Perfil" se renombra a **"Empresa"** y absorbe la gestión de usuarios que antes vivía en la
@@ -2515,7 +2519,9 @@ numeración local (`tipo_comprobante`/`nro_comprobante`) sin validez fiscal, igu
 > **tabs** (Funciones Avanzadas —tab por defecto—, Depósitos, Mercado Libre, Tiendanube, Facturación
 > Electrónica, Ventas). Los tabs de Depósitos/Mercado Libre/Tiendanube/Facturación Electrónica sólo
 > están disponibles si su función avanzada correspondiente está activa (mismo campo `activa` ya
-> existente en `funciones_avanzadas`). Se agrega el tab **Ventas**: configuración global (fila única,
+> existente en `funciones_avanzadas`). **Revisado por la spec 119 (09/12/2026)**: ya no existe la
+> pestaña Funciones Avanzadas; todas las pestañas están siempre visibles y la primera (Depósitos) es la
+> de por defecto. Se agrega el tab **Ventas**: configuración global (fila única,
 > tabla `configuracion_ventas`) de Categoría/Vendedor/Lista de Precios/Tipo de Comprobante por defecto y
 > días por defecto de "Vto. del Cobro", que precargan el alta de "Crear Venta" (no afecta ediciones ni
 > conversiones desde Presupuesto). Ver `specs/043-configuracion-empresa-ventas/`.
@@ -2533,13 +2539,12 @@ numeración local (`tipo_comprobante`/`nro_comprobante`) sin validez fiscal, igu
 |---|---|
 | Empresa | Datos fiscales del negocio emisor + gestión de usuarios (alta, roles, activar/desactivar) + link a Roles y Permisos (spec 043, ex "Mi Perfil" + "Usuarios y Permisos") |
 | Roles | CRUD completo de roles (crear/renombrar/borrar) y asignación de permisos por rol |
-| Depósitos | ABM de depósitos/almacenes (spec 005) |
-| Funciones Avanzadas | Lista de las 10 funciones activables, con toggle Sí/No (spec 011) — ver §5.1. Tab por defecto de la pantalla Configuración & Ajustes (spec 043) |
+| Depósitos | ABM de depósitos/almacenes (spec 005). Tab por defecto desde la spec 119 |
 | Mercado Libre | Configuración de la integración y vinculación de cuenta (spec 011) — ver §5.2 |
 | Tiendanube | Configuración de la integración (OAuth 2.1 vía admin-mcp.tiendanube.com, spec 019, corrige a spec 015) + apartado aislado de conexión vía Application REST del Partner Portal (spec 022) — ver §5.3 |
 | Ventas | Valores globales por defecto para "Crear Venta" (Categoría, Vendedor, Lista de Precios, Tipo de Comprobante, días de Vto. de Cobro, **Depósito** — spec 043/049), sección "Presupuestos" (días de Vto. de Validez, spec 044) y sección "Compras" (Categoría de Compra, Tipo de Comprobante, días de Vto. de Pago, **Depósito** — spec 044/049), todo en una misma pantalla/tabla `configuracion_ventas` |
 | Vendedores | ABM de vendedores con activar/desactivar (baja lógica, spec 101) — un vendedor inactivo deja de ofrecerse en los selects de asignación de Venta/Presupuesto/Tiendanube/MercadoLibre, pero conserva su nombre en comprobantes ya emitidos. **Divergencia deliberada**: no hay evidencia en los informes de Contagram relevados de una pantalla de gestión de Vendedores propia (antes vivía sólo como ABM inline desde los selects, spec 020) |
-| WhatsApp | Integración con la WhatsApp Cloud API de Meta (spec 117): credenciales, webhook, número, plantillas y usos, mensaje de prueba e historial de envíos — ver §5.4. Tab visible sólo con la función avanzada `whatsapp` activa |
+| WhatsApp | Integración con la WhatsApp Cloud API de Meta (spec 117): credenciales, webhook, número, plantillas y usos, mensaje de prueba e historial de envíos — ver §5.4. Tab siempre visible (spec 119) |
 
 > **Recuperación de contraseña por email (spec 081, 25/08/2026):** desde el login, un link
 > "¿Olvidaste tu contraseña?" abre un modal (email) que dispara el envío de un correo con un link
@@ -2564,7 +2569,7 @@ numeración local (`tipo_comprobante`/`nro_comprobante`) sin validez fiscal, igu
 > Configuración & Ajustes, pendiente de contrastar contra capturas reales si se relevan más
 > adelante. "Mi Plan" sigue sin implementar (no aplica a este CRM single-tenant, sin costo por
 > plan). Ver la actualización de spec 105 más abajo para los datos de contacto y el alcance real del
-> encabezado. "Funciones Avanzadas" **sí** está implementada (spec 011, ver §5.1). "Importar
+> encabezado. "Funciones Avanzadas" se implementó (spec 011) y luego se **eliminó** (spec 119, ver §5.1). "Importar
 > Datos" ya está implementado, pero como pantalla propia de Base de Datos (§2.4, spec 006) —
 > Contagram real la expone también desde Configuración & Ajustes, alcance no replicado en este CRM.
 
@@ -2588,35 +2593,31 @@ numeración local (`tipo_comprobante`/`nro_comprobante`) sin validez fiscal, igu
 
 *Fuente(s): [Configuración & Ajustes](https://help.contagram.com/es/collections/83659-configuracion-ajustes)*
 
-### 5.1 Funciones Avanzadas (spec 011)
+### 5.1 Funciones Avanzadas — **eliminada** (spec 011 → spec 119, 09/12/2026)
 
-Pantalla que calca la de Contagram (`docs/informe_contagram_funciones_avanzadas.md` §1, captura
-`[103]`): lista vertical de tarjetas, cada una con ícono, nombre, descripción de una línea y
-toggle Sí/No. Orden relevado (se respeta):
+> **Divergencia deliberada respecto de Contagram.** Contagram tiene una pantalla "Funciones Avanzadas"
+> (`docs/informe_contagram_funciones_avanzadas.md` §1, captura `[103]`) con una tarjeta y un switch
+> Sí/No por función. La spec 011 la calcó; la **spec 119 la eliminó** por decisión explícita del
+> usuario (09/12/2026): este CRM es a medida para un único negocio, que quiere todas las funciones
+> habilitadas siempre, sin posibilidad de desactivarlas ni pantalla para hacerlo. En Contagram el
+> panel existe porque es un SaaS que habilita módulos según el plan de cada empresa.
 
-| # | Función | ¿Construida en este CRM? | Configuración propia |
-|---|---|---|---|
-| 1 | Facturación electrónica | No | — |
-| 2 | **Mercado Libre** | **Sí** (spec 011) | §5.2 |
-| 3 | **Tiendanube** | **Sí** (spec 015 conexión + spec 017 ventas) | §5.3 |
-| 4 | Reportes por email | No | — |
-| 5 | Abonos | Sí (spec 008) | — |
-| 6 | IA | No (fuera de alcance) | — |
-| 7 | Retenciones | Sí (spec 009) | — |
-| 9 | Depósitos | Sí (spec 005) | ABM de Depósitos |
-| 10 | Lector de código de barras | No | — |
-| 11 | **WhatsApp** | **Sí** (spec 117) | §5.4 — **no existe en Contagram** (divergencia deliberada: Contagram tiene "Enviar WhatsApp" deshabilitado y sin configuración relevable) |
+Qué pasó con cada función (`specs/119-sin-funciones-avanzadas/`):
 
-> **Excepción al principio rector**: la función #8 "Ventas sin stock" relevada en Contagram real se
-> quitó del seeder/pantalla en este CRM (2026-08-02) porque el toggle no estaba linkeado a ninguna
-> lógica de negocio (no bloqueaba ni permitía nada) — un switch decorativo genera falsa expectativa
-> de control. La venta/compra sin stock en este CRM se resuelve directamente en los módulos de
-> Ventas/Compras, sin gate de Funciones Avanzadas.
+| Función | Qué la gobierna ahora |
+|---|---|
+| Facturación electrónica | Siempre disponible. "Enviar a ARCA" y la emisión automática de NC/ND se ofrecen cuando hay un **certificado fiscal activo**. El CAE declarado por el proveedor en una Compra se registra siempre. |
+| Mercado Libre | Su conexión (§5.2): cuenta conectada; escrituras además sujetas al **modo sólo lectura**. Para cortarla: desconectar o sólo lectura. |
+| Tiendanube | Su conexión (§5.3): completa y no caída; escrituras sujetas al **modo sólo lectura**. |
+| WhatsApp | Su configuración (§5.4): con credenciales cargadas aparecen "Enviar por WhatsApp" y Mensajería → Seguimientos (§5.5); sin ellas, ocultos y rutas 404. |
+| Bot de Mercado Libre | Interruptor **"Bot activo"** en su propia pantalla (Configuración → Mercado Libre → Bot, `ml_bot_configuracion.activo`), apagado. La bandeja sigue oculta mientras el webhook de ML esté desconectado. |
+| Abonos, Retenciones, Depósitos | Siempre disponibles (sus switches no controlaban nada). |
+| IA, Reportes por email, Lector de código de barras | **Borradas**: nunca se construyeron y no están planificadas. |
+| Ventas sin stock | Ya se había quitado el 02/08/2026 (switch decorativo). |
 
-Las funciones aún no construidas **se listan igual**, deshabilitadas e identificadas como no
-disponibles, para preservar la estructura de la pantalla original (principio rector de fidelidad
-estructural). El estado del toggle se persiste por función, junto con quién lo cambió y cuándo.
-Permiso requerido: `configuracion.funciones` (el mismo que ya protege Depósitos).
+La tabla `funciones_avanzadas`, el permiso `configuracion.funciones` ("Administrar Funciones
+Avanzadas") y la ruta `/configuracion/funciones` ya no existen. En producción todas las funciones
+construidas estaban activas al momento del cambio, así que el comportamiento no varió.
 
 ### 5.2 Integración con Mercado Libre (specs 011, 012, 013 y 016) — **divergencia deliberada respecto de Contagram**
 
@@ -2641,7 +2642,7 @@ Permiso requerido: `configuracion.funciones` (el mismo que ya protege Depósitos
 > Libre *desde* el CRM, no sólo consultarlo. El acceso básico de Contagram no alcanza para eso.
 >
 > **Alcance de la divergencia**: está acotada al contenido de la tarjeta "Mercado Libre". La pantalla
-> contenedora (Funciones Avanzadas, §5.1) sigue calcando a Contagram.
+> contenedora (Funciones Avanzadas, §5.1) calcaba a Contagram hasta que la spec 119 la eliminó.
 
 **Alcance implementado en spec 011 (etapa 1 — sólo conexión)**:
 
@@ -2741,7 +2742,7 @@ igual en hosting compartido (sin procesos permanentes) y en VPS, cambiando sólo
 > duración (~1 año, sin `refresh_token` en la práctica).
 >
 > **Alcance de la divergencia**: acotada al contenido de la tarjeta "Tiendanube". La pantalla contenedora
-> (Funciones Avanzadas, §5.1) sigue calcando a Contagram.
+> (Funciones Avanzadas, §5.1) calcaba a Contagram hasta que la spec 119 la eliminó.
 
 **Alcance implementado en spec 019 (etapa 1 — conexión, corrige a spec 015)**:
 
@@ -2966,7 +2967,7 @@ cliente, tipo y número de documento, fecha, total, negocio, vendedor); mensaje 
 envíos (sólo salientes).
 
 **Envío**: "Enviar por WhatsApp" en el menú de fila y el detalle de Ventas y Presupuestos (quien puede
-ver el documento, con la función activa). Modal con el teléfono del cliente normalizado a `+549…`
+ver el documento, con la integración configurada — spec 119). Modal con el teléfono del cliente normalizado a `+549…`
 (celular → teléfono → contactos; editable; opción "Guardar como celular del cliente"). **El campo
 lleva `+54 9` fijo adelante** (input-group): se escribe sólo código de área + número (`249 401-5745`),
 y el servidor arma el número completo; también acepta el número pegado con 0, 15 o `+54`, y rechaza lo
@@ -3038,7 +3039,7 @@ Tablas: `wa_configuracion`, `wa_plantillas`, `wa_usos_plantilla`, `wa_mensajes`,
 al día siguiente). Lo que nace de una fecha (regla, recambio) sale a las **10:00**. **Nunca** se envía
 dos veces ni se reintenta solo: un fallo o un envío interrumpido queda *Fallido* con el motivo y se
 reintenta a mano (crea un seguimiento nuevo vinculado). Sin teléfono utilizable → *Omitido*. Sin
-plantilla aprobada → queda programado con aviso. Función `whatsapp` inactiva o integración caída → no
+plantilla aprobada → queda programado con aviso. WhatsApp sin configurar o integración caída → no
 sale nada hasta que vuelve.
 
 **Marketing**: las plantillas sugeridas (`crm_seguimiento_presupuesto` con PDF y
@@ -3073,7 +3074,8 @@ producción usa la línea de prueba de BL Studio, sólo para pruebas internas).
 - "Enviar ahora" no cuenta para el tope diario: cada seguimiento guarda si salió por el comando
   (`envio_automatico`).
 - El comando es `seguimientos:procesar` (cada minuto; `--sin-enviar` reconcilia sin llamar a Meta).
-  La función inactiva devuelve 404 en todas las rutas por el middleware `funcion:whatsapp`.
+  Con WhatsApp sin configurar, todas las rutas devuelven 404 por el middleware `whatsapp.configurada`
+  (spec 119; antes `funcion:whatsapp`).
 
 Tablas: `seguimientos`, `seguimientos_configuracion`, `productos_recambio`, `recambio_clientes` y 3
 columnas en `clientes` (ver `docs/modelo_datos.md` §8.quater). Detalle en `specs/118-seguimientos-whatsapp/`.
@@ -3424,7 +3426,8 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
 - **Permisos nuevos**: módulo `mensajeria` con acciones `ver` y `responder` (separadas, para poder dar
   acceso de sólo lectura).
 - **Fase 1 (spec 033, ✅ implementada — pendiente el gate operativo del VPS antes de activar en
-  producción)**: switch "Bot de Mercado Libre" en Funciones Avanzadas (§5.1, fila `mercadolibre_bot`,
+  producción)**: switch "Bot de Mercado Libre" (hasta la spec 119 en Funciones Avanzadas; desde entonces
+  interruptor "Bot activo" en la propia pantalla del bot, `ml_bot_configuracion.activo`,
   `configuracion.mercadolibre.bot`), generación asíncrona de sugerencias de respuesta por IA
   (`App\Jobs\GenerarSugerenciaMercadoLibre`, proveedor default OpenAI GPT-4o-mini vía
   `openai-php/client`, detrás de la interfaz `App\Services\MercadoLibre\Bot\GeneradorDeSugerencias`),
@@ -4112,8 +4115,8 @@ salieron de esta lista:
 - Retenciones (transversal a Cobros/Pagos — ya resuelta a nivel de regla de negocio en Ingresos §3.5 y
   Egresos §4.1 vía el modal "Nueva Retención"; sigue faltando el relevamiento de una pantalla propia de
   administración de retenciones, si existiera)
-- Configuración & Ajustes → Ajustes de formularios (**Funciones Avanzadas** ya está implementada,
-  spec 011 — §5.1; **Mi Perfil ya está implementada, spec 039** — ver §5)
+- Configuración & Ajustes → Ajustes de formularios (**Funciones Avanzadas** se implementó en la spec
+  011 y se eliminó en la 119 — §5.1; **Mi Perfil ya está implementada, spec 039** — ver §5)
 - **Remitos con detalle de ítems** y **Recibos con capturas reales**: el documento imprimible de
   Recibos ya se implementó como mejor esfuerzo (spec 039, ver §3.5) por no existir informe con
   capturas; sigue pendiente contrastarlo contra la estructura real de Contagram si se releva.

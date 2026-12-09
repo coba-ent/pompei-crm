@@ -3,14 +3,12 @@
 namespace Tests\Feature\Integraciones;
 
 use App\Enums\MercadoLibre\EstadoConexion;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
 use App\Models\Integraciones\MercadoLibreCuenta;
 use App\Models\Integraciones\MercadoLibreOperacionLog;
 use App\Models\Rol;
 use App\Models\User;
 use App\Services\MercadoLibre\SincronizadorOrdenes;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -31,8 +29,6 @@ class MercadoLibreSincronizacionTest extends TestCase
         $admin = Rol::firstOrCreate(['nombre' => 'Admin'], ['es_sistema' => true]);
         auth()->user()->roles()->attach($admin->id);
 
-        (new FuncionAvanzadaSeeder())->run();
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => true]);
 
         MercadoLibreConfiguracion::actual()->update([
             'client_id' => '123456789012',
@@ -144,9 +140,9 @@ class MercadoLibreSincronizacionTest extends TestCase
         $this->assertNotNull(MercadoLibreConfiguracion::actual()->ultima_sync_en);
     }
 
-    public function test_bloquea_si_la_funcion_esta_desactivada(): void
+    public function test_bloquea_sin_conexion(): void
     {
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => false]);
+        \App\Models\Integraciones\MercadoLibreCuenta::query()->update(['estado' => 'desconectada']);
 
         $resultado = app(SincronizadorOrdenes::class)->ejecutar();
 

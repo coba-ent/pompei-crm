@@ -3,11 +3,9 @@
 namespace Tests\Feature\Integraciones;
 
 use App\Models\Deposito;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibrePublicacionProducto;
 use App\Models\Producto;
 use App\Models\Rol;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -26,8 +24,6 @@ class MercadoLibreVinculacionTablaTipoTest extends TestCase
         $admin = Rol::firstOrCreate(['nombre' => 'Admin'], ['es_sistema' => true]);
         auth()->user()->roles()->attach($admin->id);
 
-        (new FuncionAvanzadaSeeder)->run();
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => true]);
         Deposito::firstOrCreate(['nombre' => 'Principal'], ['activo' => true]);
     }
 

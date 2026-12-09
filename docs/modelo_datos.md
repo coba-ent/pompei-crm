@@ -921,7 +921,11 @@ Ver `docs/documentacion_principal_crm.md` §5.1 y §5.2 (esta última documenta 
 deliberada respecto de Contagram**). Detalle completo del esquema en
 `specs/011-mercadolibre-conexion-oauth/data-model.md`.
 
-### `funciones_avanzadas`
+### `funciones_avanzadas` — **ELIMINADA** (spec 119, 09/12/2026)
+
+> La tabla se borró en la spec 119 (`2026_12_09_000001_eliminar_funciones_avanzadas`): el CRM no tiene
+> más switches de habilitación. El encendido del bot pasó a `ml_bot_configuracion.activo` (§15) y el
+> permiso `configuracion.funciones` también se eliminó. Esquema histórico, sólo como referencia:
 
 Una fila por función activable del CRM (las 10 relevadas de Contagram, sembradas por seeder idempotente).
 
@@ -1074,7 +1078,8 @@ Ver `docs/documentacion_principal_crm.md` §5.4. Esquema completo en
 `specs/117-whatsapp-cloud-api/data-model.md`. Prefijo `wa_` (mismo criterio que `ml_`/`tn_`).
 
 - **`funciones_avanzadas`**: fila nueva clave `whatsapp` (insertada por migración idempotente, nace
-  inactiva).
+  inactiva). *(Tabla eliminada en la spec 119: desde entonces WhatsApp depende de que `wa_configuracion`
+  tenga credenciales cargadas.)*
 - **`wa_configuracion`** (fila única): `phone_number_id`, `waba_id`, `app_id`, `app_secret` y
   `access_token` (**cifrados**, `$hidden`), `version_api`, `verify_token` (cifrado, visible para el
   admin), `estado` (`no_configurada`/`conectada`/`caida`), `ultimo_error`, datos del número traídos de
@@ -1786,18 +1791,19 @@ límite como `lista`.
 ### `ml_bot_configuracion`
 
 Fila única (mismo patrón que `ml_configuracion`, §8). Columna: `instrucciones_tono` (nullable, system
-prompt editable). El flag de activo/inactivo **no** vive acá — vive en `funciones_avanzadas.activa`
-para la fila `clave='mercadolibre_bot'` (mismo mecanismo que `mercadolibre`/`tiendanube`, §8), para no
-duplicar fuente de verdad.
+prompt editable) y **`activo`** (boolean, default false — spec 119): encendido del bot. Hasta la spec 119
+el flag vivía en `funciones_avanzadas.activa` (fila `clave='mercadolibre_bot'`); la migración que borró
+esa tabla copió su valor acá.
 
 ### `ml_respuestas_enviadas` (columnas nuevas)
 
 Se agregan `ml_sugerencia_id` (FK nullable → `ml_sugerencias`) y `sugerencia_editada` (boolean,
 nullable) — sin tocar el índice único `(ml_mensaje_id)` con `resultado=exito` de §14.
 
-### `funciones_avanzadas` (fila nueva)
+### `funciones_avanzadas` (fila nueva) — obsoleto
 
 `clave='mercadolibre_bot'`, con `ruta_configuracion` apuntando a la pantalla de configuración del bot.
+La tabla se eliminó en la spec 119; ver `ml_bot_configuracion.activo`.
 
 ## 16. Mi Perfil: datos fiscales del negocio emisor (spec 039, implementada)
 

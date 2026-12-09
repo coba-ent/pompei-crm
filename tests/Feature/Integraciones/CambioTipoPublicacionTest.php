@@ -3,7 +3,6 @@
 namespace Tests\Feature\Integraciones;
 
 use App\Enums\MercadoLibre\EstadoConexion;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibreCambioTipoPublicacion;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
 use App\Models\Integraciones\MercadoLibreCuenta;
@@ -15,7 +14,6 @@ use App\Models\Producto;
 use App\Models\Rol;
 use App\Services\MercadoLibre\CambiadorTipoPublicacion;
 use App\Services\MercadoLibre\SincronizadorPrecios;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
@@ -48,8 +46,6 @@ class CambioTipoPublicacionTest extends TestCase
         $admin = Rol::firstOrCreate(['nombre' => 'Admin'], ['es_sistema' => true]);
         auth()->user()->roles()->attach($admin->id);
 
-        (new FuncionAvanzadaSeeder)->run();
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => true]);
 
         $this->general = ListaPrecio::create(['nombre' => 'ML', 'activo' => true]);
         $this->premium = ListaPrecio::create(['nombre' => 'ML Premium', 'activo' => true]);
@@ -383,10 +379,10 @@ class CambioTipoPublicacionTest extends TestCase
         $this->assertSame([], $this->llamadas);
     }
 
-    public function test_funcion_desactivada_bloquea(): void
+    public function test_sin_cuenta_conectada_bloquea(): void
     {
         $vinculo = $this->vinculo();
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => false]);
+        \App\Models\Integraciones\MercadoLibreCuenta::query()->update(['estado' => 'desconectada']);
         $this->fakeMl();
 
         $r = $this->cambiador()->ejecutar($vinculo, 'gold_pro', auth()->id());

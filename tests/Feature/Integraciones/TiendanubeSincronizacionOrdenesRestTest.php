@@ -3,13 +3,11 @@
 namespace Tests\Feature\Integraciones;
 
 use App\Enums\Tiendanube\EstadoConexion;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\TiendanubeConexionRest;
 use App\Models\Integraciones\TiendanubeRestOperacionLog;
 use App\Models\Rol;
 use App\Models\User;
 use App\Services\Tiendanube\SincronizadorOrdenes;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
@@ -33,8 +31,6 @@ class TiendanubeSincronizacionOrdenesRestTest extends TestCase
         $admin = Rol::firstOrCreate(['nombre' => 'Admin'], ['es_sistema' => true]);
         auth()->user()->roles()->attach($admin->id);
 
-        (new FuncionAvanzadaSeeder())->run();
-        FuncionAvanzada::where('clave', 'tiendanube')->update(['activa' => true]);
 
         TiendanubeConexionRest::actual()->update([
             'access_token' => 'atk', 'store_id' => '999', 'estado' => EstadoConexion::Conectada,
@@ -128,9 +124,9 @@ class TiendanubeSincronizacionOrdenesRestTest extends TestCase
         $this->assertDatabaseHas('tn_ordenes', ['tn_order_id' => 3001]);
     }
 
-    public function test_bloquea_si_la_funcion_esta_desactivada(): void
+    public function test_bloquea_sin_conexion(): void
     {
-        FuncionAvanzada::where('clave', 'tiendanube')->update(['activa' => false]);
+        \App\Models\Integraciones\TiendanubeConexionRest::actual()->update(['estado' => \App\Enums\Tiendanube\EstadoConexion::Caida]);
 
         $resultado = app(SincronizadorOrdenes::class)->ejecutar();
 

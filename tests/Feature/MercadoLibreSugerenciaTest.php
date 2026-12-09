@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\MercadoLibre\EstadoConexion;
 use App\Jobs\GenerarSugerenciaMercadoLibre;
-use App\Models\FuncionAvanzada;
+use App\Models\Integraciones\MercadoLibreBotConfiguracion;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
 use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreCuenta;
@@ -13,7 +13,6 @@ use App\Models\Integraciones\MercadoLibreSugerencia;
 use App\Models\Permiso;
 use App\Models\Rol;
 use App\Services\MercadoLibre\Bot\GeneradorDeSugerencias;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
@@ -21,7 +20,7 @@ use Tests\TestCase;
 
 /**
  * Spec 033, US2: generación automática con el switch activo (FR-004),
- * ausencia de generación automática con el switch apagado (FR-006 negativo),
+ * ausencia de generación automática con el bot apagado (`ml_bot_configuracion.activo`, spec 119) (FR-006 negativo),
  * generación bajo demanda (FR-006), y manejo de fallo del generador dentro
  * del Job (Edge Case, FR-011a).
  */
@@ -41,8 +40,6 @@ class MercadoLibreSugerenciaTest extends TestCase
         auth()->user()->roles()->attach($rol->id);
         Permiso::updateOrCreate(['codigo' => 'mensajeria.ver'], ['descripcion' => 'Ver', 'modulo' => 'mensajeria']);
 
-        (new FuncionAvanzadaSeeder())->run();
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => true]);
 
         MercadoLibreConfiguracion::actual()->update([
             'client_id' => '123456789012', 'client_secret' => 'clave-secreta-de-prueba-32chars', 'site_id' => 'MLA',
@@ -66,7 +63,7 @@ class MercadoLibreSugerenciaTest extends TestCase
     public function test_switch_activo_despacha_el_job_al_llegar_un_mensaje(): void
     {
         Bus::fake();
-        FuncionAvanzada::where('clave', 'mercadolibre_bot')->update(['activa' => true]);
+        MercadoLibreBotConfiguracion::actual()->update(['activo' => true]);
 
         Http::fake(['api.mercadolibre.com/questions/999' => Http::response([
             'id' => 999, 'item_id' => 'MLA111', 'from' => ['id' => 987],
@@ -86,7 +83,7 @@ class MercadoLibreSugerenciaTest extends TestCase
     public function test_switch_apagado_no_despacha_el_job_automaticamente(): void
     {
         Bus::fake();
-        FuncionAvanzada::where('clave', 'mercadolibre_bot')->update(['activa' => false]);
+        MercadoLibreBotConfiguracion::actual()->update(['activo' => false]);
 
         Http::fake(['api.mercadolibre.com/questions/999' => Http::response([
             'id' => 999, 'item_id' => 'MLA111', 'from' => ['id' => 987],

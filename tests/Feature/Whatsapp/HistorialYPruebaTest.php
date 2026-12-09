@@ -27,7 +27,6 @@ class HistorialYPruebaTest extends TestCase
     {
         parent::setUp();
         $this->hacerAdmin();
-        $this->activarFuncion();
         $this->configurar();
     }
 

@@ -32,7 +32,7 @@
         <li><hr class="dropdown-divider"></li>
         <li><a class="dropdown-item js-imprimir" href="#" data-id="{{ $presupuesto->id }}">Ver Presupuesto</a></li>
         <li><a class="dropdown-item js-imprimir" href="#" data-id="{{ $presupuesto->id }}">Imprimir Presupuesto</a></li>
-        @if (\App\Models\FuncionAvanzada::activaEnRequest('whatsapp'))
+        @if (\App\Models\Integraciones\WhatsappConfiguracion::configuradaEnRequest())
             <li><a class="dropdown-item js-whatsapp-enviar" href="#" data-tipo="presupuesto" data-id="{{ $presupuesto->id }}"><i class="fab fa-whatsapp text-success me-1"></i>Enviar por WhatsApp</a></li>
             {{-- Spec 118: programar el seguimiento (sale solo). No aplica a uno que ya pasó a venta. --}}
             @if (! $presupuesto->venta_id)

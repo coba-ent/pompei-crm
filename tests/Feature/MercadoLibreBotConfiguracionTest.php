@@ -2,58 +2,56 @@
 
 namespace Tests\Feature;
 
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibreBotConfiguracion;
-use App\Models\Permiso;
 use App\Models\Rol;
 use App\Models\User;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Spec 033, US1: switch "Bot de Mercado Libre" en Funciones Avanzadas
- * (FR-001/FR-002), guardado de instrucciones de tono (FR-003), y acceso
- * restringido por permiso (FR-012).
+ * Spec 033, US1 (revisada por la spec 119): el encendido del bot ("Bot activo") y las instrucciones de
+ * tono viven en la pantalla propia del bot; sólo Admin la puede guardar.
  */
 class MercadoLibreBotConfiguracionTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        (new FuncionAvanzadaSeeder())->run();
-        Permiso::updateOrCreate(
-            ['codigo' => 'configuracion.funciones'],
-            ['descripcion' => 'Funciones avanzadas', 'modulo' => 'configuracion']
-        );
-    }
-
-    private function autenticarConPermiso(): void
+    private function autenticarAdmin(): void
     {
         $rol = Rol::firstOrCreate(['nombre' => 'Admin'], ['es_sistema' => true]);
         auth()->user()->roles()->attach($rol->id);
-        $permiso = Permiso::where('codigo', 'configuracion.funciones')->first();
-        $rol->permisos()->syncWithoutDetaching([$permiso->id]);
     }
 
-    public function test_switch_activado_muestra_el_link_de_configuracion_del_bot(): void
+    public function test_el_bot_arranca_apagado_y_la_pantalla_muestra_el_interruptor(): void
     {
-        $this->autenticarConPermiso();
+        $this->autenticarAdmin();
 
-        FuncionAvanzada::where('clave', 'mercadolibre_bot')->update(['activa' => true]);
+        $this->assertFalse(MercadoLibreBotConfiguracion::actual()->activo);
 
-        $respuesta = $this->get(route('configuracion.funciones.index'));
+        $respuesta = $this->get(route('configuracion.mercadolibre.bot'));
 
         $respuesta->assertOk();
-        $respuesta->assertSee(route('configuracion.mercadolibre.bot'), false);
+        $respuesta->assertSee('id="bot-activo"', false);
+        $respuesta->assertSee('Bot activo');
+        $respuesta->assertDontSee('Funciones Avanzadas');
+    }
+
+    public function test_guardar_el_interruptor_persiste_el_encendido(): void
+    {
+        $this->autenticarAdmin();
+
+        $this->putJson(route('configuracion.mercadolibre.bot.guardar'), ['instrucciones_tono' => null, 'activo' => 1])
+            ->assertOk()->assertJson(['ok' => true]);
+        $this->assertTrue(MercadoLibreBotConfiguracion::actual()->activo);
+
+        $this->putJson(route('configuracion.mercadolibre.bot.guardar'), ['instrucciones_tono' => null, 'activo' => 0])
+            ->assertOk();
+        $this->assertFalse(MercadoLibreBotConfiguracion::actual()->activo);
     }
 
     public function test_guardar_instrucciones_de_tono_persiste_el_cambio(): void
     {
-        $this->autenticarConPermiso();
+        $this->autenticarAdmin();
 
         $respuesta = $this->putJson(route('configuracion.mercadolibre.bot.guardar'), [
             'instrucciones_tono' => 'Tono formal, tratar de usted al comprador.',
@@ -63,7 +61,7 @@ class MercadoLibreBotConfiguracionTest extends TestCase
         $this->assertSame('Tono formal, tratar de usted al comprador.', MercadoLibreBotConfiguracion::actual()->instrucciones_tono);
     }
 
-    public function test_usuario_sin_permiso_no_puede_guardar_configuracion(): void
+    public function test_usuario_no_admin_no_puede_guardar_configuracion(): void
     {
         $usuario = User::factory()->create();
         $this->actingAs($usuario);

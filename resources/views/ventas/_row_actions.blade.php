@@ -31,7 +31,7 @@
         <li><a class="dropdown-item js-imprimir" href="#" data-id="{{ $venta->id }}">Ver Detalle</a></li>
         <li><a class="dropdown-item js-imprimir" href="#" data-id="{{ $venta->id }}">Imprimir Detalle</a></li>
         <li><a class="dropdown-item js-imprimir-ticket" href="#" data-id="{{ $venta->id }}">Imprimir Ticket</a></li>
-        @if (\App\Models\FuncionAvanzada::activaEnRequest('whatsapp'))
+        @if (\App\Models\Integraciones\WhatsappConfiguracion::configuradaEnRequest())
             <li><a class="dropdown-item js-whatsapp-enviar" href="#" data-tipo="venta" data-id="{{ $venta->id }}"><i class="fab fa-whatsapp text-success me-1"></i>Enviar por WhatsApp</a></li>
         @endif
     </ul>

@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\Cliente;
 use App\Models\CondicionIva;
 use App\Models\ComprobanteFiscal;
-use App\Models\FuncionAvanzada;
 use App\Models\PuntoVenta;
 use App\Models\Rol;
 use App\Models\Venta;
@@ -78,10 +77,10 @@ class ComprobanteVigenteTrasRechazoTest extends TestCase
 
     public function test_venta_con_cae_no_se_puede_reenviar_ni_editar(): void
     {
-        FuncionAvanzada::query()->updateOrCreate(
-            ['clave' => 'facturacion_electronica'],
-            ['nombre' => 'Facturación Electrónica', 'descripcion' => 'Emisión de CAE contra ARCA', 'orden' => 1, 'activa' => true]
-        );
+        \App\Models\CertificadoFiscal::create([
+            'cuit' => '20111111112', 'ambiente' => 'homologacion',
+            'ruta_certificado' => 'arca/test.crt', 'ruta_clave_privada' => 'arca/test.key', 'activo' => true,
+        ]);
         $venta = $this->ventaConRechazoYAprobacion();
 
         $this->assertTrue($venta->estaFacturada());

@@ -4,14 +4,12 @@ namespace Tests\Feature;
 
 use App\Enums\MercadoLibre\EstadoConexion;
 use App\Models\Deposito;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
 use App\Models\Integraciones\MercadoLibreCuenta;
 use App\Models\Integraciones\MercadoLibrePublicacionProducto;
 use App\Models\ListaPrecio;
 use App\Models\Producto;
 use App\Models\TipoProducto;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -295,8 +293,6 @@ class ProductoAccionesMasivasTest extends TestCase
      */
     public function test_el_envio_a_mercado_libre_sale_en_la_segunda_fase_y_no_al_guardar(): void
     {
-        (new FuncionAvanzadaSeeder)->run();
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => true]);
         MercadoLibreConfiguracion::actual()->update([
             'client_id' => '123456789012', 'client_secret' => 'clave-secreta-de-prueba-32chars', 'site_id' => 'MLA',
         ]);

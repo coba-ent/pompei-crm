@@ -103,7 +103,7 @@ class PantallaSeguimientosTest extends TestCase
         $this->actingAs($this->usuarioCon([]));
         $this->get(route('seguimientos.index'))->assertForbidden();
 
-        $this->activarFuncion(false);
+        $this->quitarCredenciales();
         $this->actingAs($this->usuarioCon(['seguimientos.ver']));
         $this->get(route('seguimientos.index'))->assertNotFound();
     }

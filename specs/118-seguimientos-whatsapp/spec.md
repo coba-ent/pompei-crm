@@ -70,7 +70,7 @@ en silencio):
 - Q: Un reintento, ¿reusa el seguimiento o crea otro? → A: **Crea uno nuevo** vinculado al anterior
   (que queda *Fallido* u *Omitido* como registro); así el historial de intentos no se pierde.
 - Q: ¿Dónde vive la pantalla Seguimientos? → A: En el sidebar, **Mensajería → Seguimientos** (revisado 08/12/2026: primero se puso en Ingresos; el usuario pidió un desplegable propio "Mensajería" que también agrupa el bot de Mercado Libre), visible
-  con la función WhatsApp activa y el permiso "Ver seguimientos". La configuración del módulo va en
+  con WhatsApp configurado (spec 119; antes, "función WhatsApp activa") y el permiso "Ver seguimientos". La configuración del módulo va en
   una pestaña de esa misma pantalla, sólo Admin; los usos de plantilla siguen en Configuración →
   WhatsApp.
 
@@ -249,7 +249,7 @@ verificar que sale a las 10 h del día siguiente.
 - **El cliente se dio de baja de los mensajes de marketing** (Meta lo informa al enviar): el seguimiento
   queda *Fallido — el cliente pidió no recibir promociones* y el cliente queda marcado "No enviar
   seguimientos"; no se le programan más hasta que alguien lo destilde.
-- **Integración caída o función WhatsApp desactivada** cuando vencen: no se envía nada, los
+- **Integración caída o WhatsApp sin configurar** (spec 119) cuando vencen: no se envía nada, los
   seguimientos siguen *Programados* y salen cuando vuelve (respetando el tope diario), salvo que el
   motivo de su envío ya no aplique.
 - **Presupuesto que cambia de estado justo antes del envío**: la condición (pendiente, sin venta, no
@@ -399,7 +399,7 @@ verificar que sale a las 10 h del día siguiente.
 
 **Permisos y visibilidad**
 
-- **FR-050**: La función MUST estar disponible sólo con la función avanzada WhatsApp activa.
+- **FR-050**: La función MUST estar disponible sólo con WhatsApp configurado (credenciales cargadas; revisado por la spec 119, antes "función avanzada WhatsApp activa").
 - **FR-051**: El sistema MUST incorporar los permisos "Ver seguimientos" y "Gestionar seguimientos"
   (programar, cancelar, reprogramar, enviar ahora, reintentar). Programar desde un presupuesto requiere
   además poder ver ese presupuesto. La configuración, la regla y la lista de recambio son sólo Admin.

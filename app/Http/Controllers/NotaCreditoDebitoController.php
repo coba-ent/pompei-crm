@@ -7,7 +7,6 @@ use App\Http\Requests\UpdateNotaCreditoDebitoRequest;
 use App\Models\Compra;
 use App\Models\DatosEmpresa;
 use App\Models\Deposito;
-use App\Models\FuncionAvanzada;
 use App\Models\NotaCreditoDebito;
 use App\Models\NotaCreditoDebitoItem;
 use App\Models\Producto;
@@ -278,7 +277,7 @@ class NotaCreditoDebitoController extends Controller
      */
     private function emitirComprobanteFiscalNota(NotaCreditoDebito $nota, Venta|Compra $comprobanteOriginal, $comprobanteFiscalOriginal): ?string
     {
-        if (! FuncionAvanzada::activa('facturacion_electronica')) {
+        if (! \App\Support\FacturacionElectronica::habilitada()) {
             return null;
         }
 

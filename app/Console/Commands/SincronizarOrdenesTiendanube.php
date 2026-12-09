@@ -33,7 +33,7 @@ class SincronizarOrdenesTiendanube extends Command
         $resultado = $sincronizador->ejecutar();
 
         // Sólo un fallo REAL devuelve un exit distinto de cero. `bloqueada` (modo sólo lectura,
-        // o la función desactivada en Funciones Avanzadas) y `salteada` (ya hay otra corrida en
+        // o sin cuenta conectada) y `salteada` (ya hay otra corrida en
         // curso) son no-ops deliberados: el comando hizo exactamente lo que correspondía, que era
         // no hacer nada. Devolverlos como fallo hacía que el scheduler los registrara como
         // `production.ERROR` en CADA corrida del cron — con frecuencia por minuto eso llenó 127 MB

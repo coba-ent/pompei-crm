@@ -74,6 +74,27 @@ class WhatsappConfiguracion extends Model
         return filled($this->phone_number_id) && filled($this->access_token);
     }
 
+    /**
+     * Spec 119: lo que reemplaza al switch "WhatsApp" de Funciones Avanzadas. Una vez por request (lo
+     * consultan vistas por fila) y sin crear la fila, a diferencia de `instancia()`.
+     */
+    public static function configuradaEnRequest(): bool
+    {
+        // Fuera de un request HTTP (worker de colas, comandos) no se memoriza: el proceso vive mucho.
+        if (app()->runningInConsole() && ! app()->runningUnitTests()) {
+            return (bool) static::query()->find(1)?->configurada();
+        }
+
+        $atributos = request()->attributes;
+        $llave = 'whatsapp_configurada';
+
+        if (! $atributos->has($llave)) {
+            $atributos->set($llave, (bool) static::query()->find(1)?->configurada());
+        }
+
+        return (bool) $atributos->get($llave);
+    }
+
     public function conectada(): bool
     {
         return $this->estado === EstadoConexionWhatsapp::Conectada;

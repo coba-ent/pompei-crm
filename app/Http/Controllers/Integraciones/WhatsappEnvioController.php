@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Integraciones;
 
 use App\Http\Controllers\Controller;
-use App\Models\FuncionAvanzada;
+use App\Models\Integraciones\WhatsappConfiguracion;
 use App\Services\Whatsapp\Documentos\DocumentoEnviable;
 use App\Services\Whatsapp\Documentos\DocumentosEnviables;
 use App\Services\Whatsapp\EnviadorDocumentos;
@@ -66,7 +66,7 @@ class WhatsappEnvioController extends Controller
 
     private function documento(Request $request, string $tipo, int $id): DocumentoEnviable
     {
-        abort_unless(FuncionAvanzada::activa('whatsapp'), 404);
+        abort_unless(WhatsappConfiguracion::configuradaEnRequest(), 404);
 
         $documento = $this->documentos->resolver($tipo, $id);
         abort_unless($documento !== null, 404);

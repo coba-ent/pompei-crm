@@ -102,7 +102,6 @@ class PermisoSeeder extends Seeder
                 'perfil' => 'Editar Mi Perfil / Mi Logo',
                 'usuarios' => 'Administrar Usuarios',
                 'roles' => 'Administrar Roles y Permisos',
-                'funciones' => 'Administrar Funciones Avanzadas',
                 'importar' => 'Importar Datos por Excel',
                 'ajustes' => 'Administrar Ajustes',
             ],

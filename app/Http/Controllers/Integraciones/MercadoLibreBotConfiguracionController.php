@@ -9,8 +9,8 @@ use Illuminate\Http\JsonResponse;
 
 /**
  * Configuración & Ajustes → Bot de Mercado Libre (spec 033, US1): tono/
- * instrucciones que sigue la IA al redactar sugerencias. El activo/inactivo
- * del bot vive en Funciones Avanzadas (`FuncionAvanzadaController`), no acá.
+ * instrucciones que sigue la IA al redactar sugerencias, y su encendido (`activo`, spec 119 —
+ * antes vivía en Funciones Avanzadas).
  */
 class MercadoLibreBotConfiguracionController extends Controller
 {
@@ -27,6 +27,7 @@ class MercadoLibreBotConfiguracionController extends Controller
         $configuracion = MercadoLibreBotConfiguracion::actual();
         $configuracion->update([
             'instrucciones_tono' => $request->validated('instrucciones_tono'),
+            'activo' => $request->boolean('activo'),
             'actualizada_por' => $request->user()->id,
             'actualizada_en' => now(),
         ]);

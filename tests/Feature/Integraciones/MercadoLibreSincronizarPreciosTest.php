@@ -3,7 +3,6 @@
 namespace Tests\Feature\Integraciones;
 
 use App\Enums\MercadoLibre\EstadoConexion;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
 use App\Models\Integraciones\MercadoLibreCuenta;
 use App\Models\Integraciones\MercadoLibreOperacionLog;
@@ -12,7 +11,6 @@ use App\Models\ListaPrecio;
 use App\Models\Producto;
 use App\Models\Rol;
 use App\Services\MercadoLibre\SincronizadorPrecios;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -36,8 +34,6 @@ class MercadoLibreSincronizarPreciosTest extends TestCase
         $admin = Rol::firstOrCreate(['nombre' => 'Admin'], ['es_sistema' => true]);
         auth()->user()->roles()->attach($admin->id);
 
-        (new FuncionAvanzadaSeeder())->run();
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => true]);
 
         MercadoLibreConfiguracion::actual()->update([
             'client_id' => '123456789012', 'client_secret' => 'clave-secreta-de-prueba-32chars', 'site_id' => 'MLA',
@@ -98,11 +94,11 @@ class MercadoLibreSincronizarPreciosTest extends TestCase
         $this->assertSame('No hay ninguna Lista de Precios configurada para Mercado Libre.', $respuesta->json('mensaje'));
     }
 
-    public function test_bloqueada_por_funcion_desactivada_deja_un_unico_registro(): void
+    public function test_bloqueada_sin_conexion_deja_un_unico_registro(): void
     {
         $this->crearVinculoPendiente();
         $this->crearVinculoPendiente();
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => false]);
+        \App\Models\Integraciones\MercadoLibreCuenta::query()->update(['estado' => 'desconectada']);
         Http::fake();
 
         $respuesta = $this->postJson(route('productos.sincronizarPreciosMl'));

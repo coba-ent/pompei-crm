@@ -3,7 +3,6 @@
 namespace Tests\Feature\Integraciones;
 
 use App\Enums\Tiendanube\EstadoConexion;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\TiendanubeConexionRest;
 use App\Models\Integraciones\TiendanubeRestOperacionLog;
 use App\Models\Integraciones\TiendanubeVarianteProducto;
@@ -11,7 +10,6 @@ use App\Models\ListaPrecio;
 use App\Models\Producto;
 use App\Models\Rol;
 use App\Services\Tiendanube\SincronizadorPrecios;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -33,8 +31,6 @@ class TiendanubeSincronizacionPreciosRestTest extends TestCase
         $admin = Rol::firstOrCreate(['nombre' => 'Admin'], ['es_sistema' => true]);
         auth()->user()->roles()->attach($admin->id);
 
-        (new FuncionAvanzadaSeeder())->run();
-        FuncionAvanzada::where('clave', 'tiendanube')->update(['activa' => true]);
 
         TiendanubeConexionRest::actual()->update([
             'access_token' => 'atk', 'store_id' => '999', 'estado' => EstadoConexion::Conectada,
@@ -57,9 +53,9 @@ class TiendanubeSincronizacionPreciosRestTest extends TestCase
             'producto_id' => $producto->id,
         ]);
 
-        FuncionAvanzada::where('clave', 'tiendanube')->update(['activa' => false]);
+        \App\Models\Integraciones\TiendanubeConexionRest::actual()->update(['estado' => \App\Enums\Tiendanube\EstadoConexion::Caida]);
         $producto->precios()->create(['lista_precio_id' => $listaId, 'precio' => $precio]);
-        FuncionAvanzada::where('clave', 'tiendanube')->update(['activa' => true]);
+        \App\Models\Integraciones\TiendanubeConexionRest::actual()->update(['estado' => \App\Enums\Tiendanube\EstadoConexion::Conectada]);
 
         return $vinculo;
     }
@@ -113,14 +109,14 @@ class TiendanubeSincronizacionPreciosRestTest extends TestCase
         return TiendanubeRestOperacionLog::where('operacion', 'sincronizar_precio')->where('resultado', 'bloqueada')->count();
     }
 
-    public function test_bloqueada_por_funcion_desactivada_deja_un_unico_registro(): void
+    public function test_bloqueada_sin_conexion_deja_un_unico_registro(): void
     {
         $lista = ListaPrecio::create(['nombre' => 'Lista TN', 'activo' => true]);
         TiendanubeConexionRest::actual()->update(['lista_precio_id' => $lista->id]);
         $this->crearVinculoPendienteDePrecio($lista->id);
         $this->crearVinculoPendienteDePrecio($lista->id);
         $antes = $this->contarBloqueadas();
-        FuncionAvanzada::where('clave', 'tiendanube')->update(['activa' => false]);
+        \App\Models\Integraciones\TiendanubeConexionRest::actual()->update(['estado' => \App\Enums\Tiendanube\EstadoConexion::Caida]);
         Http::fake();
 
         $respuesta = $this->postJson(route('productos.sincronizarPreciosTn'));

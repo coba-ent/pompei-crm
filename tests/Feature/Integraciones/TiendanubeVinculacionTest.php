@@ -2,14 +2,12 @@
 
 namespace Tests\Feature\Integraciones;
 
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\TiendanubeOrden;
 use App\Models\Integraciones\TiendanubeOrdenItem;
 use App\Models\Integraciones\TiendanubeVarianteProducto;
 use App\Models\Producto;
 use App\Models\Rol;
 use App\Models\Venta;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -33,8 +31,6 @@ class TiendanubeVinculacionTest extends TestCase
         $admin = Rol::firstOrCreate(['nombre' => 'Admin'], ['es_sistema' => true]);
         auth()->user()->roles()->attach($admin->id);
 
-        (new FuncionAvanzadaSeeder())->run();
-        FuncionAvanzada::where('clave', 'tiendanube')->update(['activa' => true]);
     }
 
     public function test_edita_el_producto_y_nombre_de_una_vinculacion_existente(): void

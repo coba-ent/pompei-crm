@@ -5,7 +5,6 @@ namespace Tests\Feature\Integraciones;
 use App\Enums\MercadoLibre\EstadoConexion;
 use App\Models\CuentaTesoreria;
 use App\Models\Deposito;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
 use App\Models\Integraciones\MercadoLibreCuenta;
 use App\Models\Integraciones\MercadoLibreOrden;
@@ -18,7 +17,6 @@ use App\Models\Venta;
 use App\Services\MercadoLibre\ConversorOrdenAVenta;
 use App\Services\MercadoLibre\SincronizadorOrdenes;
 use Database\Seeders\CondicionIvaSeeder;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -39,8 +37,6 @@ class CancelacionPosteriorTest extends TestCase
         $admin = Rol::firstOrCreate(['nombre' => 'Admin'], ['es_sistema' => true]);
         auth()->user()->roles()->attach($admin->id);
 
-        (new FuncionAvanzadaSeeder())->run();
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => true]);
         (new CondicionIvaSeeder())->run();
 
         MercadoLibreConfiguracion::actual()->update([

@@ -6,7 +6,6 @@ use App\Enums\Tiendanube\EstadoConexion;
 use App\Models\Cliente;
 use App\Models\CuentaTesoreria;
 use App\Models\Deposito;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibrePublicacionProducto;
 use App\Models\Integraciones\TiendanubeConexionRest;
 use App\Models\Integraciones\TiendanubeOrden;
@@ -18,7 +17,6 @@ use App\Models\Venta;
 use App\Services\Stock\StockService;
 use App\Services\Tiendanube\ConversorOrdenAVenta;
 use Database\Seeders\CondicionIvaSeeder;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -160,8 +158,6 @@ class TiendanubeMovimientoStockObserverTest extends TestCase
 
     private function convertirOrdenTiendanube(Producto $producto, float $cantidad = 1): Venta
     {
-        (new FuncionAvanzadaSeeder())->run();
-        FuncionAvanzada::where('clave', 'tiendanube')->update(['activa' => true]);
         (new CondicionIvaSeeder())->run();
 
         TiendanubeConexionRest::actual()->update([

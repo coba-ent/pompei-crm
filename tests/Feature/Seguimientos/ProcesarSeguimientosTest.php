@@ -188,10 +188,10 @@ class ProcesarSeguimientosTest extends TestCase
         $this->assertNull($s->clave_programado);
     }
 
-    public function test_funcion_inactiva_no_hace_nada(): void
+    public function test_sin_credenciales_no_hace_nada(): void
     {
         $this->fakeMeta();
-        $this->activarFuncion(false);
+        $this->quitarCredenciales();
         $s = $this->programarPresupuesto($this->presupuestoPendiente());
 
         $this->artisan('seguimientos:procesar')->assertSuccessful();

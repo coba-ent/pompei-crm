@@ -7,7 +7,6 @@ use App\Http\Controllers\ClienteController;
 use App\Http\Controllers\CompraController;
 use App\Http\Controllers\Configuracion\ConfiguracionController;
 use App\Http\Controllers\Configuracion\ConfiguracionVentasController;
-use App\Http\Controllers\Configuracion\FuncionAvanzadaController;
 use App\Http\Controllers\Configuracion\RolController;
 use App\Http\Controllers\Configuracion\UsuarioController;
 use App\Http\Controllers\CuentaTesoreriaController;
@@ -689,15 +688,15 @@ Route::middleware('auth')->group(function () {
             Route::post('enviar', [WhatsappEnvioController::class, 'enviar'])->name('enviar');
         });
 
-    // Spec 118 — Seguimientos por WhatsApp. La función `whatsapp` inactiva → 404 (`funcion:whatsapp`).
+    // Spec 118 — Seguimientos por WhatsApp. Sin WhatsApp configurado → 404 (`whatsapp.configurada`, spec 119).
     // Programar desde un presupuesto exige además `presupuestos.ver` (lo chequea el controlador).
-    Route::middleware(['funcion:whatsapp', 'permiso:seguimientos.gestionar'])->prefix('seguimientos/presupuesto/{presupuesto}')
+    Route::middleware(['whatsapp.configurada', 'permiso:seguimientos.gestionar'])->prefix('seguimientos/presupuesto/{presupuesto}')
         ->name('seguimientos.presupuesto.')->whereNumber('presupuesto')->group(function () {
             Route::get('/', [SeguimientoPresupuestoController::class, 'contexto'])->name('contexto');
             Route::post('/', [SeguimientoPresupuestoController::class, 'programar'])->name('programar');
         });
 
-    Route::middleware('funcion:whatsapp')->prefix('seguimientos')->name('seguimientos.')->group(function () {
+    Route::middleware('whatsapp.configurada')->prefix('seguimientos')->name('seguimientos.')->group(function () {
         // Recambio y configuración: sólo Admin. Rutas fijas ANTES de `{seguimiento}`.
         Route::middleware('admin')->prefix('recambio')->name('recambio.')->group(function () {
             Route::get('productos', [RecambioController::class, 'productos'])->name('productos');
@@ -761,12 +760,6 @@ Route::middleware('auth')->group(function () {
             Route::delete('{deposito}', [DepositoController::class, 'destroy'])->name('destroy');
         });
 
-        // Configuración & Ajustes → Funciones Avanzadas (spec 011)
-        Route::middleware('admin')->prefix('funciones')->name('funciones.')->group(function () {
-            Route::get('/', [FuncionAvanzadaController::class, 'index'])->name('index');
-            Route::patch('{funcion}/estado', [FuncionAvanzadaController::class, 'estado'])->name('estado');
-        });
-
         // Configuración & Ajustes → Mercado Libre (spec 011)
         Route::middleware('admin')->prefix('mercadolibre')->name('mercadolibre.')->group(function () {
             Route::get('/', [MercadoLibreConfiguracionController::class, 'index'])->name('index');
@@ -783,10 +776,7 @@ Route::middleware('auth')->group(function () {
             Route::get('conectar', [MercadoLibreOAuthController::class, 'conectar'])->name('conectar');
             Route::get('callback', [MercadoLibreOAuthController::class, 'callback'])->name('callback');
 
-            // Configuración del bot de sugerencias de IA (spec 033, US1) — nombre de
-            // ruta 'bot' (no 'bot.index') porque `funciones_avanzadas.ruta_configuracion`
-            // guarda 'configuracion.mercadolibre.bot' tal cual (mismo patrón que
-            // 'configuracion.mercadolibre.index' para el resto de la integración).
+            // Configuración del bot de sugerencias de IA (spec 033, US1): encendido (spec 119) y tono.
             Route::get('bot', [MercadoLibreBotConfiguracionController::class, 'index'])->name('bot');
             Route::put('bot', [MercadoLibreBotConfiguracionController::class, 'guardar'])->name('bot.guardar');
 

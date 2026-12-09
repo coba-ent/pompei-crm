@@ -16,8 +16,6 @@ use App\Models\Rol;
 use App\Models\Venta;
 use App\Services\MercadoLibre\ConversorOrdenAVenta;
 use Database\Seeders\CondicionIvaSeeder;
-use Database\Seeders\FuncionAvanzadaSeeder;
-use App\Models\FuncionAvanzada;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -176,8 +174,6 @@ class VentaStockTest extends TestCase
             auth()->user()->roles()->attach($admin->id);
         }
 
-        (new FuncionAvanzadaSeeder())->run();
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => true]);
         (new CondicionIvaSeeder())->run();
 
         MercadoLibreConfiguracion::actual()->update([

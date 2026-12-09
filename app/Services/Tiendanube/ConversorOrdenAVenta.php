@@ -5,7 +5,6 @@ namespace App\Services\Tiendanube;
 use App\Enums\Tiendanube\EstadoConversion;
 use App\Models\Cliente;
 use App\Models\CuentaTesoreria;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\TiendanubeConexionRest;
 use App\Models\Integraciones\TiendanubeOrden;
 use App\Models\Integraciones\TiendanubeOrdenItem;
@@ -113,13 +112,9 @@ class ConversorOrdenAVenta
         ];
     }
 
-    /** Mismos cortes que `SincronizadorOrdenes::verificarCortes()` (función avanzada + modo sólo lectura). */
+    /** Mismos cortes que `SincronizadorOrdenes::verificarCortes()` (modo sólo lectura). */
     private function verificarCortesBatch(): ?array
     {
-        if (! (bool) FuncionAvanzada::where('clave', 'tiendanube')->value('activa')) {
-            return ['ok' => false, 'tipo' => 'bloqueada', 'mensaje' => 'La función "Tiendanube" está desactivada en Funciones Avanzadas.'];
-        }
-
         if (TiendanubeConexionRest::actual()->modo_solo_lectura) {
             return ['ok' => false, 'tipo' => 'bloqueada', 'mensaje' => 'Bloqueada por el modo sólo lectura: la conversión está deshabilitada mientras esté activo.'];
         }

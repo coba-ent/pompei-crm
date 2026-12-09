@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Enums\MercadoLibre\EstadoConexion;
 use App\Models\Deposito;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
 use App\Models\Integraciones\MercadoLibreCuenta;
 use App\Models\Integraciones\MercadoLibrePublicacionProducto;
@@ -16,7 +15,6 @@ use App\Services\AuditoriaService;
 use App\Services\Import\ImportadorFilas;
 use App\Services\Stock\StockService;
 use App\Support\OrigenCambioPrecio;
-use Database\Seeders\FuncionAvanzadaSeeder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -258,9 +256,6 @@ class AuditoriaPrecioProductoTest extends TestCase
     /** CV-9 / FR-017: la sincronización con las integraciones sigue disparándose igual. */
     public function test_el_cambio_de_precio_sigue_disparando_la_sincronizacion_de_integraciones(): void
     {
-        FuncionAvanzadaSeeder::class;
-        (new FuncionAvanzadaSeeder)->run();
-        FuncionAvanzada::where('clave', 'mercadolibre')->update(['activa' => true]);
 
         MercadoLibreConfiguracion::actual()->update([
             'client_id' => '123456789012',

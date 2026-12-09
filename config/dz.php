@@ -2657,16 +2657,6 @@ return [
 				'js/custom.js',
 			],
 		],
-		'configuracion-funciones-avanzadas' => [
-			'title' => 'Funciones Avanzadas',
-			'css' => [
-				'vendor/toastr/css/toastr.min.css',
-			],
-			'js' => [
-				'vendor/toastr/js/toastr.min.js',
-				'js/custom.js',
-			],
-		],
 		'configuracion-mercadolibre' => [
 			'title' => 'Mercado Libre',
 			'css' => [

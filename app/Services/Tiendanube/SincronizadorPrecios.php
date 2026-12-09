@@ -3,7 +3,6 @@
 namespace App\Services\Tiendanube;
 
 use App\Enums\Tiendanube\EstadoConexion;
-use App\Models\FuncionAvanzada;
 use App\Models\Integraciones\TiendanubeConexionRest;
 use App\Models\Integraciones\TiendanubeRestOperacionLog;
 use App\Models\Integraciones\TiendanubeVarianteProducto;
@@ -315,10 +314,6 @@ class SincronizadorPrecios
 
     private function verificarCortes(): ?string
     {
-        if (! (bool) FuncionAvanzada::where('clave', 'tiendanube')->value('activa')) {
-            return 'La función "Tiendanube" está desactivada en Funciones Avanzadas.';
-        }
-
         $conexion = TiendanubeConexionRest::actual();
 
         if ($conexion->modo_solo_lectura) {

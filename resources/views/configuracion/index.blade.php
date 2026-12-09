@@ -1,13 +1,5 @@
 @extends('layouts.default')
 
-@php
-    $funcionDepositos = $funciones->firstWhere('clave', 'depositos');
-    $funcionMercadoLibre = $funciones->firstWhere('clave', 'mercadolibre');
-    $funcionTiendanube = $funciones->firstWhere('clave', 'tiendanube');
-    $funcionFacturacionElectronica = $funciones->firstWhere('clave', 'facturacion_electronica');
-    $funcionWhatsapp = $funciones->firstWhere('clave', 'whatsapp');
-@endphp
-
 @section('content')
 <div class="content-body">
     <div class="container-fluid">
@@ -18,47 +10,40 @@
             </div>
         </div>
 
-        {{-- Los tabs de Depósitos/Mercado Libre/Tiendanube/Facturación Electrónica siempre se
-             renderizan en el DOM (para poder mostrarlos/ocultarlos sin recargar la página al
-             togglear la función desde "Funciones Avanzadas", FR-007b) pero quedan con "d-none"
-             si la función no está activa — no aparecen en la lista de tabs (FR-007a). --}}
+        {{-- Spec 119: ya no hay pestaña "Funciones Avanzadas"; todas las pestañas están siempre visibles
+             y Depósitos es la de por defecto. `?tab=<clave>` abre otra (configuracion-tabs.js). --}}
         <ul class="nav nav-tabs mb-3" id="configuracion-tabs" role="tablist">
-            <li class="nav-item" role="presentation">
-                <button class="nav-link active" id="tab-funciones-btn" data-bs-toggle="tab" data-bs-target="#tab-funciones" type="button" role="tab">
-                    <i class="fas fa-sliders-h me-1"></i> Funciones Avanzadas
+            <li class="nav-item" role="presentation" data-tab-clave="depositos">
+                <button class="nav-link active" id="tab-depositos-btn" data-bs-toggle="tab" data-bs-target="#tab-depositos" type="button" role="tab">
+                    <i class="fas fa-warehouse me-1"></i> Depósitos
                 </button>
             </li>
-            <li class="nav-item {{ $funcionDepositos?->activa ? '' : 'd-none' }}" role="presentation" data-tab-clave="depositos">
-                <button class="nav-link" id="tab-depositos-btn" data-bs-toggle="tab" data-bs-target="#tab-depositos" type="button" role="tab">
-                    <i class="{{ $funcionDepositos->icono ?? 'fas fa-warehouse' }} me-1"></i> Depósitos
-                </button>
-            </li>
-            <li class="nav-item {{ $funcionMercadoLibre?->activa ? '' : 'd-none' }}" role="presentation" data-tab-clave="mercadolibre">
+            <li class="nav-item" role="presentation" data-tab-clave="mercadolibre">
                 <button class="nav-link" id="tab-mercadolibre-btn" data-bs-toggle="tab" data-bs-target="#tab-mercadolibre" type="button" role="tab">
-                    <i class="{{ $funcionMercadoLibre->icono ?? 'fas fa-shopping-cart' }} me-1"></i> Mercado Libre
+                    <i class="fas fa-store me-1"></i> Mercado Libre
                 </button>
             </li>
-            <li class="nav-item {{ $funcionTiendanube?->activa ? '' : 'd-none' }}" role="presentation" data-tab-clave="tiendanube">
+            <li class="nav-item" role="presentation" data-tab-clave="tiendanube">
                 <button class="nav-link" id="tab-tiendanube-btn" data-bs-toggle="tab" data-bs-target="#tab-tiendanube" type="button" role="tab">
-                    <i class="{{ $funcionTiendanube->icono ?? 'fas fa-store' }} me-1"></i> Tiendanube
+                    <i class="fas fa-shopping-bag me-1"></i> Tiendanube
                 </button>
             </li>
-            <li class="nav-item {{ $funcionFacturacionElectronica?->activa ? '' : 'd-none' }}" role="presentation" data-tab-clave="facturacion_electronica">
+            <li class="nav-item" role="presentation" data-tab-clave="facturacion_electronica">
                 <button class="nav-link" id="tab-arca-btn" data-bs-toggle="tab" data-bs-target="#tab-arca" type="button" role="tab">
-                    <i class="{{ $funcionFacturacionElectronica->icono ?? 'fas fa-file-invoice' }} me-1"></i> Facturación Electrónica
+                    <i class="fas fa-file-invoice-dollar me-1"></i> Facturación Electrónica
                 </button>
             </li>
-            <li class="nav-item {{ $funcionWhatsapp?->activa ? '' : 'd-none' }}" role="presentation" data-tab-clave="whatsapp">
+            <li class="nav-item" role="presentation" data-tab-clave="whatsapp">
                 <button class="nav-link" id="tab-whatsapp-btn" data-bs-toggle="tab" data-bs-target="#tab-whatsapp" type="button" role="tab">
-                    <i class="{{ $funcionWhatsapp->icono ?? 'fab fa-whatsapp' }} me-1"></i> WhatsApp
+                    <i class="fab fa-whatsapp me-1"></i> WhatsApp
                 </button>
             </li>
-            <li class="nav-item" role="presentation">
+            <li class="nav-item" role="presentation" data-tab-clave="ventas">
                 <button class="nav-link" id="tab-ventas-btn" data-bs-toggle="tab" data-bs-target="#tab-ventas" type="button" role="tab">
                     <i class="fas fa-cash-register me-1"></i> Ventas
                 </button>
             </li>
-            <li class="nav-item" role="presentation">
+            <li class="nav-item" role="presentation" data-tab-clave="vendedores">
                 <button class="nav-link" id="tab-vendedores-btn" data-bs-toggle="tab" data-bs-target="#tab-vendedores" type="button" role="tab">
                     <i class="fas fa-user-tie me-1"></i> Vendedores
                 </button>
@@ -66,10 +51,7 @@
         </ul>
 
         <div class="tab-content" id="configuracion-tabs-content">
-            <div class="tab-pane fade show active" id="tab-funciones" role="tabpanel">
-                @include('configuracion.funciones._tab')
-            </div>
-            <div class="tab-pane fade" id="tab-depositos" role="tabpanel" data-tab-pane-clave="depositos">
+            <div class="tab-pane fade show active" id="tab-depositos" role="tabpanel" data-tab-pane-clave="depositos">
                 @include('configuracion.depositos._tab')
             </div>
             <div class="tab-pane fade" id="tab-mercadolibre" role="tabpanel" data-tab-pane-clave="mercadolibre">
@@ -101,12 +83,7 @@
 @endsection
 
 @section('local-js')
-<script>
-    window.ConfiguracionTabsData = {
-        clavesFuncionConTab: ['depositos', 'mercadolibre', 'tiendanube', 'facturacion_electronica', 'whatsapp'],
-    };
-</script>
-@vite(['resources/js/configuracion-tabs.js', 'resources/js/funciones-avanzadas.js'])
+@vite(['resources/js/configuracion-tabs.js'])
 
 <script>
     window.DepositosConfig = {

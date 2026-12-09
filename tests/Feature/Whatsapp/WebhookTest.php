@@ -23,7 +23,6 @@ class WebhookTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->activarFuncion();
         $this->configurar();
     }
 
@@ -209,9 +208,9 @@ class WebhookTest extends TestCase
         $this->assertNotNull(WhatsappUsoPlantilla::para(UsoPlantilla::EnvioVenta)->motivoNoListo());
     }
 
-    public function test_campo_desconocido_y_funcion_inactiva_igual_responden_200(): void
+    public function test_campo_desconocido_y_sin_credenciales_igual_responden_200(): void
     {
-        $this->activarFuncion(false);
+        $this->quitarCredenciales();
         $m = $this->saliente();
 
         $this->webhook(['entry' => [['changes' => [['field' => 'account_update', 'value' => ['x' => 1]]]]]])->assertOk();
