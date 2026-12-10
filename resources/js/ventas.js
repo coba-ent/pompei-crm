@@ -314,7 +314,9 @@
                 {
                     data: null, orderable: false, searchable: false, className: 'text-center no-colvis',
                     render: function (data, type, row) {
-                        return '<input type="checkbox" class="form-check-input js-chk-venta" data-id="' + row.id + '" aria-label="Seleccionar venta ' + row.id + '">';
+                        // `id_num` y no `id`: `id` puede traer el badge HTML de aviso de ML (rompía el atributo).
+                        const id = parseInt(row.id_num, 10);
+                        return '<input type="checkbox" class="form-check-input js-chk-venta" data-id="' + id + '" aria-label="Seleccionar venta ' + id + '">';
                     },
                 },
                 { data: 'acciones', name: 'acciones', orderable: false, searchable: false, className: 'no-colvis' },

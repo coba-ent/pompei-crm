@@ -343,6 +343,10 @@ class VentaController extends Controller
         return DataTables::eloquent($query)
             ->addColumn('acciones', fn (Venta $v) => view('ventas._row_actions', ['venta' => $v])->render())
             ->addColumn('estado_cobro', fn (Venta $v) => $v->estadoCobro())
+            // Id numérico limpio para el checkbox de selección (spec 109): `id` se edita abajo y
+            // puede traer el badge HTML de aviso de ML, que roto dentro de un atributo mostraba
+            // `" aria-label="Seleccionar venta …">` como texto en la fila (10/12/2026).
+            ->addColumn('id_num', fn (Venta $v) => $v->id)
             ->addColumn('creada_desde', fn (Venta $v) => match (true) {
                 $v->origen === 'mercadolibre' => 'MercadoLibre',
                 $v->origen === 'tiendanube' => 'Tiendanube',

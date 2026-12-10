@@ -1922,6 +1922,14 @@ el individual no diverjan nunca, el armado del payload fiscal vive en un servici
 > `productos.js` y `ventas.js`. Si aparece un **tercer** listado con selección múltiple, extraer
 > `resources/js/seleccion-tabla.js` con los tres casos a la vista.
 
+> **Corrección (10/12/2026, reportada por el usuario):** en las ventas con aviso de Mercado Libre
+> (badge ⚠ de cancelación/reembolso/mediación posterior, spec 063) la columna de selección mostraba
+> el texto `" aria-label="Seleccionar venta 27002 ⚠ ">` en vez de un checkbox limpio. El checkbox
+> armaba su `data-id`/`aria-label` con la columna `id`, que en esas filas trae el HTML del badge, y las
+> comillas del badge cortaban el atributo (también dejaba esas ventas mal seleccionables para el envío
+> masivo). `ventas.data` expone ahora `id_num` (siempre numérico) y el checkbox usa ese; la columna Id
+> sigue mostrando el badge. Test: `VentasListadoIdConAvisoTest`.
+
 **Actualización (spec 039, 03/08/2026):** las Notas de Crédito/Débito con CAE ya tienen su propio
 documento imprimible ("Ver Detalle" en la sección de NC/ND del Detalle de Venta), mostrando su CAE,
 vencimiento de CAE, QR fiscal y una referencia visible al comprobante de Venta que ajustan (tipo,
