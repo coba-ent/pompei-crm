@@ -766,6 +766,13 @@ la app además evita duplicados sin distinguir mayúsculas), timestamps. Sin baj
 sólo si ninguna planificación lo usa (FK `restrict` + 409 en la app); si no, se renombra. Se
 administra desde el modal de planificación ("＋ Crear…" y "Editar lista"), sin pantalla propia.
 
+**Ampliado por spec 122 (10/12/2026)**: `producto_id` (FK → `productos`, nullable, **único**,
+null on delete — el producto de servicio que cobra ese trabajo en la venta) y `tecnico_id` (FK →
+`tecnicos`, nullable, null on delete — quién lo hace). Con eso, al dar de alta una planificación
+desde una venta se tildan los trabajos de sus productos y se precarga el técnico común. La migración
+vincula los 44 trabajos de Mauricio (cargados el 10/12/2026 desde sus productos) con la misma regla
+de limpieza de nombres (`Trabajo::nombreDesdeProducto`).
+
 ### `planificacion_trabajo`
 **Nueva en spec 120.** Pivote muchos a muchos `planificaciones` ↔ `trabajos`: id, planificacion_id
 (FK, cascade on delete), trabajo_id (FK, **restrict** on delete), único `(planificacion_id,

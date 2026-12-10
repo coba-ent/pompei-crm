@@ -605,6 +605,8 @@ Route::middleware('auth')->group(function () {
         // Spec 120: catálogo de Trabajos a realizar, administrado desde el modal de Planificación.
         // Rutas fijas ANTES de "{planificacion}".
         Route::get('trabajos/opciones', [TrabajoController::class, 'opciones'])->name('trabajos.opciones');
+        // Spec 122: trabajos (y técnico) que corresponden a los productos de una venta.
+        Route::get('trabajos/sugeridos', [TrabajoController::class, 'sugeridos'])->name('trabajos.sugeridos');
         Route::middleware('permiso:planificaciones.crear')->group(function () {
             Route::post('trabajos', [TrabajoController::class, 'store'])->name('trabajos.store');
             Route::patch('trabajos/{trabajo}', [TrabajoController::class, 'update'])->name('trabajos.update');

@@ -92,4 +92,18 @@ class PlanificacionSinEfectosTest extends TestCase
 
         $this->assertSame($antes, $this->conteos(), 'Trabajos/rango/horario generaron un efecto en stock/tesorería/fiscal — viola FR-022.');
     }
+
+    /** Spec 122, FR-010: vincular producto/técnico y pedir sugerencias tampoco generan efectos. */
+    public function test_vinculo_y_sugerencias_no_generan_efectos(): void
+    {
+        $antes = $this->conteos();
+
+        $producto = \App\Models\Producto::factory()->create();
+        $tecnico = \App\Models\Tecnico::create(['nombre' => 'Mauricio', 'activo' => true]);
+        $trabajo = \App\Models\Trabajo::firstOrFail();
+        $this->patchJson(route('planificaciones.trabajos.update', $trabajo), ['producto_id' => $producto->id, 'tecnico_id' => $tecnico->id])->assertOk();
+        $this->getJson(route('planificaciones.trabajos.sugeridos', ['producto_ids' => [$producto->id]]))->assertOk();
+
+        $this->assertSame($antes, $this->conteos(), 'Vincular trabajos o pedir sugerencias generó un efecto — viola FR-010 (spec 122).');
+    }
 }

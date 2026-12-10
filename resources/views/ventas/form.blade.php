@@ -319,6 +319,9 @@
                     trabajosOpciones: "{{ route('planificaciones.trabajos.opciones') }}",
                     trabajosStore: "{{ route('planificaciones.trabajos.store') }}",
                     trabajosBase: "{{ url('planificaciones/trabajos') }}",
+                    // Spec 122: trabajos sugeridos desde la venta y buscador de productos de "Editar lista".
+                    trabajosSugeridos: "{{ route('planificaciones.trabajos.sugeridos') }}",
+                    productosOpciones: "{{ route('productos.opciones') }}",
                 },
                 permisos: {
                     trabajosGestionar: @json(auth()->user()->tienePermiso('planificaciones.crear')),

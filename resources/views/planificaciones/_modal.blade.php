@@ -105,6 +105,8 @@
                         </label>
                         <select id="pl-trabajos" class="form-select" multiple></select>
                         <div class="invalid-feedback" data-field="trabajo_ids"></div>
+                        {{-- Spec 122: aviso cuando se tildaron solos los trabajos de la venta. --}}
+                        <div class="form-text text-success d-none" id="pl-trabajos-sugeridos"><i class="fas fa-magic me-1"></i>Tildados según la venta</div>
                     </div>
 
                     <div class="mb-2">
@@ -204,7 +206,7 @@
 {{-- "Editar lista" de Trabajos a realizar (spec 120): modal apilado sobre el de planificación,
      con renombrar/eliminar por fila. La tabla se arma en planificaciones.js. --}}
 <div class="modal fade" id="modal-trabajos-lista" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title">Trabajos a realizar</h5>
@@ -212,7 +214,8 @@
             </div>
             <div class="modal-body">
                 <p class="text-muted small mb-2">Renombrar un trabajo lo cambia en todas las planificaciones que lo usan.
-                    Un trabajo en uso no se puede eliminar.</p>
+                    Un trabajo en uso no se puede eliminar. Con el <b>producto</b> vinculado, el trabajo se tilda solo
+                    al agendar desde una venta que tiene ese producto, y se precarga su <b>técnico</b>.</p>
                 <ul class="list-group" id="trabajos-lista"></ul>
                 <div class="text-muted small fst-italic" id="trabajos-lista-vacia" style="display:none;">No hay trabajos cargados.</div>
             </div>

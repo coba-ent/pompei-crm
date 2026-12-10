@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Tecnico;
 use App\Models\Trabajo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -22,17 +24,56 @@ class TrabajoController extends Controller
         $busqueda = trim((string) $request->query('q', ''));
 
         $trabajos = Trabajo::query()
+            ->with(['producto:id,nombre', 'tecnico:id,nombre'])
             ->when($busqueda !== '', fn ($q) => $q->where('nombre', 'like', '%'.$busqueda.'%'))
             ->withCount('planificaciones')
             ->orderBy('nombre')
             ->limit(200)
-            ->get(['id', 'nombre']);
+            ->get(['id', 'nombre', 'producto_id', 'tecnico_id']);
 
-        return response()->json(['data' => $trabajos->map(fn (Trabajo $t) => [
-            'id' => $t->id,
-            'nombre' => $t->nombre,
+        return response()->json(['data' => $trabajos->map(fn (Trabajo $t) => $this->aArray($t) + [
             'en_uso' => $t->planificaciones_count,
         ])->values()]);
+    }
+
+    /**
+     * Spec 122: trabajos vinculados a los productos de esas ventas (o a los productos pasados, para
+     * Nueva Venta, donde la venta todavía no existe) y el técnico común. Lo usa el modal de
+     * planificación para tildarlos solos al dar de alta.
+     */
+    public function sugeridos(Request $request): JsonResponse
+    {
+        $datos = $request->validate([
+            'venta_ids' => 'nullable|array',
+            'venta_ids.*' => 'integer',
+            'producto_ids' => 'nullable|array',
+            'producto_ids.*' => 'integer',
+        ]);
+
+        $productoIds = $datos['producto_ids'] ?? [];
+        if (! empty($datos['venta_ids'])) {
+            $productoIds = array_merge($productoIds, DB::table('venta_items')
+                ->whereIn('venta_id', $datos['venta_ids'])->whereNotNull('producto_id')
+                ->pluck('producto_id')->all());
+        }
+
+        $sugeridos = Trabajo::sugeridos($productoIds);
+
+        return response()->json([
+            'trabajos' => $sugeridos['trabajos']->map(fn (Trabajo $t) => ['id' => $t->id, 'nombre' => $t->nombre])->values(),
+            'tecnico' => $sugeridos['tecnico'] ? ['id' => $sugeridos['tecnico']->id, 'nombre' => $sugeridos['tecnico']->nombre] : null,
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function aArray(Trabajo $t): array
+    {
+        return [
+            'id' => $t->id,
+            'nombre' => $t->nombre,
+            'producto' => $t->producto ? ['id' => $t->producto->id, 'nombre' => $t->producto->nombre] : null,
+            'tecnico' => $t->tecnico ? ['id' => $t->tecnico->id, 'nombre' => $t->tecnico->nombre] : null,
+        ];
     }
 
     /** Alta al vuelo: si ya existe uno con el mismo nombre, devuelve ése (FR-006). */
@@ -58,21 +99,56 @@ class TrabajoController extends Controller
         ], 201);
     }
 
+    /**
+     * Renombrar (spec 120) y/o vincular producto y técnico (spec 122). Cada campo es opcional: el
+     * "Editar lista" guarda el producto o el técnico al instante, sin mandar el nombre.
+     */
     public function update(Request $request, Trabajo $trabajo): JsonResponse
     {
-        $nombre = $this->nombreValidado($request);
+        $cambios = [];
 
-        $otro = $this->buscarPorNombre($nombre, $trabajo->id);
-        if ($otro) {
-            throw ValidationException::withMessages(['nombre' => 'Ya existe otro trabajo con ese nombre.']);
+        if ($request->has('nombre')) {
+            $nombre = $this->nombreValidado($request);
+            if ($this->buscarPorNombre($nombre, $trabajo->id)) {
+                throw ValidationException::withMessages(['nombre' => 'Ya existe otro trabajo con ese nombre.']);
+            }
+            $cambios['nombre'] = $nombre;
         }
 
-        $trabajo->update(['nombre' => $nombre]);
+        $datos = $request->validate([
+            'producto_id' => 'sometimes|nullable|integer|exists:productos,id',
+            'tecnico_id' => 'sometimes|nullable|integer|exists:tecnicos,id',
+        ], [
+            'producto_id.exists' => 'El producto elegido no existe.',
+            'tecnico_id.exists' => 'El técnico elegido no existe.',
+        ]);
+
+        if (array_key_exists('producto_id', $datos)) {
+            $productoId = $datos['producto_id'] ?: null;
+            if ($productoId) {
+                $otro = Trabajo::where('producto_id', $productoId)->where('id', '!=', $trabajo->id)->first();
+                if ($otro) {
+                    throw ValidationException::withMessages(['producto_id' => 'Ese producto ya está vinculado a «'.$otro->nombre.'».']);
+                }
+            }
+            $cambios['producto_id'] = $productoId;
+        }
+
+        if (array_key_exists('tecnico_id', $datos)) {
+            $tecnicoId = $datos['tecnico_id'] ?: null;
+            if ($tecnicoId && ! Tecnico::where('id', $tecnicoId)->where('activo', true)->exists()) {
+                throw ValidationException::withMessages(['tecnico_id' => 'Ese técnico está inactivo.']);
+            }
+            $cambios['tecnico_id'] = $tecnicoId;
+        }
+
+        $trabajo->update($cambios);
+        $trabajo->load(['producto:id,nombre', 'tecnico:id,nombre']);
 
         return response()->json([
             'ok' => true,
-            'mensaje' => 'Trabajo renombrado.',
-            'trabajo' => ['id' => $trabajo->id, 'nombre' => $trabajo->nombre],
+            'mensaje' => isset($cambios['nombre']) ? 'Trabajo renombrado.' : 'Trabajo actualizado.',
+            'trabajo' => $this->aArray($trabajo),
         ]);
     }
 

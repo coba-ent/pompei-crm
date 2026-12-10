@@ -2232,6 +2232,29 @@ una Venta pero no obligatoriamente.
   - **Buscador de trabajos sin placeholder (corrección del recorrido manual)**: Select2 múltiple
     calcula el ancho del buscador al inicializarse con el modal oculto y quedaba en 0; se recalcula al
     abrir el modal (mismo problema que los filtros plegados del Calendario).
+  - **Carga de los trabajos de Mauricio (10/12/2026, pedido del cliente, en producción)**: el
+    catálogo de productos tiene los trabajos de Mauricio como productos de servicio ("Colocacion
+    vanitory simple Mauricio 30517 30517", 50 activos y 46 inactivos que son las variantes "Más de
+    N cuadras"). Se cargaron como Trabajos los activos con el nombre limpio (sin "Mauricio" ni los
+    códigos del final, "Colocacion" → "Colocación", "p/presupuesto" → "para presupuesto"), menos
+    "Materiales extra" y "Traslado" (no son trabajos): **44 trabajos**. Se borró el ejemplo "Cambio de
+    filtro"; "Colocación de vanitory" quedó porque Tania ya lo usaba en 3 planificaciones. Backup de
+    las dos tablas en `/root/backups/pre_trabajos_mauricio_*.sql`.
+- **Trabajos y técnico sugeridos desde la venta (spec 122, implementada 10/12/2026)** — "o lo que diga la venta en sí" (Tania): cada Trabajo se vincula a **un producto**
+  (único) y a **un técnico**. Al **dar de alta** una planificación de Instalación/Otro desde una venta
+  (o sumando ventas en el alta, o desde Nueva Venta con los productos del detalle), se tildan solos
+  los trabajos de los productos de la venta —sin quitar lo elegido a mano— con el aviso "Tildados
+  según la venta", y se precarga el técnico si todos los sugeridos coinciden en uno activo y el campo
+  está vacío. Al editar una planificación guardada no se sugiere nada. Los 44 trabajos de Mauricio se
+  vinculan solos en la migración con la misma regla de nombres; los nuevos se vinculan a mano en
+  "Editar lista" (buscador de producto y de técnico por fila). Detalle en
+  `specs/122-trabajos-sugeridos-desde-venta/`.
+  - **Recorrido en el navegador (10/12/2026)**: venta con "Visita Mauricio p/presupuesto" y
+    "Colocacion botiquin/espejo Mauricio" → el alta abre con los dos trabajos tildados y Mauricio de
+    técnico; sumar otra venta agrega los suyos sin devolver uno quitado a mano; al editar no se
+    sugiere. Corrección: el aviso "Tildados según la venta" quedaba visible al pasar de un alta a
+    editar otra planificación; ahora se oculta al cargar la edición. El `down()` de la migración
+    borra primero la FK de `producto_id` y después su índice único (MySQL no deja al revés).
 
 Detalle completo de campos, reglas y contratos de API en `specs/107-planificaciones-ventas/` y
 `specs/108-calendario-planificaciones/` (ambas specs implementadas).

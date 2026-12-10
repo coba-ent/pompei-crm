@@ -1118,6 +1118,8 @@
             window.AppPlanificaciones.abrirBorrador({
                 datos: planificacionBorrador,
                 direccionSugerida: domicilioClienteVenta,
+                // Spec 122: los productos del detalle sugieren los trabajos a realizar.
+                productoIds: items.filter((i) => i.producto_id).map((i) => i.producto_id),
                 errores: errores || null,
                 onConfirmar: (datos) => {
                     planificacionBorrador = datos;

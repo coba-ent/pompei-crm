@@ -343,8 +343,10 @@
         $('#pl-ventas').on('change', actualizarPrecargaDireccion);
         // Carga en lote (CLAUDE.md regla 5): tras elegir una venta se reabre el desplegable para
         // poder sumar la siguiente del reparto sin volver a hacer clic.
-        $('#pl-ventas').on('select2:select', function () {
+        $('#pl-ventas').on('select2:select', function (e) {
             setTimeout(() => $('#pl-ventas').select2('open'), 0);
+            // Spec 122: en el alta, la venta sumada aporta sus trabajos (sólo agrega).
+            aplicarSugerencias({ ventaIds: [e.params.data.id] });
         });
         $('#pl-hora, #pl-hora-hasta').on('blur', function () { $(this).val(normalizarHora($(this).val())); });
 
@@ -552,6 +554,12 @@
             const x = trabajos.find((y) => String(y.id) === String($(this).data('id')));
             if (x) { abrirModalCatalogo(trabajoCatalogo, 'renombrar', x.id, x.nombre); }
         });
+        $('#trabajos-lista').on('select2:select select2:clear', '.js-trabajo-producto', function () {
+            guardarVinculoTrabajo($(this), 'producto_id');
+        });
+        $('#trabajos-lista').on('select2:select select2:clear', '.js-trabajo-tecnico', function () {
+            guardarVinculoTrabajo($(this), 'tecnico_id');
+        });
         $('#trabajos-lista').on('click', '.js-eliminar-trabajo', function () {
             const x = trabajos.find((y) => String(y.id) === String($(this).data('id')));
             if (x) { pedirEliminarCatalogo(trabajoCatalogo, x.id, x.nombre); }
@@ -573,21 +581,115 @@
         });
     }
 
+    /**
+     * Spec 122: tilda los trabajos vinculados a los productos de esas ventas (o de esos productos, en
+     * Nueva Venta) y precarga el técnico común. Sólo en ALTA (sin #pl-id) y si el tipo no es Envío;
+     * nunca quita lo elegido a mano. Si el pedido falla, no pasa nada (FR-009).
+     */
+    function aplicarSugerencias(params) {
+        if ($('#pl-id').val() || $('#pl-tipo').val() === 'envio' || !rutas.trabajosSugeridos) { return; }
+        const ventaIds = (params.ventaIds || []).filter(Boolean);
+        const productoIds = (params.productoIds || []).filter(Boolean);
+        if (!ventaIds.length && !productoIds.length) { return; }
+
+        $.getJSON(rutas.trabajosSugeridos, { venta_ids: ventaIds, producto_ids: productoIds }).done((resp) => {
+            // Pudo cerrarse o pasar a edición/envío mientras llegaba la respuesta.
+            if ($('#pl-id').val() || $('#pl-tipo').val() === 'envio') { return; }
+            const sugeridos = resp.trabajos || [];
+            if (sugeridos.length) {
+                const $sel = $('#pl-trabajos');
+                const actuales = ($sel.val() || []).filter((v) => v !== '__nuevo__');
+                const nuevos = sugeridos.map((x) => String(x.id)).filter((id) => !actuales.includes(id));
+                sugeridos.forEach((x) => {
+                    if (!trabajos.some((y) => String(y.id) === String(x.id))) { trabajos.push({ id: x.id, nombre: x.nombre }); }
+                });
+                trabajos.sort((a, b) => a.nombre.localeCompare(b.nombre));
+                renderTrabajos(null);
+                $sel.val(actuales.concat(nuevos)).trigger('change.select2');
+                if (nuevos.length) { $('#pl-trabajos-sugeridos').removeClass('d-none'); }
+            }
+            if (resp.tecnico && tecnicoCatalogo && !$('#pl-tecnico').val()) {
+                if (!tecnicos.some((x) => String(x.id) === String(resp.tecnico.id))) {
+                    tecnicos.push({ id: resp.tecnico.id, nombre: resp.tecnico.nombre });
+                    tecnicos.sort((a, b) => a.nombre.localeCompare(b.nombre));
+                }
+                tecnicoCatalogo.render(resp.tecnico.id);
+            }
+        });
+    }
+
+    // "Editar lista" (spec 120) + producto y técnico por trabajo (spec 122): cada cambio de los
+    // buscadores se guarda al instante; si el backend lo rechaza (producto ya vinculado a otro
+    // trabajo), se vuelve al valor anterior.
     function pintarListaTrabajos() {
-        const $lista = $('#trabajos-lista').empty();
+        const $lista = $('#trabajos-lista');
+        $lista.find('select.select2-hidden-accessible').select2('destroy');
+        $lista.empty();
         $('#trabajos-lista-vacia').toggle(trabajos.length === 0);
+        const $modalLista = $('#modal-trabajos-lista');
+
         trabajos.forEach((x) => {
             const enUso = x.en_uso || 0;
-            $('<li>', { class: 'list-group-item d-flex align-items-center gap-2' })
-                .append($('<span>', { class: 'flex-grow-1' }).text(x.nombre))
-                .append(enUso ? $('<span>', { class: 'badge bg-light text-muted border', title: 'Planificaciones que lo usan' }).text('en uso: ' + enUso) : '')
-                .append($('<button>', { type: 'button', class: 'btn btn-sm btn-outline-primary js-renombrar-trabajo', 'data-id': x.id, title: 'Renombrar' }).html('<i class="fas fa-pencil-alt"></i>'))
-                .append($('<button>', {
-                    type: 'button', class: 'btn btn-sm btn-outline-danger js-eliminar-trabajo', 'data-id': x.id,
-                    title: enUso ? 'En uso: no se puede eliminar (podés renombrarlo)' : 'Eliminar', disabled: enUso > 0,
-                }).html('<i class="fas fa-trash-alt"></i>'))
-                .appendTo($lista);
+            const $prod = $('<select>', { class: 'form-select js-trabajo-producto', 'data-id': x.id });
+            if (x.producto) { $prod.append(new Option(x.producto.nombre, x.producto.id, true, true)); }
+            const $tec = $('<select>', { class: 'form-select js-trabajo-tecnico', 'data-id': x.id });
+            $tec.append(new Option('', '', false, !x.tecnico));
+            tecnicos.filter((y) => !y._historico).forEach((y) => $tec.append(new Option(y.nombre, y.id, false, x.tecnico && String(x.tecnico.id) === String(y.id))));
+            if (x.tecnico && !tecnicos.some((y) => String(y.id) === String(x.tecnico.id))) {
+                $tec.append(new Option(x.tecnico.nombre, x.tecnico.id, true, true));
+            }
+
+            const $fila = $('<li>', { class: 'list-group-item' })
+                .append($('<div>', { class: 'd-flex align-items-center gap-2 mb-2' })
+                    .append($('<span>', { class: 'flex-grow-1 fw-semibold' }).text(x.nombre))
+                    .append(enUso ? $('<span>', { class: 'badge bg-light text-muted border', title: 'Planificaciones que lo usan' }).text('en uso: ' + enUso) : '')
+                    .append($('<button>', { type: 'button', class: 'btn btn-sm btn-outline-primary js-renombrar-trabajo', 'data-id': x.id, title: 'Renombrar' }).html('<i class="fas fa-pencil-alt"></i>'))
+                    .append($('<button>', {
+                        type: 'button', class: 'btn btn-sm btn-outline-danger js-eliminar-trabajo', 'data-id': x.id,
+                        title: enUso ? 'En uso: no se puede eliminar (podés renombrarlo)' : 'Eliminar', disabled: enUso > 0,
+                    }).html('<i class="fas fa-trash-alt"></i>')))
+                .append($('<div>', { class: 'row g-2' })
+                    .append($('<div>', { class: 'col-md-8' }).append($('<label>', { class: 'form-label small text-muted mb-1' }).text('Producto de la venta')).append($prod))
+                    .append($('<div>', { class: 'col-md-4' }).append($('<label>', { class: 'form-label small text-muted mb-1' }).text('Técnico')).append($tec)));
+            $lista.append($fila);
+
+            initSelect2($prod, {
+                dropdownParent: $modalLista, placeholder: 'Sin producto', allowClear: true, language: SELECT2_ES,
+                ajax: {
+                    url: rutas.productosOpciones, delay: 250,
+                    data: (params) => ({ q: params.term, incluir_servicios: 1 }),
+                    processResults: (resp) => ({ results: (resp.data || []).map((p) => ({ id: p.id, text: p.nombre })) }),
+                },
+            });
+            initSelect2($tec, { dropdownParent: $modalLista, placeholder: 'Sin técnico', allowClear: true });
         });
+    }
+
+    function guardarVinculoTrabajo($select, campo) {
+        const id = $select.data('id');
+        const x = trabajos.find((y) => String(y.id) === String(id));
+        if (!x) { return; }
+        const valor = $select.val() || null;
+        const datos = { _method: 'PATCH' };
+        datos[campo] = valor || '';
+        $.post(rutas.trabajosBase + '/' + id, datos)
+            .done((resp) => {
+                x.producto = resp.trabajo.producto;
+                x.tecnico = resp.trabajo.tecnico;
+                toast('success', resp.mensaje || 'Trabajo actualizado.');
+            })
+            .fail((xhr) => {
+                toast('error', xhr.responseJSON?.errors?.[campo]?.[0] || xhr.responseJSON?.mensaje || 'No se pudo guardar.');
+                // Volver al valor anterior.
+                const previo = campo === 'producto_id' ? x.producto : x.tecnico;
+                if (campo === 'producto_id') {
+                    $select.empty();
+                    if (previo) { $select.append(new Option(previo.nombre, previo.id, true, true)); }
+                    $select.trigger('change.select2');
+                } else {
+                    $select.val(previo ? String(previo.id) : '').trigger('change.select2');
+                }
+            });
     }
 
     function quitarHistoricos() {
@@ -626,6 +728,7 @@
         $('#pl-hora, #pl-hora-hasta').val('');
         actualizarHorasVisibles();
         $('#pl-trabajos').val([]).trigger('change.select2');
+        $('#pl-trabajos-sugeridos').addClass('d-none');
         $('#pl-estado').val('pendiente');
         $('#pl-estado-wrap').hide();
         $('#pl-direccion').val('');
@@ -683,6 +786,7 @@
                 $('#pl-hora-hasta').val(data.hora_hasta || '');
                 actualizarHorasVisibles();
                 seleccionarTrabajos(data.trabajos || []);
+                $('#pl-trabajos-sugeridos').addClass('d-none'); // en edición no se sugiere (spec 122, FR-007)
                 $('#pl-estado').val(data.estado);
                 $('#pl-estado-wrap').show();
                 $('#pl-direccion').val(data.direccion || '');
@@ -730,6 +834,8 @@
 
         limpiarForm();
         precargarVentaActual();
+        // Spec 122: los trabajos (y el técnico) de la venta de la página se tildan solos.
+        if (cfg.ventaId) { aplicarSugerencias({ ventaIds: [cfg.ventaId] }); }
         if (opciones.fecha && window.AppFecha) {
             window.AppFecha.set($('#pl-fecha'), opciones.fecha);
             window.AppFecha.set($('#pl-fecha-hasta'), opciones.fecha);
@@ -813,6 +919,12 @@
         $('#pl-responsable').val(d.responsable_id || null).trigger('change');
 
         if (opciones.errores) { pintarErrores($('#form-planificacion'), opciones.errores); }
+
+        // Spec 122 (FR-005): sin borrador confirmado, se tildan los trabajos de los productos que ya
+        // tiene el detalle de la venta. Con borrador, se respeta lo confirmado.
+        if (!opciones.datos && (opciones.productoIds || []).length) {
+            aplicarSugerencias({ productoIds: opciones.productoIds });
+        }
 
         $('#modal-planificacion-titulo').text('Agendar instalación / envío');
         bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-planificacion')).show();
