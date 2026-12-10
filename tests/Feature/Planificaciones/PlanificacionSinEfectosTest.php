@@ -70,4 +70,26 @@ class PlanificacionSinEfectosTest extends TestCase
 
         $this->assertSame($antes, $despues, 'Una operación sobre Planificaciones generó un efecto en stock/tesorería/fiscal — viola FR-011.');
     }
+
+    /** Spec 120, FR-022: el catálogo de trabajos y su asignación tampoco generan efectos. */
+    public function test_trabajos_rango_y_horario_no_generan_efectos(): void
+    {
+        $antes = $this->conteos();
+
+        $alta = $this->postJson(route('planificaciones.trabajos.store'), ['nombre' => 'Instalación de termotanque'])->assertCreated();
+        $trabajoId = $alta->json('trabajo.id');
+        $this->patchJson(route('planificaciones.trabajos.update', $trabajoId), ['nombre' => 'Termotanque'])->assertOk();
+
+        $this->postJson(route('planificaciones.store'), [
+            'tipo' => 'instalacion', 'fecha' => '2026-12-14', 'fecha_hasta' => '2026-12-15',
+            'todo_el_dia' => 0, 'hora' => '09:00', 'hora_hasta' => '17:00', 'trabajo_ids' => [$trabajoId],
+        ])->assertCreated();
+        $planificacion = Planificacion::first();
+
+        $this->putJson(route('planificaciones.update', $planificacion), ['tipo' => 'envio', 'fecha' => '2026-12-21'])->assertOk();
+        $this->deleteJson(route('planificaciones.trabajos.destroy', $trabajoId))->assertOk();
+        $this->deleteJson(route('planificaciones.destroy', $planificacion))->assertOk();
+
+        $this->assertSame($antes, $this->conteos(), 'Trabajos/rango/horario generaron un efecto en stock/tesorería/fiscal — viola FR-022.');
+    }
 }

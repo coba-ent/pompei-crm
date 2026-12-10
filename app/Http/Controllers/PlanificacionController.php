@@ -29,7 +29,7 @@ class PlanificacionController extends Controller
 
     public function data(Request $request): JsonResponse
     {
-        $query = Planificacion::query()->with(['tecnico:id,nombre', 'transportista:id,nombre', 'responsable:id,name', 'ventas.cliente:id,nombre']);
+        $query = Planificacion::query()->with(['tecnico:id,nombre', 'transportista:id,nombre', 'responsable:id,name', 'ventas.cliente:id,nombre', 'trabajos:id,nombre']);
 
         if ($request->filled('venta_id')) {
             $ventaId = (int) $request->input('venta_id');
@@ -44,21 +44,22 @@ class PlanificacionController extends Controller
         if ($request->filled('tecnico_id')) {
             $query->whereIn('tecnico_id', (array) $request->input('tecnico_id'));
         }
-        if ($request->filled('desde')) {
-            $query->whereDate('fecha', '>=', $request->input('desde'));
-        }
-        if ($request->filled('hasta')) {
-            $query->whereDate('fecha', '<=', $request->input('hasta'));
-        }
+        // Spec 120 (FR-012): por solapamiento — entra si alguno de sus días cae en el período.
+        $query->queSolapa($request->input('desde') ?: null, $request->input('hasta') ?: null);
 
         return DataTables::eloquent($query)
             ->addColumn('tipo_label', fn (Planificacion $p) => self::TIPO_LABELS[$p->tipo] ?? $p->tipo)
             ->addColumn('estado_label', fn (Planificacion $p) => Planificacion::etiquetaEstado($p->tipo, $p->estado))
-            ->addColumn('fecha_ar', fn (Planificacion $p) => optional($p->fecha)->format('d/m/Y'))
+            ->addColumn('fecha_ar', fn (Planificacion $p) => $p->textoFecha())
+            ->addColumn('horario_ar', fn (Planificacion $p) => $p->textoHorario())
+            ->addColumn('todo_el_dia', fn (Planificacion $p) => $p->esTodoElDia())
+            ->addColumn('trabajos', fn (Planificacion $p) => $p->trabajos->pluck('nombre')->all())
             ->editColumn('fecha', fn (Planificacion $p) => optional($p->fecha)->format('Y-m-d'))
             // `hora` es TIME de MySQL ("HH:MM:SS" crudo); se recorta a "HH:MM" para que la
             // columna de la tabla no muestre segundos de más (ver mismo ajuste en show()).
             ->editColumn('hora', fn (Planificacion $p) => $p->hora ? substr($p->hora, 0, 5) : null)
+            ->editColumn('hora_hasta', fn (Planificacion $p) => $p->hora_hasta ? substr($p->hora_hasta, 0, 5) : null)
+            ->editColumn('fecha_hasta', fn (Planificacion $p) => optional($p->fecha_hasta)->format('Y-m-d'))
             ->addColumn('tecnico', fn (Planificacion $p) => $p->tecnico ? ['id' => $p->tecnico->id, 'nombre' => $p->tecnico->nombre] : null)
             ->addColumn('transportista', fn (Planificacion $p) => $p->transportista ? ['id' => $p->transportista->id, 'nombre' => $p->transportista->nombre] : null)
             ->addColumn('responsable', fn (Planificacion $p) => $p->responsable ? ['id' => $p->responsable->id, 'name' => $p->responsable->name] : null)
@@ -112,7 +113,7 @@ class PlanificacionController extends Controller
         return response()->json([
             'ok' => true,
             'mensaje' => 'Planificación creada.',
-            'planificacion' => $planificacion->fresh(['tecnico', 'transportista', 'responsable', 'ventas']),
+            'planificacion' => $planificacion->fresh(['tecnico', 'transportista', 'responsable', 'ventas', 'trabajos']),
         ], 201);
     }
 
@@ -124,7 +125,7 @@ class PlanificacionController extends Controller
      */
     public function detalle(Planificacion $planificacion): JsonResponse
     {
-        $planificacion->load(['tecnico', 'transportista', 'responsable', 'creadoPor', 'ventas.cliente:id,nombre']);
+        $planificacion->load(['tecnico', 'transportista', 'responsable', 'creadoPor', 'ventas.cliente:id,nombre', 'trabajos:id,nombre']);
 
         return response()->json([
             'id' => $planificacion->id,
@@ -132,8 +133,13 @@ class PlanificacionController extends Controller
             'tipo_label' => self::TIPO_LABELS[$planificacion->tipo] ?? $planificacion->tipo,
             'estado' => $planificacion->estado,
             'estado_label' => Planificacion::etiquetaEstado($planificacion->tipo, $planificacion->estado),
-            'fecha_ar' => optional($planificacion->fecha)->format('d/m/Y'),
+            'fecha_ar' => $planificacion->textoFecha(), // "14/12/2026" o "14/12/2026 al 15/12/2026"
+            'fecha_hasta_ar' => optional($planificacion->fecha_hasta)->format('d/m/Y'),
             'hora' => $planificacion->hora ? substr($planificacion->hora, 0, 5) : null,
+            'hora_hasta' => $planificacion->hora_hasta ? substr($planificacion->hora_hasta, 0, 5) : null,
+            'todo_el_dia' => $planificacion->esTodoElDia(),
+            'horario_ar' => $planificacion->textoHorario(),
+            'trabajos' => $planificacion->trabajos->map(fn ($t) => ['id' => $t->id, 'nombre' => $t->nombre])->values(),
             'direccion' => $planificacion->direccion,
             'notas' => $planificacion->notas,
             'tecnico' => $planificacion->tecnico ? [
@@ -158,7 +164,7 @@ class PlanificacionController extends Controller
 
     public function show(Planificacion $planificacion): JsonResponse
     {
-        $planificacion->load(['ventas.cliente:id,nombre,domicilio', 'tecnico:id,nombre,activo', 'transportista:id,nombre']);
+        $planificacion->load(['ventas.cliente:id,nombre,domicilio', 'tecnico:id,nombre,activo', 'transportista:id,nombre', 'trabajos:id,nombre']);
 
         return response()->json([
             'id' => $planificacion->id,
@@ -169,6 +175,10 @@ class PlanificacionController extends Controller
             // `step` (spec 108), que sólo acepta minutos y rechaza el valor con segundos
             // (queda el campo en rojo con "no corresponde al formato H:i" al editar).
             'hora' => $planificacion->hora ? substr($planificacion->hora, 0, 5) : null,
+            'fecha_hasta' => optional($planificacion->fecha_hasta)->format('Y-m-d'),
+            'hora_hasta' => $planificacion->hora_hasta ? substr($planificacion->hora_hasta, 0, 5) : null,
+            'todo_el_dia' => $planificacion->esTodoElDia(),
+            'trabajos' => $planificacion->trabajos->map(fn ($t) => ['id' => $t->id, 'nombre' => $t->nombre])->values(),
             'estado' => $planificacion->estado,
             'direccion' => $planificacion->direccion,
             'notas' => $planificacion->notas,
@@ -197,7 +207,7 @@ class PlanificacionController extends Controller
 
     public function update(UpdatePlanificacionRequest $request, Planificacion $planificacion): JsonResponse
     {
-        $datos = $request->validated();
+        $datos = CrearPlanificacion::normalizar($request->validated());
 
         DB::transaction(function () use ($datos, $planificacion) {
             $transportistaId = $datos['transportista_id'] ?? null;
@@ -209,7 +219,9 @@ class PlanificacionController extends Controller
             $planificacion->update([
                 'tipo' => $datos['tipo'],
                 'fecha' => $datos['fecha'],
-                'hora' => $datos['hora'] ?? null,
+                'fecha_hasta' => $datos['fecha_hasta'],
+                'hora' => $datos['hora'],
+                'hora_hasta' => $datos['hora_hasta'],
                 'estado' => $datos['estado'] ?? $planificacion->estado,
                 'direccion' => $datos['direccion'] ?? null,
                 'notas' => $datos['notas'] ?? null,
@@ -219,12 +231,13 @@ class PlanificacionController extends Controller
             ]);
 
             $planificacion->ventas()->sync($datos['venta_ids'] ?? []);
+            CrearPlanificacion::sincronizarTrabajos($planificacion, $datos);
         });
 
         return response()->json([
             'ok' => true,
             'mensaje' => 'Planificación actualizada.',
-            'planificacion' => $planificacion->fresh(['tecnico', 'transportista', 'responsable', 'ventas']),
+            'planificacion' => $planificacion->fresh(['tecnico', 'transportista', 'responsable', 'ventas', 'trabajos']),
         ]);
     }
 

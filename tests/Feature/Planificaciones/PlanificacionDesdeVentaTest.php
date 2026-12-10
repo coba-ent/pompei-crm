@@ -105,6 +105,38 @@ class PlanificacionDesdeVentaTest extends TestCase
         $this->assertSame(0, Planificacion::count());
     }
 
+    /** Spec 120: rango, horario y trabajos viajan en el bloque `planificacion` de la venta. */
+    public function test_bloque_con_rango_horario_y_trabajos(): void
+    {
+        $trabajo = \App\Models\Trabajo::where('nombre', 'Cambio de filtro')->firstOrFail();
+
+        $this->postJson(route('ventas.store'), $this->datosVenta([
+            'planificacion' => [
+                'tipo' => 'instalacion', 'fecha' => '2026-12-14', 'fecha_hasta' => '2026-12-15',
+                'todo_el_dia' => 0, 'hora' => '09:00', 'hora_hasta' => '17:00', 'trabajo_ids' => [$trabajo->id],
+            ],
+        ]))->assertCreated();
+
+        $p = Planificacion::firstOrFail();
+        $this->assertSame('2026-12-15', $p->fecha_hasta->format('Y-m-d'));
+        $this->assertSame('09:00 a 17:00', $p->textoHorario());
+        $this->assertSame([$trabajo->id], $p->trabajos()->pluck('trabajos.id')->all());
+    }
+
+    public function test_bloque_con_rango_invalido_no_guarda_la_venta(): void
+    {
+        $this->postJson(route('ventas.store'), $this->datosVenta([
+            'planificacion' => ['tipo' => 'instalacion', 'fecha' => '2026-12-14', 'fecha_hasta' => '2026-12-13'],
+        ]))->assertStatus(422)->assertJsonValidationErrors(['planificacion.fecha_hasta']);
+
+        $this->postJson(route('ventas.store'), $this->datosVenta([
+            'planificacion' => ['tipo' => 'instalacion', 'fecha' => '2026-12-14', 'todo_el_dia' => 0],
+        ]))->assertStatus(422)->assertJsonValidationErrors(['planificacion.hora']);
+
+        $this->assertSame(0, Venta::count());
+        $this->assertSame(0, Planificacion::count());
+    }
+
     public function test_venta_sin_planificacion_no_crea_ninguna(): void
     {
         $this->postJson(route('ventas.store'), $this->datosVenta())

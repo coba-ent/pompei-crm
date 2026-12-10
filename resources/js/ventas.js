@@ -1101,10 +1101,14 @@
             $('#btn-agendar-planificacion').toggleClass('d-none', !!d);
             $resumen.toggleClass('d-none', !d);
             if (!d) { return; }
-            const fecha = d.fecha ? d.fecha.split('-').reverse().join('/') : '';
+            // Spec 120: rango, horario y trabajos (mismo formato que Planificacion::textoFecha/textoHorario).
+            const aAr = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
+            const fecha = aAr(d.fecha) + (d.fecha_hasta && d.fecha_hasta !== d.fecha ? ' al ' + aAr(d.fecha_hasta) : '');
+            const horario = !d.hora ? 'Todo el día' : (d.hora_hasta ? d.hora + ' a ' + d.hora_hasta : 'desde las ' + d.hora);
             const quien = d._tecnico || d._transportista || '';
+            const trabajos = (d._trabajos || []).length ? ' · ' + d._trabajos.join(', ') : '';
             $('#planificacion-resumen-texto').html('<i class="fas fa-calendar-check me-1"></i>')
-                .append(document.createTextNode(TIPO_PLANIF[d.tipo] + ' · ' + fecha + (d.hora ? ' ' + d.hora : '') + (quien ? ' — ' + quien : '')));
+                .append(document.createTextNode(TIPO_PLANIF[d.tipo] + ' · ' + fecha + ' · ' + horario + (quien ? ' — ' + quien : '') + trabajos));
         }
 
         function abrirPlanificacion(errores) {

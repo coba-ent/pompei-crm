@@ -90,8 +90,13 @@ class StoreVentaRequest extends FormRequest
         return [
             'planificacion' => 'planificación',
             'planificacion.tipo' => 'tipo de la planificación',
-            'planificacion.fecha' => 'fecha de la planificación',
-            'planificacion.hora' => 'hora de la planificación',
+            'planificacion.fecha' => 'fecha desde de la planificación',
+            'planificacion.fecha_hasta' => 'fecha hasta de la planificación',
+            'planificacion.todo_el_dia' => 'todo el día',
+            'planificacion.hora' => 'hora desde de la planificación',
+            'planificacion.hora_hasta' => 'hora hasta de la planificación',
+            'planificacion.trabajo_ids' => 'trabajos a realizar',
+            'planificacion.trabajo_ids.*' => 'trabajo a realizar',
             'planificacion.direccion' => 'dirección de la planificación',
             'planificacion.notas' => 'notas de la planificación',
             'planificacion.tecnico_id' => 'técnico',
@@ -104,7 +109,7 @@ class StoreVentaRequest extends FormRequest
     /** @return array<string, string> */
     public function messages(): array
     {
-        return [
+        return ReglasPlanificacion::mensajes('planificacion.') + [
             'planificacion.hora.date_format' => 'La hora de la planificación tiene que ser HH:MM, por ejemplo 09:30.',
         ];
     }

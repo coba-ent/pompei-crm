@@ -91,6 +91,9 @@
         // colapsa a "+N más" con el popover (T022, edge case con 15 eventos en un mismo día).
         height: 900,
         editable: true, // US4: habilita el arrastre
+        // Spec 120: no se estira un evento para cambiar la fecha hasta (fuera de alcance: se cambia
+        // desde Editar); sólo se arrastra, y el arrastre corre el rango entero.
+        eventDurationEditable: false,
         dayMaxEvents: 4,
 
         // Indicador de carga (05/12/2026, pedido del usuario): al cambiar de mes/semana o de
@@ -145,25 +148,63 @@
             });
         },
 
-        // US4 (T020/T021): arrastrar cambia sólo fecha (y hora si se soltó en una franja horaria).
-        // El endpoint PUT de la 107 exige el objeto completo (tipo/estado/ventas incluidos: un PUT
-        // parcial le vaciaría `venta_ids` y rechazaría por falta de `tipo`), así que primero se trae
-        // el dato completo y se reenvía igual salvo fecha/hora. Si falla, se revierte la posición
-        // visual (FR-015) — nunca queda "mintiendo" en pantalla.
+        // US4 (T020/T021) + spec 120: arrastrar corre el rango COMPLETO (fecha desde y hasta) la
+        // misma cantidad de días, conservando la duración. El corrimiento sale de `info.delta`, no de
+        // `event.start/end`: al pasar de día completo a una franja horaria FullCalendar le inventa una
+        // duración y el `end` deja de servir. Soltado en una franja horaria ⇒ hora desde = la de la
+        // franja (la hora hasta se corre lo mismo); soltado en día completo ⇒ "Todo el día".
+        // El endpoint PUT exige el objeto completo (un PUT parcial le vaciaría `venta_ids` y los
+        // trabajos), así que primero se trae el dato y se reenvía igual salvo rango/horario. Si
+        // falla, se revierte la posición visual (FR-015) — nunca queda "mintiendo" en pantalla.
         eventDrop: function (info) {
-            const nuevaFecha = info.event.startStr; // ISO: 'YYYY-MM-DD' o 'YYYY-MM-DDTHH:MM:SS'
-            const tieneHora = nuevaFecha.indexOf('T') !== -1;
-            const fecha = tieneHora ? nuevaFecha.slice(0, 10) : nuevaFecha;
-            const hora = tieneHora ? nuevaFecha.slice(11, 16) : null;
+            const dias = info.delta.days || 0;
+            const enFranja = !info.event.allDay;
+            const startStr = info.event.startStr; // 'YYYY-MM-DD' o 'YYYY-MM-DDTHH:MM:SS...'
+
+            function correrDias(iso, n) {
+                const d = new Date(iso + 'T12:00:00'); // mediodía: sin saltos por horario de verano
+                d.setDate(d.getDate() + n);
+                return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            }
+            function aMinutos(hhmm) { const p = hhmm.split(':'); return (+p[0]) * 60 + (+p[1]); }
+            function aHora(min) { return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); }
 
             $.getJSON(rutasPlanif.base + '/' + info.event.id).done((data) => {
+                const desdeOriginal = data.fecha;
+                const hastaOriginal = data.fecha_hasta || data.fecha;
+                // En la vista de franjas el día se lee del start; en día completo, del delta.
+                const fecha = enFranja ? startStr.slice(0, 10) : correrDias(desdeOriginal, dias);
+                const duracion = Math.round((new Date(hastaOriginal + 'T12:00:00') - new Date(desdeOriginal + 'T12:00:00')) / 86400000);
+                const fechaHasta = correrDias(fecha, duracion);
+
+                // Sin cambiar de franja (barra de días → barra de días, p. ej. en la vista Mes) se
+                // conserva el horario: una planificación de varios días con 09:00–17:00 se dibuja
+                // como barra y moverla de día no tiene que volverla "Todo el día". Sólo soltarla
+                // en la franja de día completo viniendo de una franja horaria la deja sin horas.
+                const mismaFranja = info.oldEvent.allDay === info.event.allDay;
+                let hora = null;
+                let horaHasta = null;
+                if (!enFranja && mismaFranja) {
+                    hora = data.hora || null;
+                    horaHasta = data.hora_hasta || null;
+                } else if (enFranja) {
+                    hora = startStr.slice(11, 16);
+                    if (data.hora && data.hora_hasta) {
+                        const fin = aMinutos(data.hora_hasta) + (aMinutos(hora) - aMinutos(data.hora));
+                        horaHasta = fin > aMinutos(hora) && fin <= 23 * 60 + 59 ? aHora(fin) : null;
+                    }
+                }
+
                 $.ajax({
                     url: rutasPlanif.base + '/' + info.event.id,
                     method: 'PUT',
                     data: {
                         tipo: data.tipo,
                         fecha: fecha,
+                        fecha_hasta: fechaHasta,
+                        todo_el_dia: hora ? 0 : 1,
                         hora: hora,
+                        hora_hasta: horaHasta,
                         estado: data.estado,
                         direccion: data.direccion,
                         notas: data.notas,
@@ -171,6 +212,7 @@
                         transportista_id: data.transportista_id,
                         responsable_id: data.responsable_id,
                         venta_ids: (data.ventas || []).map((v) => v.id),
+                        trabajo_ids: (data.trabajos || []).map((tr) => tr.id),
                     },
                 }).done((resp) => {
                     toast('success', resp.mensaje || 'Planificación reprogramada.');

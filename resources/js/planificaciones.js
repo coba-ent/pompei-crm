@@ -90,6 +90,7 @@
     }
     const CAMPO_A_ID = {
         tipo: 'pl-tipo', fecha: 'pl-fecha', hora: 'pl-hora', estado: 'pl-estado',
+        fecha_hasta: 'pl-fecha-hasta', hora_hasta: 'pl-hora-hasta', todo_el_dia: 'pl-todo-el-dia', trabajo_ids: 'pl-trabajos',
         direccion: 'pl-direccion', notas: 'pl-notas', tecnico_id: 'pl-tecnico',
         transportista_id: 'pl-transportista', transportista_nombre: 'pl-transportista',
         responsable_id: 'pl-responsable', venta_ids: 'pl-ventas',
@@ -113,6 +114,7 @@
     const permisos = cfg.permisos || {};
     let tecnicos = [];
     let transportistas = [];
+    let trabajos = []; // spec 120: [{id, nombre, en_uso}]
 
     function crearCatalogoGestionable(opts) {
         // opts: { $select, datos, urls:{store,updateBase,destroyBase}, textoCrear, placeholder,
@@ -221,12 +223,18 @@
                         const x = lista.find((y) => String(y.id) === String(id));
                         if (x) { x.nombre = item.nombre; }
                         lista.sort((a, b) => a.nombre.localeCompare(b.nombre));
-                        opts.render(id);
+                        // Selección múltiple (Trabajos, spec 120): renombrar no cambia qué está elegido.
+                        opts.render(opts.multiple ? null : id);
                     } else {
-                        lista.push({ id: item.id, nombre: item.nombre });
+                        // El alta puede devolver uno ya existente con el mismo nombre (Trabajos,
+                        // FR-006): no duplicarlo en memoria.
+                        if (!lista.some((y) => String(y.id) === String(item.id))) {
+                            lista.push({ id: item.id, nombre: item.nombre });
+                        }
                         lista.sort((a, b) => a.nombre.localeCompare(b.nombre));
                         opts.render(item.id);
                     }
+                    if (typeof opts.onCambio === 'function') { opts.onCambio(); }
                     bootstrap.Modal.getInstance(document.getElementById('modal-nuevo-catalogo-planificacion'))?.hide();
                     toast('success', resp.mensaje || (opts.singular + ' guardado.'));
                 })
@@ -243,9 +251,12 @@
             $.post(opts.urls.destroyBase + '/' + id, { _method: 'DELETE' })
                 .done((resp) => {
                     const lista = opts.datos().filter((y) => String(y.id) !== String(id));
-                    lista.length; // no-op, ya filtrado abajo por referencia
-                    if (opts.singularKey === 'tecnico') { tecnicos = lista; } else { transportistas = lista; }
-                    opts.render('');
+                    if (opts.singularKey === 'tecnico') { tecnicos = lista; }
+                    else if (opts.singularKey === 'trabajo') { trabajos = lista; }
+                    else { transportistas = lista; }
+                    // Trabajos (selección múltiple): se quita sólo el eliminado de lo elegido.
+                    opts.render(opts.multiple ? null : '');
+                    if (typeof opts.onCambio === 'function') { opts.onCambio(); }
                     toast('success', resp.mensaje || (opts.singular + ' eliminado.'));
                 })
                 .fail((xhr) => toast('error', xhr.responseJSON?.mensaje || ('No se pudo eliminar ' + opts.singular.toLowerCase() + '.')))
@@ -295,6 +306,8 @@
             singularKey: 'transportista',
         });
 
+        inicializarTrabajos();
+
         $.getJSON(rutas.tecnicosOpciones).done((resp) => {
             tecnicos = (resp.data || []).slice();
             tecnicoCatalogo.render($('#pl-tecnico').val());
@@ -333,12 +346,28 @@
         $('#pl-ventas').on('select2:select', function () {
             setTimeout(() => $('#pl-ventas').select2('open'), 0);
         });
-        $('#pl-hora').on('blur', function () { $(this).val(normalizarHora($(this).val())); });
+        $('#pl-hora, #pl-hora-hasta').on('blur', function () { $(this).val(normalizarHora($(this).val())); });
+
+        // Spec 120: "Todo el día" oculta las horas.
+        $('#pl-todo-el-dia').on('change', actualizarHorasVisibles);
+
+        // Spec 120: si la fecha desde queda después de la hasta (o la hasta está vacía), la hasta
+        // se ajusta sola — nunca se deja un rango inválido para que lo descubra el guardado.
+        $('#pl-fecha').on('change blur', function () {
+            if (!window.AppFecha) { return; }
+            const desde = window.AppFecha.get($('#pl-fecha'));
+            const hasta = window.AppFecha.get($('#pl-fecha-hasta'));
+            if (desde && (!hasta || hasta < desde)) { window.AppFecha.set($('#pl-fecha-hasta'), desde); }
+        });
 
         function actualizarTipoVisible() {
             const tipo = $('#pl-tipo').val();
             $('#pl-tecnico-wrap').toggle(tipo !== 'envio');
             $('#pl-transportista-wrap').toggle(tipo !== 'instalacion');
+            // Spec 120: trabajos sólo en Instalación y Otro (FR-003). Se limpian al pasar a Envío
+            // (el backend también los limpia al guardar, FR-004).
+            $('#pl-trabajos-wrap').toggle(tipo !== 'envio');
+            if (tipo === 'envio') { $('#pl-trabajos').val([]).trigger('change.select2'); }
             if (tipo === 'envio' && tecnicoCatalogo) { tecnicoCatalogo.render(''); }
             if (tipo === 'instalacion' && transportistaCatalogo) { transportistaCatalogo.render(''); }
         }
@@ -421,10 +450,16 @@
         // Técnico/Transportista ahora son catálogos gestionables (crear/editar/eliminar desde el
         // propio select, ver crearCatalogoGestionable): el alta al vuelo por `tags` de Select2 y
         // `transportista_nombre` quedaron obsoletos con ese cambio.
+        const todoElDia = $('#pl-todo-el-dia').is(':checked');
         return {
             tipo: $('#pl-tipo').val(),
             fecha: window.AppFecha ? window.AppFecha.get($('#pl-fecha')) : $('#pl-fecha').val(),
-            hora: normalizarHora($('#pl-hora').val()) || null,
+            fecha_hasta: (window.AppFecha ? window.AppFecha.get($('#pl-fecha-hasta')) : $('#pl-fecha-hasta').val()) || null,
+            // 1/0 y no true/false: jQuery manda el texto "true", que la regla `boolean` rechaza.
+            todo_el_dia: todoElDia ? 1 : 0,
+            hora: todoElDia ? null : (normalizarHora($('#pl-hora').val()) || null),
+            hora_hasta: todoElDia ? null : (normalizarHora($('#pl-hora-hasta').val()) || null),
+            trabajo_ids: $('#pl-tipo').val() === 'envio' ? [] : (($('#pl-trabajos').val() || []).filter((v) => v !== '__nuevo__')),
             estado: $('#pl-id').val() ? $('#pl-estado').val() : undefined,
             direccion: $('#pl-direccion').val() || null,
             notas: $('#pl-notas').val() || null,
@@ -433,6 +468,126 @@
             responsable_id: $('#pl-responsable').val() || null,
             venta_ids: $('#pl-ventas').val() || [],
         };
+    }
+
+    // ---- Trabajos a realizar (spec 120): Select2 múltiple con "＋ Crear…" y "Editar lista" ----
+    let trabajoCatalogo = null;
+
+    function actualizarHorasVisibles() {
+        $('.pl-horas').toggle(!$('#pl-todo-el-dia').is(':checked'));
+    }
+
+    /** Re-dibuja las opciones conservando lo elegido; `extraId` se suma a la selección (alta). */
+    function renderTrabajos(extraId) {
+        const $sel = $('#pl-trabajos');
+        const elegidos = ($sel.val() || []).filter((v) => v !== '__nuevo__')
+            .filter((v) => trabajos.some((x) => String(x.id) === String(v)));
+        if (extraId && !elegidos.includes(String(extraId))) { elegidos.push(String(extraId)); }
+        $sel.empty();
+        if (permisos.trabajosGestionar) { $sel.append(new Option('＋ Crear trabajo…', '__nuevo__', false, false)); }
+        trabajos.forEach((x) => $sel.append(new Option(x.nombre, x.id, false, elegidos.includes(String(x.id)))));
+        $sel.val(elegidos).trigger('change.select2');
+    }
+
+    /** Selecciona los trabajos de una planificación (edición / borrador). */
+    function seleccionarTrabajos(lista) {
+        const ids = (lista || []).map((x) => String(x.id));
+        // Si el catálogo todavía no llegó, se agregan los conocidos para no perderlos.
+        (lista || []).forEach((x) => {
+            if (x.nombre && !trabajos.some((y) => String(y.id) === String(x.id))) { trabajos.push({ id: x.id, nombre: x.nombre }); }
+        });
+        trabajos.sort((a, b) => a.nombre.localeCompare(b.nombre));
+        $('#pl-trabajos').val([]);
+        renderTrabajos(null);
+        $('#pl-trabajos').val(ids).trigger('change.select2');
+    }
+
+    function inicializarTrabajos() {
+        const $sel = $('#pl-trabajos');
+        if (!$sel.length) { return; }
+
+        initSelect2($sel, {
+            dropdownParent: $('#modal-planificacion'), placeholder: 'Elegí uno o más trabajos', multiple: true,
+            language: SELECT2_ES,
+        });
+        $('#btn-editar-lista-trabajos').toggleClass('d-none', !permisos.trabajosGestionar);
+        // Select2 múltiple calcula el ancho del buscador al inicializarse; con el modal oculto da 0
+        // y no se ve el placeholder (mismo problema que los filtros plegados del Calendario).
+        $('#modal-planificacion').on('shown.bs.modal', function () {
+            $sel.next('.select2').find('.select2-search__field').css('width', '100%');
+        });
+
+        trabajoCatalogo = {
+            datos: () => trabajos,
+            urls: { store: rutas.trabajosStore, updateBase: rutas.trabajosBase, destroyBase: rutas.trabajosBase },
+            singular: 'Trabajo',
+            singularKey: 'trabajo',
+            multiple: true,
+            render: (extraId) => renderTrabajos(extraId),
+            onCambio: () => { if ($('#modal-trabajos-lista').hasClass('show')) { pintarListaTrabajos(); } },
+        };
+
+        $sel.on('select2:select', function (e) {
+            if (e.params.data.id === '__nuevo__') {
+                $sel.val(($sel.val() || []).filter((v) => v !== '__nuevo__')).trigger('change.select2');
+                $sel.select2('close');
+                abrirModalCatalogo(trabajoCatalogo, 'crear', '', '');
+                return;
+            }
+            // Carga en lote (CLAUDE.md regla 5): se reabre para elegir el siguiente sin otro clic.
+            setTimeout(() => $sel.select2('open'), 0);
+        });
+
+        $('#btn-editar-lista-trabajos').on('click', function (e) {
+            e.preventDefault();
+            $.getJSON(rutas.trabajosOpciones).done((resp) => {
+                trabajos = (resp.data || []).slice();
+                renderTrabajos(null);
+                pintarListaTrabajos();
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-trabajos-lista')).show();
+            });
+        });
+
+        $('#trabajos-lista').on('click', '.js-renombrar-trabajo', function () {
+            const x = trabajos.find((y) => String(y.id) === String($(this).data('id')));
+            if (x) { abrirModalCatalogo(trabajoCatalogo, 'renombrar', x.id, x.nombre); }
+        });
+        $('#trabajos-lista').on('click', '.js-eliminar-trabajo', function () {
+            const x = trabajos.find((y) => String(y.id) === String($(this).data('id')));
+            if (x) { pedirEliminarCatalogo(trabajoCatalogo, x.id, x.nombre); }
+        });
+
+        // Modales apilados (planificación → lista → crear/eliminar): al cerrar el de arriba
+        // Bootstrap le quita `modal-open` al body y el de abajo pierde el scroll.
+        $('#modal-trabajos-lista, #modal-nuevo-catalogo-planificacion, #modal-eliminar-catalogo-planificacion')
+            .on('hidden.bs.modal', function () {
+                if ($('.modal.show').length) { $('body').addClass('modal-open'); }
+            });
+
+        $.getJSON(rutas.trabajosOpciones).done((resp) => {
+            const conocidos = trabajos.slice();
+            trabajos = (resp.data || []).slice();
+            conocidos.forEach((x) => { if (!trabajos.some((y) => String(y.id) === String(x.id))) { trabajos.push(x); } });
+            trabajos.sort((a, b) => a.nombre.localeCompare(b.nombre));
+            renderTrabajos(null);
+        });
+    }
+
+    function pintarListaTrabajos() {
+        const $lista = $('#trabajos-lista').empty();
+        $('#trabajos-lista-vacia').toggle(trabajos.length === 0);
+        trabajos.forEach((x) => {
+            const enUso = x.en_uso || 0;
+            $('<li>', { class: 'list-group-item d-flex align-items-center gap-2' })
+                .append($('<span>', { class: 'flex-grow-1' }).text(x.nombre))
+                .append(enUso ? $('<span>', { class: 'badge bg-light text-muted border', title: 'Planificaciones que lo usan' }).text('en uso: ' + enUso) : '')
+                .append($('<button>', { type: 'button', class: 'btn btn-sm btn-outline-primary js-renombrar-trabajo', 'data-id': x.id, title: 'Renombrar' }).html('<i class="fas fa-pencil-alt"></i>'))
+                .append($('<button>', {
+                    type: 'button', class: 'btn btn-sm btn-outline-danger js-eliminar-trabajo', 'data-id': x.id,
+                    title: enUso ? 'En uso: no se puede eliminar (podés renombrarlo)' : 'Eliminar', disabled: enUso > 0,
+                }).html('<i class="fas fa-trash-alt"></i>'))
+                .appendTo($lista);
+        });
     }
 
     function quitarHistoricos() {
@@ -462,8 +617,15 @@
         limpiarErrores($form);
         $('#pl-id').val('');
         $('#pl-tipo').val('instalacion').trigger('change');
-        if (window.AppFecha) { window.AppFecha.set($('#pl-fecha'), window.AppFecha.hoy()); }
-        $('#pl-hora').val('');
+        if (window.AppFecha) {
+            window.AppFecha.set($('#pl-fecha'), window.AppFecha.hoy());
+            window.AppFecha.set($('#pl-fecha-hasta'), window.AppFecha.hoy());
+        }
+        // Spec 120: alta nueva con "Todo el día" marcado (equivale a la hora vacía de antes).
+        $('#pl-todo-el-dia').prop('checked', true);
+        $('#pl-hora, #pl-hora-hasta').val('');
+        actualizarHorasVisibles();
+        $('#pl-trabajos').val([]).trigger('change.select2');
         $('#pl-estado').val('pendiente');
         $('#pl-estado-wrap').hide();
         $('#pl-direccion').val('');
@@ -512,8 +674,15 @@
                 $('#pl-tipo').val(data.tipo).trigger('change');
                 $('#pl-tecnico-wrap').toggle(data.tipo !== 'envio');
                 $('#pl-transportista-wrap').toggle(data.tipo !== 'instalacion');
-                if (window.AppFecha) { window.AppFecha.set($('#pl-fecha'), data.fecha); }
+                if (window.AppFecha) {
+                    window.AppFecha.set($('#pl-fecha'), data.fecha);
+                    window.AppFecha.set($('#pl-fecha-hasta'), data.fecha_hasta || data.fecha);
+                }
+                $('#pl-todo-el-dia').prop('checked', !data.hora);
                 $('#pl-hora').val(data.hora || '');
+                $('#pl-hora-hasta').val(data.hora_hasta || '');
+                actualizarHorasVisibles();
+                seleccionarTrabajos(data.trabajos || []);
                 $('#pl-estado').val(data.estado);
                 $('#pl-estado-wrap').show();
                 $('#pl-direccion').val(data.direccion || '');
@@ -561,7 +730,10 @@
 
         limpiarForm();
         precargarVentaActual();
-        if (opciones.fecha && window.AppFecha) { window.AppFecha.set($('#pl-fecha'), opciones.fecha); }
+        if (opciones.fecha && window.AppFecha) {
+            window.AppFecha.set($('#pl-fecha'), opciones.fecha);
+            window.AppFecha.set($('#pl-fecha-hasta'), opciones.fecha);
+        }
         $('#modal-planificacion-titulo').text('Nueva Planificación');
         bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-planificacion')).show();
     }
@@ -582,14 +754,27 @@
         // Nombres para el resumen del botón en la venta (no viajan al backend).
         d._tecnico = d.tecnico_id ? $('#pl-tecnico option:selected').text() : '';
         d._transportista = d.transportista_id ? $('#pl-transportista option:selected').text() : '';
+        d._trabajos = (d.trabajo_ids || []).map((id) => (trabajos.find((x) => String(x.id) === String(id)) || {}).nombre).filter(Boolean);
         return d;
     }
 
     function validarBorrador(d) {
         const errores = {};
         if (!d.tipo) { errores.tipo = ['Elegí el tipo.']; }
-        if (!d.fecha) { errores.fecha = ['Ingresá la fecha.']; }
-        if (d.hora && !/^([01]\d|2[0-3]):[0-5]\d$/.test(d.hora)) { errores.hora = ['La hora tiene que ser HH:MM, por ejemplo 09:30.']; }
+        if (!d.fecha) { errores.fecha = ['Ingresá la fecha desde.']; }
+        // Spec 120: mismas reglas que ReglasPlanificacion, para no confirmar algo que el guardado
+        // de la venta va a rechazar.
+        if (d.fecha && d.fecha_hasta) {
+            if (d.fecha_hasta < d.fecha) { errores.fecha_hasta = ['La fecha hasta no puede ser anterior a la fecha desde.']; }
+            else if ((new Date(d.fecha_hasta + 'T00:00:00') - new Date(d.fecha + 'T00:00:00')) / 86400000 > 31) {
+                errores.fecha_hasta = ['El rango no puede superar los 31 días.'];
+            }
+        }
+        const formatoHora = /^([01]\d|2[0-3]):[0-5]\d$/;
+        if (!d.todo_el_dia && !d.hora) { errores.hora = ['Ingresá la hora desde o marcá Todo el día.']; }
+        if (d.hora && !formatoHora.test(d.hora)) { errores.hora = ['La hora tiene que ser HH:MM, por ejemplo 09:30.']; }
+        if (d.hora_hasta && !formatoHora.test(d.hora_hasta)) { errores.hora_hasta = ['La hora tiene que ser HH:MM, por ejemplo 17:00.']; }
+        else if (d.hora_hasta && d.hora && d.hora_hasta <= d.hora) { errores.hora_hasta = ['La hora hasta tiene que ser posterior a la hora desde.']; }
         return errores;
     }
 
@@ -612,8 +797,15 @@
 
         const d = opciones.datos || {};
         if (d.tipo) { $('#pl-tipo').val(d.tipo).trigger('change'); }
-        if (d.fecha && window.AppFecha) { window.AppFecha.set($('#pl-fecha'), d.fecha); }
+        if (d.fecha && window.AppFecha) {
+            window.AppFecha.set($('#pl-fecha'), d.fecha);
+            window.AppFecha.set($('#pl-fecha-hasta'), d.fecha_hasta || d.fecha);
+        }
+        if (opciones.datos) { $('#pl-todo-el-dia').prop('checked', !d.hora); }
         $('#pl-hora').val(d.hora || '');
+        $('#pl-hora-hasta').val(d.hora_hasta || '');
+        actualizarHorasVisibles();
+        if (d.trabajo_ids) { seleccionarTrabajos(d.trabajo_ids.map((id) => ({ id: id }))); }
         $('#pl-notas').val(d.notas || '');
         $('#pl-direccion').val(d.direccion || opciones.direccionSugerida || '');
         if (d.tecnico_id && tecnicoCatalogo) { tecnicoCatalogo.render(d.tecnico_id); }
@@ -669,7 +861,12 @@
                 .attr('class', 'badge rounded-pill px-3 py-2 mb-1 ' + (TIPO_COLORES[d.tipo] || 'bg-secondary'));
             $('#vp-titulo').html('<i class="fas ' + (TIPO_ICONOS[d.tipo] || 'fa-clipboard-list') + ' me-2"></i>' + d.tipo_label);
 
-            $('#vp-fecha').text(d.fecha_ar + (d.hora ? ' — ' + d.hora : ' — todo el día'));
+            // Spec 120: rango ("14/12/2026 al 15/12/2026") y horario ("09:00 a 13:00" / "Todo el día").
+            $('#vp-fecha').text(d.fecha_ar + ' — ' + (d.horario_ar || 'Todo el día'));
+
+            const trabajosVer = d.trabajos || [];
+            $('#vp-trabajos-wrap').toggle(trabajosVer.length > 0);
+            $('#vp-trabajos').empty().append(trabajosVer.map((tr) => $('<span>', { class: 'badge bg-light text-dark border me-1 mb-1 fw-normal fs-6' }).text(tr.nombre)));
 
             const $estado = $('#vp-estado');
             $estado.text(d.estado_label);
@@ -818,8 +1015,17 @@
             ajax: { url: rutas.data, data: (d) => $.extend(d, ventaId ? { venta_id: ventaId } : {}) },
             columns: [
                 { data: 'id', name: 'id' },
-                { data: 'fecha_ar', name: 'fecha', render: (v, t, row) => v + (row.hora ? ' ' + row.hora : '') },
-                { data: 'tipo_label', name: 'tipo' },
+                // Spec 120: rango arriba y horario abajo en chico.
+                {
+                    data: 'fecha_ar', name: 'fecha',
+                    render: (v, t, row) => (t !== 'display' ? v : escapar(v) + '<div class="small text-muted">' + escapar(row.horario_ar || '') + '</div>'),
+                },
+                // Spec 120: trabajos debajo del tipo, en chico (sin columna nueva).
+                {
+                    data: 'tipo_label', name: 'tipo',
+                    render: (v, t, row) => (t !== 'display' || !(row.trabajos || []).length ? v
+                        : escapar(v) + '<div class="small text-muted">' + escapar(row.trabajos.join(', ')) + '</div>'),
+                },
                 {
                     data: 'estado_label', name: 'estado',
                     render: (v, t, row) => '<span class="badge bg-'

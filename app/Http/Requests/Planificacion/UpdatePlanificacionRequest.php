@@ -27,20 +27,17 @@ class UpdatePlanificacionRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
-            'tipo' => 'required|in:instalacion,envio,otro',
-            'fecha' => 'required|date',
-            'hora' => 'nullable|date_format:H:i',
+        // Spec 120: mismas reglas que el alta (ReglasPlanificacion), más estado y ventas.
+        return ReglasPlanificacion::alta() + [
             'estado' => 'nullable|in:pendiente,realizada,cancelada',
-            'direccion' => 'nullable|string|max:255',
-            'notas' => 'nullable|string',
-            'tecnico_id' => 'nullable|exists:tecnicos,id|prohibited_if:tipo,envio',
-            'transportista_id' => 'nullable|exists:transportistas,id|prohibited_if:tipo,instalacion',
-            'transportista_nombre' => 'nullable|string|max:255',
-            'responsable_id' => 'nullable|exists:users,id',
             'venta_ids' => 'nullable|array',
             'venta_ids.*' => 'integer|exists:ventas,id',
         ];
+    }
+
+    public function messages(): array
+    {
+        return ReglasPlanificacion::mensajes();
     }
 
     public function withValidator(Validator $validator): void

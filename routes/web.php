@@ -65,6 +65,7 @@ use App\Http\Controllers\TecnicoController;
 use App\Http\Controllers\TesoreriaController;
 use App\Http\Controllers\TipoProductoController;
 use App\Http\Controllers\TransportistaController;
+use App\Http\Controllers\TrabajoController;
 use App\Http\Controllers\VendedorController;
 use App\Http\Controllers\VentaController;
 use Illuminate\Support\Facades\Route;
@@ -601,6 +602,14 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permiso:planificaciones.ver')->prefix('planificaciones')->name('planificaciones.')->group(function () {
         Route::get('data', [PlanificacionController::class, 'data'])->name('data');
         Route::get('opciones-ventas', [PlanificacionController::class, 'opcionesVentas'])->name('opcionesVentas');
+        // Spec 120: catálogo de Trabajos a realizar, administrado desde el modal de Planificación.
+        // Rutas fijas ANTES de "{planificacion}".
+        Route::get('trabajos/opciones', [TrabajoController::class, 'opciones'])->name('trabajos.opciones');
+        Route::middleware('permiso:planificaciones.crear')->group(function () {
+            Route::post('trabajos', [TrabajoController::class, 'store'])->name('trabajos.store');
+            Route::patch('trabajos/{trabajo}', [TrabajoController::class, 'update'])->name('trabajos.update');
+            Route::delete('trabajos/{trabajo}', [TrabajoController::class, 'destroy'])->name('trabajos.destroy');
+        });
         // "detalle" ANTES que "{planificacion}" — mismo cuidado de siempre con las rutas fijas.
         Route::get('{planificacion}/detalle', [PlanificacionController::class, 'detalle'])->name('detalle');
         Route::get('{planificacion}', [PlanificacionController::class, 'show'])->name('show');

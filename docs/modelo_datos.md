@@ -734,6 +734,14 @@ nullable — quien coordina, distinto del técnico que ejecuta), creado_por_id (
 - **Los estados son libres en cualquier dirección** (no es una máquina de estados de una sola vía).
 - **Sin control de solapamiento**: un técnico puede tener dos eventos a la misma hora. Decisión
   consciente de alcance, no omisión.
+- **Rango de fechas y horario (spec 120, 09/12/2026)**: `fecha` pasa a significar **fecha desde** y
+  `hora` **hora desde** (no se renombraron: el módulo ya estaba en producción). Se agregan
+  `fecha_hasta` (date, **not null**, backfill `= fecha`; siempre `>= fecha` y como máximo 31 días
+  después, validado en el request) y `hora_hasta` (time, nullable; sólo con `hora`, y posterior a
+  ella). El horario es la **jornada de cada día** del rango, no un bloque continuo. **"Todo el día" no
+  es columna**: es `hora IS NULL` (la casilla del formulario sólo decide si se mandan horas). Índice
+  `(fecha, fecha_hasta)`: los filtros por período usan **solapamiento** (`fecha <= hasta AND
+  fecha_hasta >= desde`), así una planificación del 14 al 15 aparece mirando sólo el 15.
 
 ### `planificacion_venta`
 **Nueva en spec 107.** Tabla pivote de la relación **muchos a muchos** entre `planificaciones` y
@@ -750,6 +758,19 @@ planificación **sólo se precarga cuando hay exactamente una venta asociada**; 
 **Alta desde la emisión de la Venta (spec 107 US6, 05/12/2026)**: sin cambios de esquema. Si
 `POST ventas` trae el bloque opcional `planificacion`, la fila de `planificaciones` y su fila en esta
 pivote se crean en la **misma transacción** que la venta.
+
+### `trabajos`
+**Nueva en spec 120.** Catálogo de trabajos a realizar en una planificación (ej. "Colocación de
+vanitory", "Cambio de filtro" — los dos se insertan en la migración). id, nombre (string, único;
+la app además evita duplicados sin distinguir mayúsculas), timestamps. Sin baja lógica: se elimina
+sólo si ninguna planificación lo usa (FK `restrict` + 409 en la app); si no, se renombra. Se
+administra desde el modal de planificación ("＋ Crear…" y "Editar lista"), sin pantalla propia.
+
+### `planificacion_trabajo`
+**Nueva en spec 120.** Pivote muchos a muchos `planificaciones` ↔ `trabajos`: id, planificacion_id
+(FK, cascade on delete), trabajo_id (FK, **restrict** on delete), único `(planificacion_id,
+trabajo_id)`, timestamps. Sólo tienen filas las planificaciones de tipo `instalacion` u `otro`:
+guardar una como `envio` le borra los trabajos.
 
 ### `otros_ingresos`
 id, fecha (date), monto (decimal(14,2)), categoria_id (FK → categorias, tipo=`ingreso` — el enum de

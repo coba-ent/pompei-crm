@@ -2194,6 +2194,37 @@ una Venta pero no obligatoriamente.
   (`AppPlanificaciones.abrirBorrador`); de paso, su inicialización dejó de depender de la ruta del
   listado (`rutas.data`), que Nueva Venta no tiene.
 
+- **Trabajos a realizar y rangos de fecha/hora (spec 120, implementada 09/12/2026)** — pedido de
+  Tania por WhatsApp al probar el módulo:
+  - **Trabajos a realizar**: catálogo editable (`trabajos`, arranca con "Colocación de vanitory" y
+    "Cambio de filtro"), **selección múltiple**, sólo en Instalación y Otro (en Envío no se muestra y
+    al guardar como Envío se limpian). Se administra desde el modal: "＋ Crear…" en el buscador y un
+    link **"Editar lista"** con renombrar/eliminar por fila (no lápiz/tacho junto a la etiqueta como
+    Técnico/Transportista: con varios elegidos no sabría sobre cuál actuar). Nombre único sin
+    distinguir mayúsculas; un trabajo usado no se puede eliminar (409), sí renombrar. Permisos: los de
+    `planificaciones.crear`. Se ven en el texto del evento del Calendario (después del técnico), en
+    Ver y debajo del tipo en la tabla del detalle de Venta, en orden alfabético.
+  - **Fecha desde / hasta**: una instalación de varios días es **una** planificación (antes había que
+    cargar una por día). Fecha hasta opcional (vacía = un día), no anterior a desde, máximo 31 días.
+    Un solo estado para todo el rango. Filtros de tabla y Calendario por **solapamiento**: aparece
+    mirando cualquiera de sus días. En el Calendario es una barra que cubre los días; arrastrarla corre
+    el rango entero. No se puede estirar desde el Calendario (se cambia en Editar).
+  - **Hora desde / hasta + casilla "Todo el día"** (marcada por defecto en altas; oculta las horas).
+    Sin la casilla, hora desde obligatoria y hora hasta opcional y posterior. El horario es la
+    **jornada de cada día** del rango; en el Calendario un evento de un día con horario ocupa su
+    franja, uno de varios días va como barra con "09:00–17:00" en el texto.
+  - **Existentes**: `fecha`/`hora` se conservan como "desde" (sin renombrar columnas), `fecha_hasta =
+    fecha`, sin hora ⇒ "Todo el día", sin trabajos. Detalle en `specs/120-planificaciones-rangos-trabajos/`.
+  - **Arrastre en el Calendario (corrección del recorrido manual, 09/12/2026)**: una planificación de
+    varios días con horario se dibuja como barra de días completos; moverla de día en la vista Mes la
+    volvía "Todo el día" (se leía la franja de destino, que también es de día completo). Ahora el
+    horario sólo cambia si el evento **cambia de franja**: de horaria a día completo ⇒ "Todo el día";
+    de día completo a una franja horaria ⇒ toma la hora de la franja. Moverlo dentro del mismo tipo
+    de franja conserva el horario.
+  - **Buscador de trabajos sin placeholder (corrección del recorrido manual)**: Select2 múltiple
+    calcula el ancho del buscador al inicializarse con el modal oculto y quedaba en 0; se recalcula al
+    abrir el modal (mismo problema que los filtros plegados del Calendario).
+
 Detalle completo de campos, reglas y contratos de API en `specs/107-planificaciones-ventas/` y
 `specs/108-calendario-planificaciones/` (ambas specs implementadas).
 

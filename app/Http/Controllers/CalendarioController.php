@@ -37,14 +37,11 @@ class CalendarioController extends Controller
         $hasta = $request->input('end');
 
         $query = Planificacion::query()
-            ->with(['tecnico:id,nombre', 'transportista:id,nombre', 'responsable:id,name', 'ventas.cliente:id,nombre']);
+            ->with(['tecnico:id,nombre', 'transportista:id,nombre', 'responsable:id,name', 'ventas.cliente:id,nombre', 'trabajos:id,nombre']);
 
-        if ($desde) {
-            $query->whereDate('fecha', '>=', $desde);
-        }
-        if ($hasta) {
-            $query->whereDate('fecha', '<', $hasta);
-        }
+        // Spec 120 (FR-011): por solapamiento — una planificación del 14 al 15 aparece mirando
+        // sólo el 15. FullCalendar manda `end` exclusivo.
+        $query->queSolapa($desde ? substr($desde, 0, 10) : null, $hasta ? substr($hasta, 0, 10) : null, true);
         if ($request->filled('tipo')) {
             $query->whereIn('tipo', (array) $request->input('tipo'));
         }
@@ -73,14 +70,34 @@ class CalendarioController extends Controller
             ? ($p->transportista->nombre ?? null)
             : ($p->tecnico->nombre ?? null);
 
+        $trabajos = $p->trabajos->pluck('nombre')->all();
+
+        // Spec 120: trabajos después del técnico (FR-008); en varios días con horario, el horario
+        // va al principio del texto porque el evento se dibuja como barra de días (FR-018).
         $titulo = $tipoLabel.($quien ? ' — '.$quien : '')
+            .($trabajos ? ' · '.implode(', ', $trabajos) : '')
             .($ventasCount > 1 ? " ({$ventasCount} ventas)" : '');
 
         $fecha = optional($p->fecha)->format('Y-m-d');
-        $allDay = empty($p->hora);
-        $start = $allDay ? $fecha : $fecha.'T'.$p->hora;
+        $hora = $p->hora ? substr($p->hora, 0, 5) : null;
+        $horaHasta = $p->hora_hasta ? substr($p->hora_hasta, 0, 5) : null;
+        $variosDias = $p->esDeVariosDias();
 
-        return [
+        if ($variosDias) {
+            // Barra de días completos; `end` exclusivo en eventos de día completo.
+            $allDay = true;
+            $start = $fecha;
+            $end = $p->fecha_hasta->copy()->addDay()->format('Y-m-d');
+            if ($hora) {
+                $titulo = $hora.($horaHasta ? '–'.$horaHasta : '').' · '.$titulo;
+            }
+        } else {
+            $allDay = $hora === null;
+            $start = $allDay ? $fecha : $fecha.'T'.$hora;
+            $end = (! $allDay && $horaHasta) ? $fecha.'T'.$horaHasta : null;
+        }
+
+        $evento = [
             'id' => $p->id,
             'title' => $titulo,
             'start' => $start,
@@ -97,7 +114,18 @@ class CalendarioController extends Controller
                 'responsable' => $p->responsable->name ?? null,
                 'ventas_count' => $ventasCount,
                 'notas' => $p->notas,
+                'fecha_hasta' => optional($p->fecha_hasta)->format('Y-m-d'),
+                'hora' => $hora,
+                'hora_hasta' => $horaHasta,
+                'todo_el_dia' => $hora === null,
+                'trabajos' => $trabajos,
             ],
         ];
+
+        if ($end) {
+            $evento['end'] = $end;
+        }
+
+        return $evento;
     }
 }

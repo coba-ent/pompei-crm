@@ -619,8 +619,13 @@
             transportistasStore: "{{ route('transportistas.store') }}",
             transportistasUpdateBase: "{{ url('transportistas') }}",
             transportistasDestroyBase: "{{ url('transportistas') }}",
+            // Spec 120: catálogo de Trabajos a realizar.
+            trabajosOpciones: "{{ route('planificaciones.trabajos.opciones') }}",
+            trabajosStore: "{{ route('planificaciones.trabajos.store') }}",
+            trabajosBase: "{{ url('planificaciones/trabajos') }}",
         },
         permisos: {
+            trabajosGestionar: @json(auth()->user()->tienePermiso('planificaciones.crear')),
             tecnicosEditar: @json(auth()->user()->tienePermiso('tecnicos.editar')),
             tecnicosEliminar: @json(auth()->user()->tienePermiso('tecnicos.eliminar')),
         },

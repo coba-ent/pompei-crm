@@ -21,20 +21,41 @@
                             </select>
                             <div class="invalid-feedback" data-field="tipo"></div>
                         </div>
+                        {{-- Spec 120: rango de fechas. Fecha hasta opcional (vacía = un día). --}}
                         <div class="col-md-4">
-                            <label class="form-label">Fecha</label>
+                            <label class="form-label">Fecha desde</label>
                             <input type="text" class="form-control" id="pl-fecha" data-fecha-ar data-fecha="">
                             <div class="invalid-feedback" data-field="fecha"></div>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label">Hora (opcional)</label>
-                            {{-- Texto HH:MM 24 h y NO `type="time"`: el nativo se dibuja con el locale
-                                 del navegador y mostraba a.m./p.m. (mismo problema de fondo que la
-                                 regla 6 de fechas). `normalizarHora()` en planificaciones.js acepta
-                                 "9", "930" o "9:30" y lo deja en "09:30". --}}
+                            <label class="form-label">Fecha hasta <span class="text-muted small">(opcional)</span></label>
+                            <input type="text" class="form-control" id="pl-fecha-hasta" data-fecha-ar data-fecha="">
+                            <div class="invalid-feedback" data-field="fecha_hasta"></div>
+                        </div>
+                    </div>
+
+                    {{-- Spec 120: horario desde/hasta o "Todo el día" (marcada oculta las horas).
+                         Horas en texto HH:MM 24 h y NO `type="time"`: el nativo se dibuja con el
+                         locale del navegador y mostraba a.m./p.m. (mismo problema de fondo que la
+                         regla 6 de fechas). `normalizarHora()` acepta "9", "930" o "9:30". --}}
+                    <div class="row g-2 mb-2 align-items-end">
+                        <div class="col-md-4">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="pl-todo-el-dia" checked>
+                                <label class="form-check-label" for="pl-todo-el-dia">Todo el día</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4 pl-horas">
+                            <label class="form-label">Hora desde</label>
                             <input type="text" class="form-control" id="pl-hora" inputmode="numeric"
-                                   maxlength="5" placeholder="HH:MM (ej. 15:30)" autocomplete="off">
+                                   maxlength="5" placeholder="HH:MM (ej. 09:00)" autocomplete="off">
                             <div class="invalid-feedback" data-field="hora"></div>
+                        </div>
+                        <div class="col-md-4 pl-horas">
+                            <label class="form-label">Hora hasta <span class="text-muted small">(opcional)</span></label>
+                            <input type="text" class="form-control" id="pl-hora-hasta" inputmode="numeric"
+                                   maxlength="5" placeholder="HH:MM (ej. 13:00)" autocomplete="off">
+                            <div class="invalid-feedback" data-field="hora_hasta"></div>
                         </div>
                     </div>
 
@@ -72,6 +93,18 @@
                             <select id="pl-transportista" class="form-select"></select>
                             <div class="invalid-feedback" data-field="transportista_id"></div>
                         </div>
+                    </div>
+
+                    {{-- Spec 120: trabajos a realizar (sólo Instalación y Otro). Selección múltiple:
+                         "＋ Crear…" en el buscador y "Editar lista" para renombrar/eliminar (con
+                         varios elegidos, un lápiz junto a la etiqueta no sabría sobre cuál actuar). --}}
+                    <div class="mb-2" id="pl-trabajos-wrap">
+                        <label class="form-label d-flex align-items-center gap-1">
+                            <span class="flex-grow-1">Trabajos a realizar</span>
+                            <a href="#" id="btn-editar-lista-trabajos" class="small d-none"><i class="fas fa-list me-1"></i>Editar lista</a>
+                        </label>
+                        <select id="pl-trabajos" class="form-select" multiple></select>
+                        <div class="invalid-feedback" data-field="trabajo_ids"></div>
                     </div>
 
                     <div class="mb-2">
@@ -168,6 +201,28 @@
     </div>
 </div>
 
+{{-- "Editar lista" de Trabajos a realizar (spec 120): modal apilado sobre el de planificación,
+     con renombrar/eliminar por fila. La tabla se arma en planificaciones.js. --}}
+<div class="modal fade" id="modal-trabajos-lista" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Trabajos a realizar</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted small mb-2">Renombrar un trabajo lo cambia en todas las planificaciones que lo usan.
+                    Un trabajo en uso no se puede eliminar.</p>
+                <ul class="list-group" id="trabajos-lista"></ul>
+                <div class="text-muted small fst-italic" id="trabajos-lista-vacia" style="display:none;">No hay trabajos cargados.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 {{-- Menú flotante "Editar / Ver" (spec 108): dropdown de Bootstrap sin botón fijo en el DOM,
      posicionado en el punto del click sobre el evento del Calendario (ver calendario.js). --}}
 <ul class="dropdown-menu" id="menu-evento-planificacion" style="display:none;">
@@ -221,6 +276,11 @@
                             </div>
                         </div>
                     </div>
+                </div>
+
+                <div class="mb-3" id="vp-trabajos-wrap">
+                    <div class="text-muted small mb-1"><i class="fas fa-tasks me-1"></i>Trabajos a realizar</div>
+                    <div id="vp-trabajos"></div>
                 </div>
 
                 <div class="mb-3" id="vp-direccion-wrap">

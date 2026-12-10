@@ -38,6 +38,11 @@ class StorePlanificacionRequest extends FormRequest
         ];
     }
 
+    public function messages(): array
+    {
+        return ReglasPlanificacion::mensajes();
+    }
+
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator) {
