@@ -32,7 +32,8 @@ class StorePlanificacionRequest extends FormRequest
     public function rules(): array
     {
         return ReglasPlanificacion::alta() + [
-            'estado' => 'nullable|in:pendiente,realizada,cancelada',
+            // Cancelar = eliminar (10/12/2026): no se guarda una planificación "cancelada".
+            'estado' => 'nullable|in:pendiente,realizada',
             'venta_ids' => 'nullable|array',
             'venta_ids.*' => 'integer|exists:ventas,id',
         ];

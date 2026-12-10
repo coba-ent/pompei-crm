@@ -2256,6 +2256,19 @@ una Venta pero no obligatoriamente.
     editar otra planificación; ahora se oculta al cargar la edición. El `down()` de la migración
     borra primero la FK de `producto_id` y después su índice único (MySQL no deja al revés).
 
+- **Cancelar = eliminar (10/12/2026, pedido del usuario)**: una planificación cancelada ya no queda en
+  el Calendario tachada: **se elimina** (con sus vínculos a ventas y trabajos; las ventas no se
+  tocan). "Cancelar" (menú del evento, tabla del detalle de Venta y modal "Ver") pide confirmación
+  ("Se quita del calendario y no se puede deshacer") y llama a `PATCH planificaciones/{id}/estado`
+  con `cancelada`, que ahora borra la planificación — así cancelar sigue pidiendo sólo
+  `planificaciones.editar` y no `eliminar`. Ya no se puede guardar el estado "Cancelada" (se quitó
+  del select del formulario, del filtro del Calendario y de la leyenda "Tachada = Cancelada";
+  `Store/UpdatePlanificacionRequest` aceptan sólo pendiente/realizada) y "Volver a pendiente" queda
+  sólo para las realizadas. La migración `2026_12_10_200001_eliminar_planificaciones_canceladas`
+  borró la única cancelada que había en producción. En el Calendario el botón de confirmar no
+  respondía porque se enganchaba al abrir el formulario de edición (que el Calendario no abre al
+  cancelar desde el menú); ahora se engancha al cargar la página.
+
 Detalle completo de campos, reglas y contratos de API en `specs/107-planificaciones-ventas/` y
 `specs/108-calendario-planificaciones/` (ambas specs implementadas).
 

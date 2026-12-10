@@ -247,13 +247,24 @@ class PlanificacionController extends Controller
             'estado' => 'required|in:pendiente,realizada,cancelada',
         ]);
 
+        // 10/12/2026 (pedido del usuario): cancelar una planificación es ELIMINARLA — no queda en el
+        // Calendario como "cancelada". Se hace acá (y no con DELETE) para que cancelar siga
+        // necesitando sólo `planificaciones.editar`, como antes.
+        if ($datos['estado'] === 'cancelada') {
+            $planificacion->delete();
+
+            return response()->json([
+                'ok' => true,
+                'mensaje' => 'Planificación cancelada: se quitó del calendario.',
+                'eliminada' => true,
+            ]);
+        }
+
         $planificacion->update(['estado' => $datos['estado']]);
 
-        $mensaje = match ($datos['estado']) {
-            'realizada' => 'Quedó marcada como "'.Planificacion::etiquetaEstado($planificacion->tipo, 'realizada').'".',
-            'cancelada' => 'Planificación cancelada.',
-            default => 'Planificación vuelta a pendiente.',
-        };
+        $mensaje = $datos['estado'] === 'realizada'
+            ? 'Quedó marcada como "'.Planificacion::etiquetaEstado($planificacion->tipo, 'realizada').'".'
+            : 'Planificación vuelta a pendiente.';
 
         return response()->json([
             'ok' => true,

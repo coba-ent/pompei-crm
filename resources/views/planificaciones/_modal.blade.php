@@ -65,7 +65,6 @@
                             <select id="pl-estado" class="form-select">
                                 <option value="pendiente">Pendiente</option>
                                 <option value="realizada">Realizada</option>
-                                <option value="cancelada">Cancelada</option>
                             </select>
                         </div>
                     </div>
@@ -146,15 +145,15 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Eliminar Planificación</h5>
+                <h5 class="modal-title" id="modal-eliminar-planificacion-titulo">Eliminar planificación</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-            <div class="modal-body">
+            <div class="modal-body" id="modal-eliminar-planificacion-texto">
                 ¿Confirmás que querés eliminar esta planificación? Esta acción no se puede deshacer
                 y no afecta las ventas asociadas.
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Volver</button>
                 <button type="button" class="btn btn-danger" id="btn-confirmar-eliminar-planificacion">Eliminar</button>
             </div>
         </div>

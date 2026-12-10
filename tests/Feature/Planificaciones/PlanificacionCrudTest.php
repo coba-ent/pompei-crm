@@ -130,8 +130,35 @@ class PlanificacionCrudTest extends TestCase
         $this->patchJson(route('planificaciones.estado', $planificacion), ['estado' => 'pendiente'])->assertOk();
         $this->assertSame('pendiente', $planificacion->fresh()->estado);
 
-        $this->patchJson(route('planificaciones.estado', $planificacion), ['estado' => 'cancelada'])->assertOk();
-        $this->assertSame('cancelada', $planificacion->fresh()->estado);
+    }
+
+    /** 10/12/2026: cancelar = eliminar. La planificación se borra (con sus vínculos), no queda "cancelada". */
+    public function test_cancelar_elimina_la_planificacion_y_no_toca_la_venta(): void
+    {
+        $venta = Venta::factory()->create();
+        $planificacion = Planificacion::create([
+            'tipo' => 'instalacion', 'fecha' => now()->toDateString(), 'estado' => 'pendiente',
+        ]);
+        $planificacion->ventas()->sync([$venta->id]);
+        $planificacion->trabajos()->sync([\App\Models\Trabajo::firstOrFail()->id]);
+
+        $this->patchJson(route('planificaciones.estado', $planificacion), ['estado' => 'cancelada'])
+            ->assertOk()->assertJsonPath('eliminada', true);
+
+        $this->assertNull(Planificacion::find($planificacion->id));
+        $this->assertDatabaseCount('planificacion_venta', 0);
+        $this->assertDatabaseCount('planificacion_trabajo', 0);
+        $this->assertNotNull(Venta::find($venta->id));
+    }
+
+    public function test_no_se_puede_guardar_una_planificacion_como_cancelada(): void
+    {
+        $this->postJson(route('planificaciones.store'), ['tipo' => 'otro', 'fecha' => now()->toDateString(), 'estado' => 'cancelada'])
+            ->assertStatus(422)->assertJsonValidationErrors(['estado']);
+
+        $planificacion = Planificacion::create(['tipo' => 'otro', 'fecha' => now()->toDateString(), 'estado' => 'pendiente']);
+        $this->putJson(route('planificaciones.update', $planificacion), ['tipo' => 'otro', 'fecha' => now()->toDateString(), 'estado' => 'cancelada'])
+            ->assertStatus(422)->assertJsonValidationErrors(['estado']);
     }
 
     public function test_borrado_es_fisico_no_soft_delete(): void

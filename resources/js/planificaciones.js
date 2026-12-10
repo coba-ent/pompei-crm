@@ -67,7 +67,7 @@
         if (estado !== 'cancelada') {
             acciones.push({ estado: 'cancelada', texto: 'Cancelar', icono: 'fa-ban', clase: 'text-warning' });
         }
-        if (estado !== 'pendiente') {
+        if (estado === 'realizada') {
             acciones.push({ estado: 'pendiente', texto: 'Volver a pendiente', icono: 'fa-undo', clase: '' });
         }
         return acciones;
@@ -411,15 +411,9 @@
                 });
         });
 
-        let idAEliminar = null;
         $(document).on('click', '.js-eliminar-planificacion', function (e) {
             e.preventDefault();
-            idAEliminar = $(this).data('id');
-            bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-eliminar-planificacion')).show();
-        });
-        $('#btn-confirmar-eliminar-planificacion').on('click', function () {
-            if (!idAEliminar) { return; }
-            eliminar(idAEliminar, true);
+            pedirConfirmacion($(this).data('id'), 'eliminar', null);
         });
     }
 
@@ -930,7 +924,26 @@
         bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-planificacion')).show();
     }
 
+    // Confirmación compartida de "Eliminar" y "Cancelar" (10/12/2026: cancelar = eliminar; la
+    // planificación cancelada se quita del Calendario en vez de quedar tachada).
+    let confirmacionPendiente = null;
+    function pedirConfirmacion(id, modo, onOk) {
+        confirmacionPendiente = { id, modo, onOk };
+        const cancelar = modo === 'cancelar';
+        $('#modal-eliminar-planificacion-titulo').text(cancelar ? 'Cancelar planificación' : 'Eliminar planificación');
+        $('#modal-eliminar-planificacion-texto').text(cancelar
+            ? '¿Confirmás que querés cancelar esta planificación? Se quita del calendario y no se puede deshacer. No afecta las ventas asociadas.'
+            : '¿Confirmás que querés eliminar esta planificación? Esta acción no se puede deshacer y no afecta las ventas asociadas.');
+        $('#btn-confirmar-eliminar-planificacion').text(cancelar ? 'Sí, cancelar' : 'Eliminar');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-eliminar-planificacion')).show();
+    }
+
     function cambiarEstado(id, estado, onOk) {
+        if (estado === 'cancelada') { pedirConfirmacion(id, 'cancelar', onOk); return; }
+        enviarEstado(id, estado, onOk);
+    }
+
+    function enviarEstado(id, estado, onOk) {
         $.ajax({ url: rutas.base + '/' + id + '/estado', method: 'PATCH', data: { estado } })
             .done((resp) => {
                 toast('success', resp.mensaje || 'Estado actualizado.');
@@ -1094,6 +1107,22 @@
             });
         }, 0);
     }
+
+    // Confirmar Eliminar/Cancelar: enganchado a nivel módulo y no en inicializarModal(), porque el
+    // Calendario cancela desde el menú del evento sin haber abierto nunca el modal de edición.
+    $(document).on('click', '#btn-confirmar-eliminar-planificacion', function () {
+        if (!confirmacionPendiente) { return; }
+        const { id, modo, onOk } = confirmacionPendiente;
+        confirmacionPendiente = null;
+        if (modo === 'cancelar') {
+            enviarEstado(id, 'cancelada', (resp) => {
+                bootstrap.Modal.getInstance(document.getElementById('modal-eliminar-planificacion'))?.hide();
+                if (typeof onOk === 'function') { onOk(resp); }
+            });
+        } else {
+            eliminar(id, true, onOk);
+        }
+    });
 
     window.AppPlanificaciones = {
         abrirModal: abrirModal,

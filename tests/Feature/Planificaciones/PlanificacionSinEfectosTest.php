@@ -60,11 +60,14 @@ class PlanificacionSinEfectosTest extends TestCase
         // Completar (Realizada)
         $this->patchJson(route('planificaciones.estado', $planificacion), ['estado' => 'realizada'])->assertOk();
 
-        // Cancelar
-        $this->patchJson(route('planificaciones.estado', $planificacion), ['estado' => 'cancelada'])->assertOk();
-
-        // Eliminar
+        // Volver a pendiente y eliminar
+        $this->patchJson(route('planificaciones.estado', $planificacion), ['estado' => 'pendiente'])->assertOk();
         $this->deleteJson(route('planificaciones.destroy', $planificacion))->assertOk();
+
+        // Cancelar (= eliminar, 10/12/2026), sobre otra planificación
+        $otra = Planificacion::create(['tipo' => 'envio', 'fecha' => now()->toDateString(), 'estado' => 'pendiente']);
+        $otra->ventas()->sync([$venta->id]);
+        $this->patchJson(route('planificaciones.estado', $otra), ['estado' => 'cancelada'])->assertOk();
 
         $despues = $this->conteos();
 

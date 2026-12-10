@@ -47,7 +47,6 @@
                         <select id="cal-f-estado" class="form-select" multiple>
                             <option value="pendiente">Pendiente</option>
                             <option value="realizada">Realizada</option>
-                            <option value="cancelada">Cancelada</option>
                         </select>
                     </div>
                     <div class="col-md-3">
@@ -76,7 +75,6 @@
                     <span><span class="d-inline-block rounded me-1 align-middle" style="width:14px;height:14px;background:#c2410c;"></span>Envío</span>
                     <span><span class="d-inline-block rounded me-1 align-middle" style="width:14px;height:14px;background:#6d28d9;"></span>Otro</span>
                     <span class="text-body">✓ = Enviado / Instalado / Realizado</span>
-                    <span class="text-body"><s>Tachada</s> = Cancelada</span>
                 </div>
                 <div class="position-relative">
                     <div id="calendario-grilla"></div>
