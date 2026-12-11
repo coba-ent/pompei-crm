@@ -2300,6 +2300,12 @@ una Venta pero no obligatoriamente.
     como barra (`eventDisplay: 'block'`); en la vista Mes el texto **se ajusta al cuadrado** en varias
     líneas en vez de cortarse con "…".
   - Instalación pasa de azul (#1d4ed8) a **verde azulado (#0f766e)**, también en la leyenda.
+  - **Todo el día en rojo (11/12/2026, pedido de Tania)**: lo que ocupa todo el día (sin hora) va en
+    **rojo (#dc2626)**, sea del tipo que sea (clase `evt-todo-dia`, pisa el color del tipo); lo de medio
+    día (con hora) conserva el color de su tipo. Un rango de varios días con hora no cuenta como "todo
+    el día". La leyenda suma "Todo el día (cualquier tipo)".
+  - **Horario de trabajo cargado en producción (11/12/2026)**: lunes a sábado 09:00–18:30 (antes el
+    default de la migración, 08:00–13:30, bloqueaba un envío de 10 a 16).
 - **Encabezado del Calendario en pantallas chicas (11/12/2026)**: con título y botones en `col-sm-6`
   cada uno, los 4 botones (Filtros, Bloquear días, Cargar feriados, Nueva Planificación) no entraban en
   un monitor chico de la sucursal y "Nueva Planificación" se montaba sobre los de arriba. Ahora el título

@@ -94,4 +94,21 @@ class CalendarioRangoTest extends TestCase
         $this->assertSame('Todo el día — Juan · Cambio de filtro, Colocación de vanitory', $ev['title']);
         $this->assertSame(['Cambio de filtro', 'Colocación de vanitory'], $ev['extendedProps']['trabajos']);
     }
+
+    public function test_todo_el_dia_va_en_rojo_y_medio_dia_conserva_el_color_del_tipo(): void
+    {
+        Planificacion::create(['tipo' => 'instalacion', 'fecha' => '2026-12-14', 'estado' => 'pendiente']);
+        Planificacion::create(['tipo' => 'envio', 'fecha' => '2026-12-15', 'estado' => 'pendiente']);
+        Planificacion::create(['tipo' => 'instalacion', 'fecha' => '2026-12-16', 'hora' => '13:00', 'hora_hasta' => '19:00', 'estado' => 'pendiente']);
+        Planificacion::create(['tipo' => 'instalacion', 'fecha' => '2026-12-17', 'fecha_hasta' => '2026-12-18', 'hora' => '09:00', 'estado' => 'pendiente']);
+
+        $clases = collect($this->eventos('2026-12-14', '2026-12-19'))->pluck('className')->all();
+
+        $this->assertSame([
+            'evt-instalacion evt-pendiente evt-todo-dia',
+            'evt-envio evt-pendiente evt-todo-dia',
+            'evt-instalacion evt-pendiente',
+            'evt-instalacion evt-pendiente',
+        ], $clases);
+    }
 }

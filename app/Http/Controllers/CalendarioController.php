@@ -123,7 +123,9 @@ class CalendarioController extends Controller
             'title' => $titulo,
             'start' => $start,
             'allDay' => $allDay,
-            'className' => 'evt-'.$p->tipo.' evt-'.$p->estado,
+            // Pedido de Tania (11/12/2026): lo que ocupa todo el día va en rojo (pisa el color del
+            // tipo); lo que es de medio día (tiene hora) conserva el color de su tipo.
+            'className' => 'evt-'.$p->tipo.' evt-'.$p->estado.($hora === null ? ' evt-todo-dia' : ''),
             'extendedProps' => [
                 'tipo' => $p->tipo,
                 'tipo_label' => $tipoLabel,

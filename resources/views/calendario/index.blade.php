@@ -84,6 +84,7 @@
                     <span><span class="d-inline-block rounded me-1 align-middle" style="width:14px;height:14px;background:#0f766e;"></span>Instalación</span>
                     <span><span class="d-inline-block rounded me-1 align-middle" style="width:14px;height:14px;background:#c2410c;"></span>Envío</span>
                     <span><span class="d-inline-block rounded me-1 align-middle" style="width:14px;height:14px;background:#6d28d9;"></span>Otro</span>
+                    <span><span class="d-inline-block rounded me-1 align-middle" style="width:14px;height:14px;background:#dc2626;"></span>Todo el día (cualquier tipo)</span>
                     <span class="text-body">✓ = Enviado / Instalado / Realizado</span>
                     {{-- Spec 123 --}}
                     <span><span class="d-inline-block rounded me-1 align-middle" style="width:14px;height:14px;background:#fecaca;border:1px solid #dc2626;"></span>Bloqueado (feriado, sin trabajo)</span>
