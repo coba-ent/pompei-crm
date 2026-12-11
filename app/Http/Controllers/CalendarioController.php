@@ -46,7 +46,7 @@ class CalendarioController extends Controller
         $hasta = $request->input('end');
 
         $query = Planificacion::query()
-            ->with(['tecnico:id,nombre', 'transportista:id,nombre', 'responsable:id,name', 'ventas.cliente:id,nombre', 'trabajos:id,nombre']);
+            ->with(['tecnico:id,nombre', 'transportista:id,nombre', 'responsable:id,nombre', 'ventas.cliente:id,nombre', 'trabajos:id,nombre']);
 
         // Spec 120 (FR-011): por solapamiento — una planificación del 14 al 15 aparece mirando
         // sólo el 15. FullCalendar manda `end` exclusivo.
@@ -134,7 +134,7 @@ class CalendarioController extends Controller
                 'direccion' => $p->direccion,
                 'tecnico' => $p->tecnico->nombre ?? null,
                 'transportista' => $p->transportista->nombre ?? null,
-                'responsable' => $p->responsable->name ?? null,
+                'responsable' => $p->responsable->nombre ?? null,
                 'ventas_count' => $ventasCount,
                 'notas' => $p->notas,
                 'fecha_hasta' => optional($p->fecha_hasta)->format('Y-m-d'),

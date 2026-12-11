@@ -109,7 +109,11 @@
                     </div>
 
                     <div class="mb-2">
-                        <label class="form-label">Responsable</label>
+                        <label class="form-label d-flex align-items-center gap-1">
+                            <span class="flex-grow-1">Responsable</span>
+                            <a href="#" id="btn-renombrar-responsable" class="text-primary d-none" title="Renombrar"><i class="fas fa-pencil-alt"></i></a>
+                            <a href="#" id="btn-eliminar-responsable" class="text-danger d-none" title="Eliminar"><i class="fas fa-trash-alt"></i></a>
+                        </label>
                         <select id="pl-responsable" class="form-select"></select>
                         <div class="invalid-feedback" data-field="responsable_id"></div>
                     </div>

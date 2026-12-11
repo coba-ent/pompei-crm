@@ -120,7 +120,8 @@ class Planificacion extends Model
 
     public function responsable(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'responsable_id');
+        // 11/12/2026: lista propia de personas (Responsable), ya no un usuario del sistema.
+        return $this->belongsTo(Responsable::class, 'responsable_id');
     }
 
     public function creadoPor(): BelongsTo

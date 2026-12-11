@@ -725,9 +725,13 @@ mueve stock, no es un remito**. Campos: id, tipo (enum `instalacion`/`envio`/`ot
 hora (time, **nullable** — un evento puede estar agendado sin horario), estado (enum
 `pendiente`/`realizada`/`cancelada`, default `pendiente`), direccion (string, nullable — snapshot
 editable, no altera la ficha del cliente), notas (text, nullable), tecnico_id (FK → `tecnicos`,
-nullable), transportista_id (FK → `transportistas`, nullable), responsable_id (FK → `users`,
-nullable — quien coordina, distinto del técnico que ejecuta), creado_por_id (FK → `users`, nullable
+nullable), transportista_id (FK → `transportistas`, nullable), responsable_id (FK → `responsables`
+desde el 11/12/2026, antes `users`; nullable — quien coordina, distinto del técnico que ejecuta), creado_por_id (FK → `users`, nullable
 — auditoría), timestamps.
+
+- **`responsables`** (11/12/2026): id, nombre (string 150, único), timestamps. Lista propia de
+  personas que coordinan (Tommy, Tania, Juan I), porque los usuarios del sistema son cuentas
+  compartidas. Sin baja lógica: se elimina sólo si no tiene planificaciones.
 
 - **Sin soft delete**: no es documento fiscal ni contable, así que el principio III de la
   constitución no la alcanza. Borrado físico con confirmación del usuario.

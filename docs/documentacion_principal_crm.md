@@ -2083,8 +2083,9 @@ una Venta pero no obligatoriamente.
 - **Tipo**: Instalación, Envío, u Otro.
 - **Estado**: Pendiente / Realizada / Cancelada. Las transiciones son **libres en cualquier
   dirección** (no es una máquina de una sola vía): se puede volver de Realizada a Pendiente.
-- **Responsable/asignado**: usuario del sistema a cargo del evento (`responsable_id`, FK a `users`),
-  distinto del Técnico que ejecuta el trabajo.
+- **Responsable/asignado**: persona a cargo del evento (`responsable_id`), distinta del Técnico que
+  ejecuta el trabajo. Desde el 11/12/2026 es una **lista propia** (`responsables`: Tommy, Tania,
+  Juan I), no un usuario del sistema — ver §3.6ter.
 - **Dirección/ubicación**: campo propio de la Planificación (puede precargarse del domicilio del
   cliente pero es editable, mismo criterio que `remitos.domicilio_entrega`).
 - **Coherencia tipo↔asignado**: `instalacion` prohíbe `transportista_id`; `envio` prohíbe
@@ -2308,6 +2309,20 @@ una Venta pero no obligatoriamente.
     con texto blanco (pedido explícito: un amarillo oscuro para que se lean las letras blancas); si es de todo el día igual va en rojo.
   - **Horario de trabajo cargado en producción (11/12/2026)**: lunes a sábado 09:00–18:30 (antes el
     default de la migración, 08:00–13:30, bloqueaba un envío de 10 a 16).
+- **Responsables como lista propia (11/12/2026, pedido de Pompei)**: el select "Responsable" mostraba
+  los usuarios del sistema, que son cuentas compartidas (Pompei1/Pompei2) y se veían como mails. Ahora
+  es una tabla `responsables` con **Tommy, Tania y Juan I**, gestionada desde el mismo select del modal
+  (＋ Crear / renombrar / eliminar, igual que Transportista; no se elimina si tiene planificaciones).
+  La migración pasó las asignaciones existentes según indicó Pompei: Pompei2 → Tommy, Pompei1 →
+  Tania, Juan → Juan I; cualquier otro usuario quedó sin responsable.
+- **Un técnico no puede tener dos planificaciones que se crucen (11/12/2026, pedido de Pompei)**:
+  "no me frena cuando pongo dos planificaciones que se cruzan en un día" — tienen un solo técnico
+  (Mauricio). Al guardar (modal, arrastre del Calendario, Nueva Venta) se rechaza si el **mismo
+  técnico** ya tiene otra planificación que comparte algún día y cuyo horario se pisa: "Todo el día"
+  ocupa el día entero; una hora sin "hasta" ocupa sólo ese inicio; dos horarios que se tocan (9–11 y
+  11–13) no se cruzan. El error sale en el campo Técnico con la fecha, horario y número de la otra.
+  No aplica a envíos ni a planificaciones sin técnico; al editar sin cambiar técnico, fechas ni horario
+  no se vuelve a evaluar (para no trabar cruces que ya existían).
 - **Encabezado del Calendario en pantallas chicas (11/12/2026)**: con título y botones en `col-sm-6`
   cada uno, los 4 botones (Filtros, Bloquear días, Cargar feriados, Nueva Planificación) no entraban en
   un monitor chico de la sucursal y "Nueva Planificación" se montaba sobre los de arriba. Ahora el título

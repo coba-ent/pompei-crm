@@ -61,13 +61,103 @@ class ReglasPlanificacion
             $prefijo.'hora_hasta' => 'exclude_if:'.$todoElDia.',1,true|nullable|date_format:H:i|after:'.$prefijo.'hora',
             $prefijo.'direccion' => 'nullable|string|max:255',
             $prefijo.'notas' => 'nullable|string',
-            $prefijo.'tecnico_id' => 'nullable|exists:tecnicos,id|prohibited_if:'.$prefijo.'tipo,envio',
+            // 11/12/2026 (pedido de Pompei): un técnico no puede tener dos planificaciones que se
+            // crucen (tienen uno solo, Mauricio).
+            $prefijo.'tecnico_id' => ['nullable', 'exists:tecnicos,id', 'prohibited_if:'.$prefijo.'tipo,envio', self::sinCruceDeTecnico($prefijo, $actual)],
             $prefijo.'transportista_id' => 'nullable|exists:transportistas,id|prohibited_if:'.$prefijo.'tipo,instalacion',
             $prefijo.'transportista_nombre' => 'nullable|string|max:255',
-            $prefijo.'responsable_id' => 'nullable|exists:users,id',
+            $prefijo.'responsable_id' => 'nullable|exists:responsables,id',
             $prefijo.'trabajo_ids' => 'nullable|array',
             $prefijo.'trabajo_ids.*' => 'integer|exists:trabajos,id',
         ];
+    }
+
+    /**
+     * 11/12/2026 (pedido de Pompei: "no me frena cuando pongo dos planificaciones que se cruzan en
+     * un día"): el mismo técnico no puede quedar en dos planificaciones superpuestas. Se cruzan si
+     * comparten algún día y sus horarios se pisan; "Todo el día" ocupa el día entero y una hora sin
+     * "hasta" ocupa ese minuto de inicio (igual que en DisponibilidadAgenda). Las canceladas no
+     * cuentan. Al editar sin cambiar técnico, fechas ni horario no se vuelve a evaluar, para no
+     * trabar cambios de notas en cruces que ya existían.
+     */
+    private static function sinCruceDeTecnico(string $prefijo, ?Planificacion $actual): Closure
+    {
+        return function (string $atributo, mixed $valor, Closure $falla) use ($prefijo, $actual) {
+            $r = request();
+            $fecha = $r->input($prefijo.'fecha');
+            if (! $valor || ! $fecha || strtotime((string) $fecha) === false || $r->input($prefijo.'tipo') === 'envio') {
+                return;
+            }
+            $hora = $r->input($prefijo.'hora');
+            $horaHasta = $r->input($prefijo.'hora_hasta');
+            $formato = '/^([01]\d|2[0-3]):[0-5]\d$/';
+            if (($hora && ! preg_match($formato, (string) $hora)) || ($horaHasta && ! preg_match($formato, (string) $horaHasta))) {
+                return; // el formato lo informa date_format
+            }
+            $datos = CrearPlanificacion::normalizar([
+                'fecha' => (string) $fecha,
+                'fecha_hasta' => $r->input($prefijo.'fecha_hasta'),
+                'todo_el_dia' => $r->input($prefijo.'todo_el_dia'),
+                'hora' => $hora,
+                'hora_hasta' => $horaHasta,
+            ]);
+            $desde = Carbon::parse($datos['fecha'])->toDateString();
+            $hasta = Carbon::parse((string) $datos['fecha_hasta'])->toDateString();
+            $hora = $datos['hora'] ? substr((string) $datos['hora'], 0, 5) : null;
+            $horaHasta = $datos['hora_hasta'] ? substr((string) $datos['hora_hasta'], 0, 5) : null;
+
+            if ($actual
+                && (int) $actual->tecnico_id === (int) $valor
+                && $actual->fecha?->toDateString() === $desde
+                && $actual->fecha_hasta?->toDateString() === $hasta
+                && ($actual->hora ? substr((string) $actual->hora, 0, 5) : null) === $hora
+                && ($actual->hora_hasta ? substr((string) $actual->hora_hasta, 0, 5) : null) === $horaHasta) {
+                return; // no se movió
+            }
+
+            $intervalo = self::intervaloDelDia($hora, $horaHasta);
+            $cruce = Planificacion::query()->with('tecnico:id,nombre')
+                ->where('tecnico_id', $valor)
+                ->where('estado', '!=', 'cancelada')
+                ->when($actual, fn ($q) => $q->whereKeyNot($actual->getKey()))
+                ->queSolapa($desde, $hasta)
+                ->orderBy('fecha')->orderBy('hora')->get()
+                ->first(function (Planificacion $p) use ($intervalo) {
+                    $otro = self::intervaloDelDia(
+                        $p->hora ? substr((string) $p->hora, 0, 5) : null,
+                        $p->hora_hasta ? substr((string) $p->hora_hasta, 0, 5) : null,
+                    );
+
+                    return $intervalo[0] < $otro[1] && $otro[0] < $intervalo[1];
+                });
+
+            if ($cruce) {
+                $quien = $cruce->tecnico->nombre ?? 'El técnico';
+                $cuando = $cruce->fecha->format('d/m/Y')
+                    .($cruce->fecha_hasta && ! $cruce->fecha_hasta->isSameDay($cruce->fecha) ? ' al '.$cruce->fecha_hasta->format('d/m/Y') : '');
+                $horario = \App\Http\Controllers\CalendarioController::textoHorario(
+                    $cruce->hora ? substr((string) $cruce->hora, 0, 5) : null,
+                    $cruce->hora_hasta ? substr((string) $cruce->hora_hasta, 0, 5) : null,
+                );
+                $falla($quien.' ya tiene otra planificación que se cruza: '.$cuando.', '.mb_strtolower($horario).' (#'.$cruce->id.').');
+            }
+        };
+    }
+
+    /** @return array{0: int, 1: int} minutos [desde, hasta) del día; sin hora = el día entero */
+    private static function intervaloDelDia(?string $hora, ?string $horaHasta): array
+    {
+        if (! $hora) {
+            return [0, 24 * 60];
+        }
+        [$h, $m] = array_map('intval', explode(':', $hora));
+        $ini = $h * 60 + $m;
+        if (! $horaHasta) {
+            return [$ini, $ini + 1];
+        }
+        [$h2, $m2] = array_map('intval', explode(':', $horaHasta));
+
+        return [$ini, $h2 * 60 + $m2];
     }
 
     /**

@@ -619,6 +619,9 @@
             transportistasStore: "{{ route('transportistas.store') }}",
             transportistasUpdateBase: "{{ url('transportistas') }}",
             transportistasDestroyBase: "{{ url('transportistas') }}",
+            responsablesOpciones: "{{ route('responsables.opciones') }}",
+            responsablesStore: "{{ route('responsables.store') }}",
+            responsablesBase: "{{ url('responsables') }}",
             // Spec 120: catálogo de Trabajos a realizar.
             trabajosOpciones: "{{ route('planificaciones.trabajos.opciones') }}",
             trabajosStore: "{{ route('planificaciones.trabajos.store') }}",
@@ -635,7 +638,6 @@
         },
         ventaId: {{ $venta->id }},
         clienteDomicilio: @json(optional($venta->cliente)->domicilio),
-        usuarios: @json(\App\Models\User::orderBy('name')->get(['id', 'name'])),
     };
     @endcan
 </script>

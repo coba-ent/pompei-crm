@@ -558,6 +558,12 @@ Route::middleware('auth')->group(function () {
     Route::post('transportistas', [TransportistaController::class, 'store'])->name('transportistas.store');
     Route::patch('transportistas/{transportista}', [TransportistaController::class, 'update'])->name('transportistas.update');
     Route::delete('transportistas/{transportista}', [TransportistaController::class, 'destroy'])->name('transportistas.destroy');
+    // Responsables de planificaciones (11/12/2026): mismo patrón que Transportista, gestionados
+    // desde el select del modal de Planificación.
+    Route::get('responsables/opciones', [\App\Http\Controllers\ResponsableController::class, 'opciones'])->name('responsables.opciones');
+    Route::post('responsables', [\App\Http\Controllers\ResponsableController::class, 'store'])->name('responsables.store');
+    Route::patch('responsables/{responsable}', [\App\Http\Controllers\ResponsableController::class, 'update'])->name('responsables.update');
+    Route::delete('responsables/{responsable}', [\App\Http\Controllers\ResponsableController::class, 'destroy'])->name('responsables.destroy');
 
     // Egresos (spec 009) — Compras (+ Pagos/Retenciones/NC-ND/Remitos) y Gastos
     Route::middleware('permiso:compras.ver')->prefix('compras')->name('compras.')->group(function () {

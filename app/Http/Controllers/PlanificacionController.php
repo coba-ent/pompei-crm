@@ -29,7 +29,7 @@ class PlanificacionController extends Controller
 
     public function data(Request $request): JsonResponse
     {
-        $query = Planificacion::query()->with(['tecnico:id,nombre', 'transportista:id,nombre', 'responsable:id,name', 'ventas.cliente:id,nombre', 'trabajos:id,nombre']);
+        $query = Planificacion::query()->with(['tecnico:id,nombre', 'transportista:id,nombre', 'responsable:id,nombre', 'ventas.cliente:id,nombre', 'trabajos:id,nombre']);
 
         if ($request->filled('venta_id')) {
             $ventaId = (int) $request->input('venta_id');
@@ -62,7 +62,7 @@ class PlanificacionController extends Controller
             ->editColumn('fecha_hasta', fn (Planificacion $p) => optional($p->fecha_hasta)->format('Y-m-d'))
             ->addColumn('tecnico', fn (Planificacion $p) => $p->tecnico ? ['id' => $p->tecnico->id, 'nombre' => $p->tecnico->nombre] : null)
             ->addColumn('transportista', fn (Planificacion $p) => $p->transportista ? ['id' => $p->transportista->id, 'nombre' => $p->transportista->nombre] : null)
-            ->addColumn('responsable', fn (Planificacion $p) => $p->responsable ? ['id' => $p->responsable->id, 'name' => $p->responsable->name] : null)
+            ->addColumn('responsable', fn (Planificacion $p) => $p->responsable ? ['id' => $p->responsable->id, 'name' => $p->responsable->nombre] : null)
             ->addColumn('ventas_count', fn (Planificacion $p) => $p->ventas->count())
             ->addColumn('ventas', fn (Planificacion $p) => $p->ventas->map(fn (Venta $v) => [
                 'id' => $v->id,
@@ -148,7 +148,7 @@ class PlanificacionController extends Controller
                 'especialidad' => $planificacion->tecnico->especialidad,
             ] : null,
             'transportista' => $planificacion->transportista ? ['nombre' => $planificacion->transportista->nombre] : null,
-            'responsable' => $planificacion->responsable ? ['nombre' => $planificacion->responsable->name] : null,
+            'responsable' => $planificacion->responsable ? ['nombre' => $planificacion->responsable->nombre] : null,
             'creado_por' => $planificacion->creadoPor ? $planificacion->creadoPor->name : null,
             'creado_en' => $planificacion->created_at?->local()->format('d/m/Y H:i'), // UTC en base → hora argentina en pantalla
             'ventas' => $planificacion->ventas->map(fn (Venta $v) => [

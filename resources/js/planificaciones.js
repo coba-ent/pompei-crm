@@ -115,6 +115,7 @@
     let tecnicos = [];
     let transportistas = [];
     let trabajos = []; // spec 120: [{id, nombre, en_uso}]
+    let responsables = []; // 11/12/2026: [{id, nombre}]
 
     function crearCatalogoGestionable(opts) {
         // opts: { $select, datos, urls:{store,updateBase,destroyBase}, textoCrear, placeholder,
@@ -254,6 +255,7 @@
                     const lista = opts.datos().filter((y) => String(y.id) !== String(id));
                     if (opts.singularKey === 'tecnico') { tecnicos = lista; }
                     else if (opts.singularKey === 'trabajo') { trabajos = lista; }
+                    else if (opts.singularKey === 'responsable') { responsables = lista; }
                     else { transportistas = lista; }
                     // Trabajos (selección múltiple): se quita sólo el eliminado de lo elegido.
                     opts.render(opts.multiple ? null : '');
@@ -270,6 +272,7 @@
 
     let tecnicoCatalogo = null;
     let transportistaCatalogo = null;
+    let responsableCatalogo = null;
 
     function inicializarModal() {
         // Se inicializa si el modal está en la página. Antes se chequeaba `rutas.data` (la ruta del
@@ -321,9 +324,24 @@
 
         const $modal = $('#modal-planificacion');
 
-        initSelect2($('#pl-responsable'), {
-            dropdownParent: $modal, placeholder: 'Sin responsable', allowClear: true,
-            data: [{ id: '', text: '' }].concat((cfg.usuarios || []).map((u) => ({ id: u.id, text: u.name }))),
+        // Responsables (11/12/2026): lista propia de personas (Tommy, Tania, Juan I), ya no los
+        // usuarios del sistema (eran cuentas compartidas y se veían mails).
+        responsableCatalogo = crearCatalogoGestionable({
+            $select: $('#pl-responsable'),
+            datos: () => responsables,
+            urls: { store: rutas.responsablesStore, updateBase: rutas.responsablesBase, destroyBase: rutas.responsablesBase },
+            textoCrear: '＋ Crear Responsable',
+            placeholder: 'Sin responsable',
+            puedeEditar: true,
+            puedeEliminar: true,
+            $btnEditar: $('#btn-renombrar-responsable'),
+            $btnEliminar: $('#btn-eliminar-responsable'),
+            singular: 'Responsable',
+            singularKey: 'responsable',
+        });
+        $.getJSON(rutas.responsablesOpciones).done((resp) => {
+            responsables = (resp.data || []).slice();
+            responsableCatalogo.render($('#pl-responsable').val());
         });
 
         initSelect2($('#pl-ventas'), {
@@ -1178,7 +1196,7 @@
                 // Asignado (técnico o transportista, según el tipo) arriba y el responsable abajo
                 // en chico (05/12/2026: antes sólo mostraba el responsable y una instalación con
                 // técnico se veía "-"). No ordenable: combina dos datos distintos.
-                { data: null, name: 'responsable.name', orderable: false, render: renderAsignado },
+                { data: null, name: 'responsable.nombre', orderable: false, render: renderAsignado },
                 { data: 'direccion', name: 'direccion', render: (v) => v || '-' },
                 { data: null, orderable: false, searchable: false, render: renderAcciones },
             ],
