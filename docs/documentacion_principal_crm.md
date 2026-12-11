@@ -2341,8 +2341,9 @@ una Venta pero no obligatoriamente.
 > **Sidebar y topbar (11/12/2026, pedido del usuario — aplica a toda la app)**: abrir un desplegable
 > del menú (Mensajería, Ingresos…) ya no lo pinta como ítem activo; metisMenu le pone `mm-active` al
 > `<li>` que se abre y quedaban dos ítems coloreados. Sólo se pinta la página actual o el desplegable
-> que la contiene. Además el menú quedó un poco más compacto (padding, fuente 0.88rem, íconos 23 px,
-> logo 118 px) y la topbar + cabecera del sidebar bajaron de 80 a 68 px (variable `--cg-topbar-h` en
+> que la contiene. Además el menú quedó un poco más compacto (padding y logo 118 px; la fuente y
+> los íconos de los enlaces se achicaron a 0.88rem / 23 px pero volvieron a 0.95rem / 27 px el mismo
+> día a pedido de Tania, que no los veía) y la topbar + cabecera del sidebar bajaron de 80 a 68 px (variable `--cg-topbar-h` en
 > `contagram-custom.css`, que también corre el `top` del sidebar y el `padding-top` del contenido).
 
 Detalle completo de campos, reglas y contratos de API en `specs/107-planificaciones-ventas/` y
