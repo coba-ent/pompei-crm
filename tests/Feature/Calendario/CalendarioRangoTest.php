@@ -68,7 +68,19 @@ class CalendarioRangoTest extends TestCase
         $ev = $this->eventos('2026-12-01', '2027-01-01')[0];
 
         $this->assertTrue($ev['allDay']);
-        $this->assertStringStartsWith('09:00–17:00 · Instalación', $ev['title']);
+        $this->assertStringStartsWith('9 a 17', $ev['title']);
+        $this->assertStringNotContainsString('Instalación', $ev['title']);
+    }
+
+    public function test_titulo_arranca_con_el_horario_y_solo_nombra_el_tipo_si_no_es_instalacion(): void
+    {
+        Planificacion::create(['tipo' => 'instalacion', 'fecha' => '2026-12-14', 'hora' => '13:00', 'hora_hasta' => '19:00', 'estado' => 'pendiente']);
+        Planificacion::create(['tipo' => 'envio', 'fecha' => '2026-12-15', 'hora' => '09:30', 'hora_hasta' => '13:00', 'estado' => 'pendiente']);
+        Planificacion::create(['tipo' => 'instalacion', 'fecha' => '2026-12-16', 'hora' => '08:00', 'estado' => 'pendiente']);
+
+        $titulos = collect($this->eventos('2026-12-14', '2026-12-17'))->pluck('title')->all();
+
+        $this->assertSame(['13 a 19', '9:30 a 13 · Envío', '8 hs'], $titulos);
     }
 
     public function test_titulo_con_tecnico_y_trabajos_en_orden_alfabetico(): void
@@ -79,7 +91,7 @@ class CalendarioRangoTest extends TestCase
 
         $ev = $this->eventos('2026-12-14', '2026-12-15')[0];
 
-        $this->assertSame('Instalación — Juan · Cambio de filtro, Colocación de vanitory', $ev['title']);
+        $this->assertSame('Todo el día — Juan · Cambio de filtro, Colocación de vanitory', $ev['title']);
         $this->assertSame(['Cambio de filtro', 'Colocación de vanitory'], $ev['extendedProps']['trabajos']);
     }
 }

@@ -2290,6 +2290,16 @@ una Venta pero no obligatoriamente.
     `ReglasPlanificacion` (vale para el modal, el arrastre y Nueva Venta); no se revalida si una
     planificación ya guardada no cambia de fechas ni de horario. Feriados: proxy
     `GET calendario/feriados?anio=` a la API ArgentinaDatos, cacheado un día.
+- **Texto y color de los eventos del Calendario (pedido de Tania, 11/12/2026)** — para leer la agenda
+  de un vistazo sin abrir cada trabajo:
+  - El texto del evento **arranca con el horario** en formato corto ("13 a 19", "9:30 a 13", "8 hs" si
+    no tiene hora hasta, "Todo el día") en lugar de "Instalación". El tipo sólo se escribe cuando no es
+    instalación ("9:30 a 12 · Envío — …"); igual lo marca el color. Sigue técnico/transportista,
+    trabajos y "(N ventas)". Vale también para los de varios días (antes "09:00–17:00 · Instalación …").
+  - FullCalendar ya no agrega su hora suelta (`displayEventTime: false`) y todos los eventos se dibujan
+    como barra (`eventDisplay: 'block'`); en la vista Mes el texto **se ajusta al cuadrado** en varias
+    líneas en vez de cortarse con "…".
+  - Instalación pasa de azul (#1d4ed8) a **verde azulado (#0f766e)**, también en la leyenda.
 
 Detalle completo de campos, reglas y contratos de API en `specs/107-planificaciones-ventas/` y
 `specs/108-calendario-planificaciones/` (ambas specs implementadas).

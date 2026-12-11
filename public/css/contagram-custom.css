@@ -1413,11 +1413,11 @@ tr.cuenta-orden-placeholder {
     color: #fff;
 }
 .evt-instalacion {
-    background-color: #1d4ed8;
-    border-color: #1d4ed8;
+    background-color: #0f766e;
+    border-color: #0f766e;
 }
 .evt-instalacion .fc-daygrid-event-dot {
-    border-color: #1d4ed8;
+    border-color: #0f766e;
 }
 .evt-envio {
     background-color: #c2410c;
@@ -1440,7 +1440,7 @@ tr.cuenta-orden-placeholder {
  * de un `.fc-daygrid-dot-event` no tiene ese fondo, así que heredaría blanco)
  * para que el evento siga siendo reconocible al pasar el mouse. */
 .evt-instalacion.fc-daygrid-dot-event:hover {
-    background-color: #1d4ed8;
+    background-color: #0f766e;
 }
 .evt-envio.fc-daygrid-dot-event:hover {
     background-color: #c2410c;
@@ -1555,6 +1555,19 @@ tr.cuenta-orden-placeholder {
     font-size: .85rem;
     margin-bottom: 2px;
 }
+/* Pedido de Tania (11/12/2026): el texto del evento se ajusta al cuadrado (varias líneas) en vez
+ * de cortarse con "…", para leer horario, técnico y trabajos sin abrir el evento. Instalación pasa
+ * de azul a verde azulado (#0f766e) a pedido de ella. */
+#calendario-grilla .fc-daygrid-event,
+#calendario-grilla .fc-daygrid-event .fc-event-main-frame,
+#calendario-grilla .fc-daygrid-event .fc-event-title-container,
+#calendario-grilla .fc-daygrid-event .fc-event-title {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.25;
+}
+#calendario-grilla .fc-daygrid-event .fc-event-title { word-break: break-word; text-align: left; }
 
 /* Menú flotante del evento del Calendario (Editar / Ver / acciones de estado): el
  * `.dropdown-item` del template es gris #6f767e, poco legible para los usuarios

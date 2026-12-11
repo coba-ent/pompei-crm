@@ -75,6 +75,12 @@
         // "8:00"), que en una agenda de trabajo se lee como si faltara el dato. Se fuerza
         // siempre HH:MM de 24hs, sin AM/PM (coherente con el <input type="time"> del modal).
         eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+        // Pedido de Tania (11/12/2026): el horario ya viene escrito al principio del título ("13 a 19",
+        // "Todo el día"), así que no se repite la hora suelta de FullCalendar; y todos los eventos se
+        // dibujan como barra de color (no el "punto + texto" de los eventos con hora en vista Mes),
+        // para que el texto pueda ocupar varias líneas dentro del cuadrado (ver contagram-custom.css).
+        displayEventTime: false,
+        eventDisplay: 'block',
         initialView: 'dayGridMonth',
         headerToolbar: {
             left: 'prev,next today',

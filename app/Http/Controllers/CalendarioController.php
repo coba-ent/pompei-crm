@@ -69,6 +69,17 @@ class CalendarioController extends Controller
         return response()->json($planificaciones->map(fn (Planificacion $p) => $this->aEvento($p))->values());
     }
 
+    /** "13 a 19", "9:30 a 13", "9 hs" (sin hora hasta) o "Todo el día". */
+    public static function textoHorario(?string $hora, ?string $horaHasta): string
+    {
+        if (! $hora) {
+            return 'Todo el día';
+        }
+        $corta = fn (string $h) => preg_replace('/^0(?=\d)/', '', str_ends_with($h, ':00') ? substr($h, 0, 2) : $h);
+
+        return $horaHasta ? $corta($hora).' a '.$corta($horaHasta) : $corta($hora).' hs';
+    }
+
     private function aEvento(Planificacion $p): array
     {
         $tipoLabel = self::TIPO_LABELS[$p->tipo] ?? $p->tipo;
@@ -81,25 +92,26 @@ class CalendarioController extends Controller
 
         $trabajos = $p->trabajos->pluck('nombre')->all();
 
-        // Spec 120: trabajos después del técnico (FR-008); en varios días con horario, el horario
-        // va al principio del texto porque el evento se dibuja como barra de días (FR-018).
-        $titulo = $tipoLabel.($quien ? ' — '.$quien : '')
-            .($trabajos ? ' · '.implode(', ', $trabajos) : '')
-            .($ventasCount > 1 ? " ({$ventasCount} ventas)" : '');
-
         $fecha = optional($p->fecha)->format('Y-m-d');
         $hora = $p->hora ? substr($p->hora, 0, 5) : null;
         $horaHasta = $p->hora_hasta ? substr($p->hora_hasta, 0, 5) : null;
         $variosDias = $p->esDeVariosDias();
+
+        // Pedido de Tania (11/12/2026): el texto arranca con el horario ("13 a 19", "Todo el día")
+        // en vez de "Instalación", para leer la agenda de un vistazo sin abrir cada trabajo. Como casi
+        // todo es instalación, el tipo sólo se escribe cuando NO lo es (Envío / Otro); igual lo marca
+        // el color. Spec 120: trabajos después del técnico (FR-008).
+        $titulo = self::textoHorario($hora, $horaHasta)
+            .($p->tipo !== 'instalacion' ? ' · '.$tipoLabel : '')
+            .($quien ? ' — '.$quien : '')
+            .($trabajos ? ' · '.implode(', ', $trabajos) : '')
+            .($ventasCount > 1 ? " ({$ventasCount} ventas)" : '');
 
         if ($variosDias) {
             // Barra de días completos; `end` exclusivo en eventos de día completo.
             $allDay = true;
             $start = $fecha;
             $end = $p->fecha_hasta->copy()->addDay()->format('Y-m-d');
-            if ($hora) {
-                $titulo = $hora.($horaHasta ? '–'.$horaHasta : '').' · '.$titulo;
-            }
         } else {
             $allDay = $hora === null;
             $start = $allDay ? $fecha : $fecha.'T'.$hora;
