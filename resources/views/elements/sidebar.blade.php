@@ -1,6 +1,6 @@
 		<div class="deznav">
 			<div class="deznav-scroll grid-menu">
-				<div class="text-center py-3">
+				<div class="text-center py-3 sidebar-logo">
 					<img src="{{ asset('images/LOGARDO.webp') }}" alt="Logo" style="max-width: 140px; width: 100%; height: auto;">
 				</div>
 				<ul class="metismenu" id="menu">

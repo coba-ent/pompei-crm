@@ -792,6 +792,70 @@ table.dataTable > thead > tr > td {
 }
 
 /* ---------------------------------------------------------------------------
+ * Sidebar y topbar más compactos (pedido del usuario, 11/12/2026): "un
+ * poquitito" menos de padding, fuente, íconos y logo, y topbar más baja (la
+ * cabecera del sidebar `.nav-header` y la topbar `.header` tienen que medir lo
+ * mismo, así que se bajan juntas, con el `top` del sidebar y el `padding-top`
+ * del contenido que dependen de ese alto). Pisa los tamaños de arriba.
+ * ------------------------------------------------------------------------ */
+:root { --cg-topbar-h: 4.25rem; } /* template: 5rem (80px) → 68px */
+.header,
+.nav-header {
+    height: var(--cg-topbar-h) !important;
+}
+.nav-header .nav-control {
+    top: 50% !important;
+    transform: translateY(-50%);
+}
+[data-header-position="fixed"] .content-body,
+.content-body {
+    padding-top: var(--cg-topbar-h) !important;
+}
+.deznav {
+    top: var(--cg-topbar-h) !important;
+    height: calc(100% - var(--cg-topbar-h)) !important;
+}
+.deznav .sidebar-logo {
+    padding-top: .6rem !important;
+    padding-bottom: .6rem !important;
+}
+.deznav .sidebar-logo img {
+    max-width: 118px !important;
+}
+[data-sidebar-style="full"][data-layout="vertical"] .deznav .metismenu > li > a {
+    font-size: 0.88rem;
+    padding: 0.72rem 1.4rem;
+}
+.deznav .metismenu ul a {
+    font-size: 0.84rem;
+    padding-top: 0.4rem;
+    padding-bottom: 0.4rem;
+}
+.deznav .metismenu .menu-icon svg {
+    width: 23px;
+    height: 23px;
+}
+
+/* Abrir un desplegable (Mensajería, Ingresos...) NO lo pinta como activo: metisMenu le pone
+ * `mm-active` al <li> que se abre, y con la regla de "ítem activo" de arriba quedaban dos ítems
+ * coloreados (la página actual + el desplegable abierto). Sólo se pinta el <li> que ES la página
+ * actual (`> a.mm-active`) o que contiene la página actual en su submenú (`ul a.mm-active`). */
+.deznav .metismenu > li.mm-active:not(:has(> a.mm-active)):not(:has(ul a.mm-active)) > a {
+    background-color: transparent;
+    color: #212529;
+}
+.deznav .metismenu > li.mm-active:not(:has(> a.mm-active)):not(:has(ul a.mm-active)) > a g [fill],
+.deznav .metismenu > li.mm-active:not(:has(> a.mm-active)):not(:has(ul a.mm-active)) > a .menu-icon svg path {
+    fill: #6F767E;
+}
+.deznav .metismenu > li.mm-active:not(:has(> a.mm-active)):not(:has(ul a.mm-active)):hover > a {
+    color: #28ACE3;
+}
+.deznav .metismenu > li.mm-active:not(:has(> a.mm-active)):not(:has(ul a.mm-active)):hover > a .menu-icon svg path {
+    fill: #28ACE3;
+}
+
+/* ---------------------------------------------------------------------------
  * Botón "Acciones" de las tablas (dropdown que reusa el color del estado de
  * la fila, ej. `btn-outline-{{ $badge }}`): pedido del cliente, que se vean
  * siempre "rellenos" (como al hacer hover), no en outline.
