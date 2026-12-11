@@ -2304,6 +2304,8 @@ una Venta pero no obligatoriamente.
     **rojo (#dc2626)**, sea del tipo que sea (clase `evt-todo-dia`, pisa el color del tipo); lo de medio
     día (con hora) conserva el color de su tipo. Un rango de varios días con hora no cuenta como "todo
     el día". La leyenda suma "Todo el día (cualquier tipo)".
+  - **Envío en amarillo (11/12/2026, pedido de Pompei)**: de naranja (#c2410c) a **amarillo (#facc15)**
+    con texto gris oscuro (el blanco no se lee sobre amarillo); si es de todo el día igual va en rojo.
   - **Horario de trabajo cargado en producción (11/12/2026)**: lunes a sábado 09:00–18:30 (antes el
     default de la migración, 08:00–13:30, bloqueaba un envío de 10 a 16).
 - **Encabezado del Calendario en pantallas chicas (11/12/2026)**: con título y botones en `col-sm-6`
