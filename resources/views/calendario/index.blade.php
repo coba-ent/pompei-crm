@@ -82,7 +82,7 @@
                      alcanza; la leyenda deja explícito qué es cada uno. --}}
                 <div class="d-flex flex-wrap gap-3 mb-3 small fw-semibold" id="calendario-leyenda">
                     <span><span class="d-inline-block rounded me-1 align-middle" style="width:14px;height:14px;background:#0f766e;"></span>Instalación</span>
-                    <span><span class="d-inline-block rounded me-1 align-middle" style="width:14px;height:14px;background:#facc15;"></span>Envío</span>
+                    <span><span class="d-inline-block rounded me-1 align-middle" style="width:14px;height:14px;background:#a16207;"></span>Envío</span>
                     <span><span class="d-inline-block rounded me-1 align-middle" style="width:14px;height:14px;background:#6d28d9;"></span>Otro</span>
                     <span><span class="d-inline-block rounded me-1 align-middle" style="width:14px;height:14px;background:#dc2626;"></span>Todo el día (cualquier tipo)</span>
                     <span class="text-body">✓ = Enviado / Instalado / Realizado</span>

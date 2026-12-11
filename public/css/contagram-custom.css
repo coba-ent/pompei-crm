@@ -1484,11 +1484,11 @@ tr.cuenta-orden-placeholder {
     border-color: #0f766e;
 }
 .evt-envio {
-    background-color: #facc15;
-    border-color: #facc15;
+    background-color: #a16207;
+    border-color: #a16207;
 }
 .evt-envio .fc-daygrid-event-dot {
-    border-color: #facc15;
+    border-color: #a16207;
 }
 .evt-otro {
     background-color: #6d28d9;
@@ -1507,19 +1507,13 @@ tr.cuenta-orden-placeholder {
     background-color: #0f766e;
 }
 .evt-envio.fc-daygrid-dot-event:hover {
-    background-color: #facc15;
+    background-color: #a16207;
 }
 .evt-otro.fc-daygrid-dot-event:hover {
     background-color: #6d28d9;
 }
-/* Envío en amarillo (11/12/2026, pedido de Pompei; antes naranja #c2410c). Sobre amarillo el
- * texto blanco no se lee: va en gris oscuro, salvo cuando es de todo el día (fondo rojo). */
-.fc-event.evt-envio:not(.evt-todo-dia),
-.fc-event.evt-envio:not(.evt-todo-dia) .fc-event-main,
-.fc-event.evt-envio:not(.evt-todo-dia) .fc-event-title,
-.fc-event.evt-envio:not(.evt-todo-dia) .fc-event-time {
-    color: #1f2937;
-}
+/* Envío en amarillo oscuro/mostaza (11/12/2026, pedido de Pompei; antes naranja #c2410c):
+ * lo bastante oscuro para que el texto blanco se lea (contraste ~4.9:1). */
 /* Pedido de Tania (11/12/2026): lo que ocupa TODO EL DÍA va en rojo, sea del tipo que sea;
  * lo de medio día conserva el color de su tipo. Va después de los colores por tipo y con
  * más especificidad para pisarlos. */
