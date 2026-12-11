@@ -8,24 +8,27 @@
 <div class="content-body">
     <div class="container-fluid">
         <div class="row align-items-center mb-3">
-            <div class="col-sm-6">
+            {{-- 11/12/2026: el título ocupa poco; con col-sm-6/6 los 4 botones no entraban en pantallas
+                 chicas y "Nueva Planificación" se montaba sobre los de arriba. Título angosto, botones con
+                 el resto del ancho y, si igual no entran, bajan de renglón con separación (gap). --}}
+            <div class="col-md-3 col-lg-2">
                 <h4 class="mb-0">Calendario</h4>
             </div>
-            <div class="col-sm-6 text-sm-end">
+            <div class="col-md-9 col-lg-10 d-flex flex-wrap justify-content-md-end gap-2 mt-2 mt-md-0">
                 {{-- Filtros plegables (05/12/2026, pedido del usuario): ocultos por defecto para no
                      robarle alto a la grilla. El contador avisa que hay filtros aplicados aunque el
                      panel esté cerrado. --}}
-                <button type="button" class="btn btn-outline-primary me-1" id="btn-calendario-filtros"
+                <button type="button" class="btn btn-outline-primary" id="btn-calendario-filtros"
                         data-bs-toggle="collapse" data-bs-target="#calendario-filtros" aria-expanded="false" aria-controls="calendario-filtros">
                     <i class="fas fa-filter me-1"></i> Filtros
                     <span class="badge bg-danger ms-1 d-none" id="calendario-filtros-cuenta">0</span>
                 </button>
                 @can('planificaciones.crear')
                     {{-- Spec 123: bloqueos de agenda (feriados, días sin trabajo). --}}
-                    <button type="button" class="btn btn-outline-danger me-1" id="btn-calendario-bloquear">
+                    <button type="button" class="btn btn-outline-danger" id="btn-calendario-bloquear">
                         <i class="fas fa-ban me-1"></i> Bloquear días
                     </button>
-                    <button type="button" class="btn btn-outline-danger me-1" id="btn-calendario-feriados">
+                    <button type="button" class="btn btn-outline-danger" id="btn-calendario-feriados">
                         <i class="fas fa-flag me-1"></i> Cargar feriados
                     </button>
                     <button type="button" class="btn btn-primary" id="btn-calendario-nueva-planificacion">

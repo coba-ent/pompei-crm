@@ -2300,6 +2300,11 @@ una Venta pero no obligatoriamente.
     como barra (`eventDisplay: 'block'`); en la vista Mes el texto **se ajusta al cuadrado** en varias
     líneas en vez de cortarse con "…".
   - Instalación pasa de azul (#1d4ed8) a **verde azulado (#0f766e)**, también en la leyenda.
+- **Encabezado del Calendario en pantallas chicas (11/12/2026)**: con título y botones en `col-sm-6`
+  cada uno, los 4 botones (Filtros, Bloquear días, Cargar feriados, Nueva Planificación) no entraban en
+  un monitor chico de la sucursal y "Nueva Planificación" se montaba sobre los de arriba. Ahora el título
+  va en `col-md-3 col-lg-2`, los botones en `col-md-9 col-lg-10` con `d-flex flex-wrap gap-2`: entran en
+  una línea hasta ~600 px de ancho y, si no, bajan de renglón con separación en vez de pisarse.
 
 Detalle completo de campos, reglas y contratos de API en `specs/107-planificaciones-ventas/` y
 `specs/108-calendario-planificaciones/` (ambas specs implementadas).
