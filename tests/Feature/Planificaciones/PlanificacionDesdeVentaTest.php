@@ -113,13 +113,13 @@ class PlanificacionDesdeVentaTest extends TestCase
         $this->postJson(route('ventas.store'), $this->datosVenta([
             'planificacion' => [
                 'tipo' => 'instalacion', 'fecha' => '2026-12-14', 'fecha_hasta' => '2026-12-15',
-                'todo_el_dia' => 0, 'hora' => '09:00', 'hora_hasta' => '17:00', 'trabajo_ids' => [$trabajo->id],
+                'todo_el_dia' => 0, 'hora' => '09:00', 'hora_hasta' => '13:00', 'trabajo_ids' => [$trabajo->id],
             ],
         ]))->assertCreated();
 
         $p = Planificacion::firstOrFail();
         $this->assertSame('2026-12-15', $p->fecha_hasta->format('Y-m-d'));
-        $this->assertSame('09:00 a 17:00', $p->textoHorario());
+        $this->assertSame('09:00 a 13:00', $p->textoHorario());
         $this->assertSame([$trabajo->id], $p->trabajos()->pluck('trabajos.id')->all());
     }
 

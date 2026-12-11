@@ -28,7 +28,8 @@ class UpdatePlanificacionRequest extends FormRequest
     public function rules(): array
     {
         // Spec 120: mismas reglas que el alta (ReglasPlanificacion), más estado y ventas.
-        return ReglasPlanificacion::alta() + [
+        // Spec 123: con la planificación actual, para no revalidar la agenda si no se movió.
+        return ReglasPlanificacion::alta('', $this->route('planificacion')) + [
             // Cancelar = eliminar (10/12/2026): no se guarda una planificación "cancelada".
             'estado' => 'nullable|in:pendiente,realizada',
             'venta_ids' => 'nullable|array',

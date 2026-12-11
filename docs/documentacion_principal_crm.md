@@ -2269,6 +2269,28 @@ una Venta pero no obligatoriamente.
   respondía porque se enganchaba al abrir el formulario de edición (que el Calendario no abre al
   cancelar desde el menú); ahora se engancha al cargar la página.
 
+- **Horario de trabajo y bloqueos de agenda (spec 123, implementada 10/12/2026)** — pedido de Tania (planilla con feriados en rojo y "siempre trabajamos medio día"):
+  - **Horario de trabajo** semanal en **franjas** por día (Configuración → Agenda; ej. 08:00–12:00 y
+    14:00–18:00 si cierran al mediodía). Por defecto lunes a sábado 08:00–13:30, domingo no laborable.
+    El Calendario sombrea lo que queda fuera (vistas Semana/Día).
+  - **Bloqueos** de agenda (feriados, vísperas, días sin trabajo): rango de fechas, día entero o franja,
+    motivo; en rojo en el Calendario. Botón "Cargar feriados nacionales" (API pública ArgentinaDatos,
+    puentes desmarcados por defecto, sin duplicar). Generales, no por técnico.
+  - **Bloqueo duro**: no se puede crear ni mover una planificación fuera del horario de trabajo ni sobre
+    un bloqueo (formulario, arrastre del Calendario y Nueva Venta). Editar sin cambiar fechas/horario sí
+    se puede. Bloquear un día con planificaciones las deja como están y avisa cuáles quedaron adentro.
+  - Detalle en `specs/123-agenda-horario-y-bloqueos/`.
+  - **Decisiones de la implementación (10/12/2026)**: en un trabajo de **varios días**, un día no
+    laborable del medio (ej. el domingo de una instalación de viernes a lunes) no impide agendar —ese
+    día no se trabaja—; el primer y el último día sí tienen que ser laborables, y un bloqueo dentro
+    del rango sí rechaza. En la vista **Mes**, FullCalendar no dibuja los eventos de fondo con hora,
+    así que un bloqueo de franja se muestra además como una marca chica ("🔒 10:00–13:30 Víspera")
+    que se oculta en Semana/Día (ahí ya se ve la franja roja); clic en la marca o en un día/franja
+    bloqueado abre el bloqueo en vez del alta. La regla vive en `DisponibilidadAgenda` y la llama
+    `ReglasPlanificacion` (vale para el modal, el arrastre y Nueva Venta); no se revalida si una
+    planificación ya guardada no cambia de fechas ni de horario. Feriados: proxy
+    `GET calendario/feriados?anio=` a la API ArgentinaDatos, cacheado un día.
+
 Detalle completo de campos, reglas y contratos de API en `specs/107-planificaciones-ventas/` y
 `specs/108-calendario-planificaciones/` (ambas specs implementadas).
 

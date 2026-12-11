@@ -66,6 +66,8 @@ use App\Http\Controllers\TesoreriaController;
 use App\Http\Controllers\TipoProductoController;
 use App\Http\Controllers\TransportistaController;
 use App\Http\Controllers\TrabajoController;
+use App\Http\Controllers\AgendaBloqueoController;
+use App\Http\Controllers\Configuracion\AgendaConfiguracionController;
 use App\Http\Controllers\VendedorController;
 use App\Http\Controllers\VentaController;
 use Illuminate\Support\Facades\Route;
@@ -635,6 +637,17 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permiso:planificaciones.ver')->prefix('calendario')->name('calendario.')->group(function () {
         Route::get('/', [CalendarioController::class, 'index'])->name('index');
         Route::get('eventos', [CalendarioController::class, 'eventos'])->name('eventos');
+
+        // Spec 123: bloqueos de agenda (feriados, días sin trabajo). Rutas fijas antes de {bloqueo}.
+        Route::get('bloqueos', [AgendaBloqueoController::class, 'eventos'])->name('bloqueos.eventos');
+        Route::middleware('permiso:planificaciones.crear')->group(function () {
+            Route::get('feriados', [AgendaBloqueoController::class, 'feriados'])->name('feriados');
+            Route::post('bloqueos/feriados', [AgendaBloqueoController::class, 'cargarFeriados'])->name('bloqueos.feriados');
+            Route::post('bloqueos', [AgendaBloqueoController::class, 'store'])->name('bloqueos.store');
+            Route::put('bloqueos/{bloqueo}', [AgendaBloqueoController::class, 'update'])->name('bloqueos.update');
+        });
+        Route::get('bloqueos/{bloqueo}', [AgendaBloqueoController::class, 'show'])->name('bloqueos.show');
+        Route::middleware('permiso:planificaciones.eliminar')->delete('bloqueos/{bloqueo}', [AgendaBloqueoController::class, 'destroy'])->name('bloqueos.destroy');
     });
 
     // Técnicos (spec 107): padrón propio con ABM, a diferencia de Transportista.
@@ -744,6 +757,9 @@ Route::middleware('auth')->group(function () {
         Route::middleware('admin')->group(function () {
             Route::get('/', [ConfiguracionController::class, 'index'])->name('index');
             Route::put('ventas', [ConfiguracionVentasController::class, 'guardar'])->name('ventas.guardar');
+            // Spec 123: horario de trabajo de la agenda (franjas por día).
+            Route::get('agenda', [AgendaConfiguracionController::class, 'mostrar'])->name('agenda.mostrar');
+            Route::put('agenda', [AgendaConfiguracionController::class, 'guardar'])->name('agenda.guardar');
         });
 
         Route::middleware('admin')->prefix('usuarios')->name('usuarios.')->group(function () {

@@ -23,7 +23,16 @@ class CalendarioController extends Controller
 
     public function index(): View
     {
-        return view('calendario.index', ['CurrentPage' => 'calendario']);
+        // Spec 123: horario de trabajo para `businessHours` de FullCalendar (una entrada por franja;
+        // FullCalendar numera domingo = 0, nosotros 7).
+        $businessHours = [];
+        foreach (\App\Models\AgendaFranja::horarioPorDia() as $dia => $franjas) {
+            foreach ($franjas as [$desde, $hasta]) {
+                $businessHours[] = ['daysOfWeek' => [$dia % 7], 'startTime' => $desde, 'endTime' => $hasta];
+            }
+        }
+
+        return view('calendario.index', ['CurrentPage' => 'calendario', 'businessHours' => $businessHours]);
     }
 
     /**

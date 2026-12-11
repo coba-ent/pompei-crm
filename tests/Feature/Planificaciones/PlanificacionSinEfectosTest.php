@@ -85,7 +85,7 @@ class PlanificacionSinEfectosTest extends TestCase
 
         $this->postJson(route('planificaciones.store'), [
             'tipo' => 'instalacion', 'fecha' => '2026-12-14', 'fecha_hasta' => '2026-12-15',
-            'todo_el_dia' => 0, 'hora' => '09:00', 'hora_hasta' => '17:00', 'trabajo_ids' => [$trabajoId],
+            'todo_el_dia' => 0, 'hora' => '09:00', 'hora_hasta' => '13:00', 'trabajo_ids' => [$trabajoId],
         ])->assertCreated();
         $planificacion = Planificacion::first();
 
@@ -108,5 +108,17 @@ class PlanificacionSinEfectosTest extends TestCase
         $this->getJson(route('planificaciones.trabajos.sugeridos', ['producto_ids' => [$producto->id]]))->assertOk();
 
         $this->assertSame($antes, $this->conteos(), 'Vincular trabajos o pedir sugerencias generó un efecto — viola FR-010 (spec 122).');
+    }
+
+    /** Spec 123, FR-016: bloqueos y horario de agenda tampoco generan efectos. */
+    public function test_bloqueos_y_horario_no_generan_efectos(): void
+    {
+        $antes = $this->conteos();
+
+        $id = $this->postJson(route('calendario.bloqueos.store'), ['fecha_desde' => '2026-12-25', 'todo_el_dia' => 1, 'motivo' => 'Navidad'])->assertCreated()->json('bloqueo.id');
+        $this->deleteJson(route('calendario.bloqueos.destroy', $id))->assertOk();
+        $this->putJson(route('configuracion.agenda.guardar'), ['franjas' => [1 => [['desde' => '08:00', 'hasta' => '13:30']]]])->assertOk();
+
+        $this->assertSame($antes, $this->conteos(), 'La agenda generó un efecto en stock/tesorería/fiscal — viola FR-016 (spec 123).');
     }
 }

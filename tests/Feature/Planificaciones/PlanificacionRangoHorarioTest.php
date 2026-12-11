@@ -75,7 +75,7 @@ class PlanificacionRangoHorarioTest extends TestCase
         $venta = Venta::factory()->create();
         $this->alta(['fecha' => '2026-12-10', 'fecha_hasta' => '2026-12-16', 'venta_ids' => [$venta->id]])->assertCreated(); // cruza el período
         $this->alta(['fecha' => '2026-12-01', 'venta_ids' => [$venta->id]])->assertCreated(); // antes
-        $this->alta(['fecha' => '2026-12-20', 'venta_ids' => [$venta->id]])->assertCreated(); // después
+        $this->alta(['fecha' => '2026-12-21', 'venta_ids' => [$venta->id]])->assertCreated(); // después
 
         $resp = $this->getJson(route('planificaciones.data', [
             'venta_id' => $venta->id, 'desde' => '2026-12-15', 'hasta' => '2026-12-18',
@@ -155,11 +155,11 @@ class PlanificacionRangoHorarioTest extends TestCase
     public function test_contrato_viejo_sin_campos_nuevos_sigue_funcionando(): void
     {
         $this->alta([])->assertCreated(); // sin hora, sin todo_el_dia ⇒ todo el día
-        $this->alta(['hora' => '15:30'])->assertCreated();
+        $this->alta(['hora' => '10:30'])->assertCreated();
 
         [$a, $b] = Planificacion::orderBy('id')->get()->all();
         $this->assertTrue($a->esTodoElDia());
-        $this->assertSame('15:30', substr((string) $b->hora, 0, 5));
+        $this->assertSame('10:30', substr((string) $b->hora, 0, 5));
         $this->assertSame('2026-12-14', $b->fecha_hasta->format('Y-m-d'));
     }
 }

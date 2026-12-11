@@ -43,6 +43,11 @@
                     <i class="fas fa-cash-register me-1"></i> Ventas
                 </button>
             </li>
+            <li class="nav-item" role="presentation" data-tab-clave="agenda">
+                <button class="nav-link" id="tab-agenda-btn" data-bs-toggle="tab" data-bs-target="#tab-agenda" type="button" role="tab">
+                    <i class="fas fa-calendar-alt me-1"></i> Agenda
+                </button>
+            </li>
             <li class="nav-item" role="presentation" data-tab-clave="vendedores">
                 <button class="nav-link" id="tab-vendedores-btn" data-bs-toggle="tab" data-bs-target="#tab-vendedores" type="button" role="tab">
                     <i class="fas fa-user-tie me-1"></i> Vendedores
@@ -68,6 +73,9 @@
             </div>
             <div class="tab-pane fade" id="tab-ventas" role="tabpanel">
                 @include('configuracion.ventas._tab')
+            </div>
+            <div class="tab-pane fade" id="tab-agenda" role="tabpanel" data-tab-pane-clave="agenda">
+                @include('configuracion.agenda._tab')
             </div>
             <div class="tab-pane fade" id="tab-vendedores" role="tabpanel">
                 @include('configuracion.vendedores._tab')
@@ -253,4 +261,11 @@
     };
 </script>
 @vite(['resources/js/configuracion-vendedores.js'])
+
+<script>
+    window.AgendaConfig = {
+        rutas: { mostrar: @json(route('configuracion.agenda.mostrar')), guardar: @json(route('configuracion.agenda.guardar')) },
+    };
+</script>
+@vite(['resources/js/configuracion-agenda.js'])
 @endsection

@@ -1567,3 +1567,15 @@ tr.cuenta-orden-placeholder {
 }
 #menu-evento-planificacion .dropdown-item.text-success { color: #15803d !important; }
 #menu-evento-planificacion .dropdown-item.text-warning { color: #b45309 !important; }
+
+/* Spec 123 — bloqueos de agenda en el Calendario: fondo rojo con el motivo (día entero) y, en la
+   vista Mes, una marca para los bloqueos de una franja (que en Semana/Día ya se ven como franja roja,
+   así que ahí la marca se oculta). */
+#calendario-grilla .fc-bg-event.evt-bloqueo { background: rgba(220, 38, 38, .28) !important; opacity: 1; }
+#calendario-grilla .fc-bg-event.evt-bloqueo .fc-event-title { color: #7f1d1d; font-weight: 700; font-style: normal; font-size: .95rem; margin-top: 1.8rem; text-align: center; }
+#calendario-grilla .fc-timegrid .evt-bloqueo-marca,
+#calendario-grilla .fc-timegrid-view .fc-daygrid-event.evt-bloqueo-marca { display: none; }
+#calendario-grilla .evt-bloqueo-marca { cursor: pointer; font-weight: 600; background: #fecaca !important; border-color: #dc2626 !important; }
+#calendario-grilla .evt-bloqueo-marca .fc-event-title,
+#calendario-grilla .evt-bloqueo-marca .fc-event-main { color: #991b1b !important; }
+#calendario-grilla .evt-bloqueo-marca .fc-event-title::before { content: "\1F512  "; }

@@ -779,6 +779,19 @@ de limpieza de nombres (`Trabajo::nombreDesdeProducto`).
 trabajo_id)`, timestamps. Sólo tienen filas las planificaciones de tipo `instalacion` u `otro`:
 guardar una como `envio` le borra los trabajos.
 
+### `agenda_franjas`
+**Nueva en spec 123.** Horario de trabajo semanal: id, dia_semana (1 = lunes … 7 = domingo, ISO),
+hora_desde, hora_hasta (time), timestamps. Varias franjas por día (ej. cortar al mediodía); un día sin
+franjas es no laborable. Sin superposición entre franjas del mismo día (validado en la app). Sembrada
+con lunes a sábado 08:00–13:30. Si la tabla queda vacía, no se restringe por horario.
+
+### `agenda_bloqueos`
+**Nueva en spec 123.** Días o franjas en que no se puede agendar (feriados, vísperas, vacaciones): id,
+fecha_desde, fecha_hasta (date), hora_desde / hora_hasta (time, nullable — ambas null = día entero),
+motivo (string), origen (enum `manual` / `feriado_nacional`), creado_por_id (FK → users, nullable),
+timestamps. Generales (no por técnico). Una planificación nueva o movida no puede superponerse con un
+bloqueo ni salir del horario de `agenda_franjas`; las ya guardadas no se tocan.
+
 ### `otros_ingresos`
 id, fecha (date), monto (decimal(14,2)), categoria_id (FK → categorias, tipo=`ingreso` — el enum de
 `categorias.tipo` ya contempla este valor, ver §2), cuenta_tesoreria_id (FK → `cuentas_tesoreria`,

@@ -95,6 +95,18 @@
         // desde Editar); sólo se arrastra, y el arrastre corre el rango entero.
         eventDurationEditable: false,
         dayMaxEvents: 4,
+        // Spec 123: horario de trabajo — en Semana/Día lo de afuera se ve sombreado. Si no hay
+        // franjas configuradas, `false` (sin sombreado) en vez de sombrear todo.
+        businessHours: (cfg.businessHours || []).length ? cfg.businessHours : false,
+        // Spec 123: bloqueos de agenda como eventos de fondo rojos, en una segunda fuente.
+        eventSources: [{
+            id: 'bloqueos',
+            events: function (info, ok, falla) {
+                $.getJSON(cfg.rutas.bloqueos, { start: info.startStr, end: info.endStr })
+                    .done((eventos) => ok(eventos))
+                    .fail((xhr) => falla(xhr));
+            },
+        }],
 
         // Indicador de carga (05/12/2026, pedido del usuario): al cambiar de mes/semana o de
         // filtro, la grilla nueva se dibujaba vacía mientras llegaban los eventos y parecía que
@@ -127,6 +139,8 @@
         // directo a edición como antes.
         eventClick: function (info) {
             info.jsEvent.preventDefault();
+            // Spec 123: la marca de un bloqueo de franja (vista Mes) abre el bloqueo, no el menú.
+            if ((info.event.extendedProps || {}).tipo === 'bloqueo') { abrirModalBloqueo(info.event.extendedProps.bloqueo_id); return; }
             // clientX/clientY (relativas al viewport), no pageX/pageY (relativas al documento
             // completo, con scroll incluido): el menú se posiciona con `position: fixed`, que es
             // relativo al viewport, así que pageX/pageY lo hacían aparecer lejos del evento en
@@ -141,7 +155,10 @@
         },
 
         // US2 (T014): alta con la fecha del día clickeado precargada vía AppFecha.set (FR-011, FR-024).
+        // Spec 123: si se clickea un día (o una franja) bloqueado, en vez del alta se abre el bloqueo.
         dateClick: function (info) {
+            const bloqueos = bloqueosEn(info.date, info.allDay);
+            if (bloqueos.length) { abrirBloqueos(bloqueos); return; }
             window.AppPlanificaciones.abrirModal({
                 fecha: info.dateStr.slice(0, 10),
                 onGuardado: () => calendar.refetchEvents(),
@@ -276,5 +293,230 @@
     // Alta desde el botón de la cabecera (sin fecha precargada: la de hoy, como en el detalle de Venta).
     $('#btn-calendario-nueva-planificacion').on('click', function () {
         window.AppPlanificaciones.abrirModal({ onGuardado: () => calendar.refetchEvents() });
+    });
+
+    // =====================================================================================
+    // Spec 123 — bloqueos de agenda (feriados, días sin trabajo) y feriados nacionales.
+    // =====================================================================================
+    const permisos = cfg.permisos || {};
+    const CSRF = $('meta[name="csrf-token"]').attr('content');
+
+    function isoLocal(d) {
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    /**
+     * Bloqueos (eventos de fondo) que cubren lo clickeado. En un día completo (vista Mes o fila "todo el
+     * día") sólo cuentan los de día entero: un bloqueo de franja deja libre el resto del día y se puede
+     * agendar (la regla del servidor rechaza si se pisa). En una franja horaria, cuenta cualquiera que
+     * la cubra.
+     */
+    function bloqueosEn(fecha, esDiaCompleto) {
+        const vistos = {};
+        return calendar.getEvents().filter((ev) => {
+            const p = ev.extendedProps || {};
+            if (p.tipo !== 'bloqueo' || ev.display !== 'background' || vistos[p.bloqueo_id]) { return false; }
+            const inicio = ev.start; const fin = ev.end || ev.start;
+            let cubre;
+            if (esDiaCompleto) {
+                cubre = ev.allDay && inicio <= fecha && fecha < fin;
+            } else {
+                cubre = ev.allDay ? (isoLocal(inicio) <= isoLocal(fecha) && isoLocal(fecha) < isoLocal(fin)) : (inicio <= fecha && fecha < fin);
+            }
+            if (cubre) { vistos[p.bloqueo_id] = true; }
+            return cubre;
+        });
+    }
+
+    function abrirBloqueos(eventos) {
+        if (eventos.length === 1) { abrirModalBloqueo(eventos[0].extendedProps.bloqueo_id); return; }
+        const $lista = $('#bloqueos-dia-lista').empty();
+        eventos.forEach((ev) => {
+            $('<button>', { type: 'button', class: 'list-group-item list-group-item-action' })
+                .append($('<div>', { class: 'fw-semibold' }).text(ev.extendedProps.motivo))
+                .append($('<div>', { class: 'small text-muted' }).text(ev.extendedProps.texto))
+                .on('click', () => {
+                    bootstrap.Modal.getInstance(document.getElementById('modal-bloqueos-dia'))?.hide();
+                    abrirModalBloqueo(ev.extendedProps.bloqueo_id);
+                })
+                .appendTo($lista);
+        });
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-bloqueos-dia')).show();
+    }
+
+    function normalizarHora(valor) {
+        const v = String(valor || '').trim();
+        if (!v) { return ''; }
+        let h; let m;
+        const conDosPuntos = v.match(/^(\d{1,2})[:.](\d{1,2})$/);
+        if (conDosPuntos) { h = +conDosPuntos[1]; m = +conDosPuntos[2]; }
+        else if (/^\d{1,4}$/.test(v)) {
+            if (v.length <= 2) { h = +v; m = 0; } else { h = +v.slice(0, v.length - 2); m = +v.slice(-2); }
+        } else { return v; }
+        if (h > 23 || m > 59) { return v; }
+        return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+    }
+
+    function horasBloqueoVisibles() { $('.bq-horas').toggle(!$('#bq-todo-el-dia').is(':checked')); }
+    $('#bq-todo-el-dia').on('change', horasBloqueoVisibles);
+    $('#bq-hora-desde, #bq-hora-hasta').on('blur', function () { $(this).val(normalizarHora($(this).val())); });
+    $('#bq-fecha-desde').on('change blur', function () {
+        if (!window.AppFecha) { return; }
+        const d = window.AppFecha.get($('#bq-fecha-desde'));
+        const h = window.AppFecha.get($('#bq-fecha-hasta'));
+        if (d && (!h || h < d)) { window.AppFecha.set($('#bq-fecha-hasta'), d); }
+    });
+
+    function limpiarErroresBloqueo() {
+        $('#form-bloqueo .is-invalid').removeClass('is-invalid');
+        $('#form-bloqueo .invalid-feedback').text('');
+    }
+
+    function abrirModalBloqueo(id) {
+        limpiarErroresBloqueo();
+        $('#bq-id').val(id || '');
+        $('#btn-bloqueo-eliminar').toggleClass('d-none', !id || !permisos.eliminar);
+        $('#modal-bloqueo-titulo').text(id ? 'Bloqueo' : 'Bloquear días');
+        $('#form-bloqueo :input').prop('disabled', !permisos.crear);
+        if (!id) {
+            const hoy = window.AppFecha ? window.AppFecha.hoy() : '';
+            if (window.AppFecha) { window.AppFecha.set($('#bq-fecha-desde'), hoy); window.AppFecha.set($('#bq-fecha-hasta'), hoy); }
+            $('#bq-todo-el-dia').prop('checked', true);
+            $('#bq-hora-desde, #bq-hora-hasta, #bq-motivo').val('');
+            horasBloqueoVisibles();
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-bloqueo')).show();
+            return;
+        }
+        $.getJSON(cfg.rutas.bloqueosBase + '/' + id).done((b) => {
+            if (window.AppFecha) { window.AppFecha.set($('#bq-fecha-desde'), b.fecha_desde); window.AppFecha.set($('#bq-fecha-hasta'), b.fecha_hasta); }
+            $('#bq-todo-el-dia').prop('checked', !!b.todo_el_dia);
+            $('#bq-hora-desde').val(b.hora_desde || '');
+            $('#bq-hora-hasta').val(b.hora_hasta || '');
+            $('#bq-motivo').val(b.motivo || '');
+            horasBloqueoVisibles();
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-bloqueo')).show();
+        }).fail((xhr) => {
+            if (window.AppErrores) { window.AppErrores.toast(xhr, 'No se pudo abrir el bloqueo.'); } else { toast('error', 'No se pudo abrir el bloqueo.'); }
+        });
+    }
+
+    function avisarAfectadas(afectadas) {
+        if (!afectadas || !afectadas.length) { return; }
+        const detalle = afectadas.slice(0, 5).map((a) => a.fecha_ar + ' · ' + a.tipo_label + (a.cliente ? ' (' + a.cliente + ')' : '')).join('; ');
+        toast('warning', (afectadas.length === 1 ? 'Quedó 1 planificación' : 'Quedaron ' + afectadas.length + ' planificaciones')
+            + ' dentro del bloqueo: ' + detalle + (afectadas.length > 5 ? '…' : '') + '. Reprogramalas o cancelalas.');
+    }
+
+    $('#btn-calendario-bloquear').on('click', () => abrirModalBloqueo(null));
+
+    $('#btn-bloqueo-guardar').on('click', function () {
+        limpiarErroresBloqueo();
+        const id = $('#bq-id').val();
+        const todo = $('#bq-todo-el-dia').is(':checked');
+        const datos = {
+            fecha_desde: window.AppFecha ? window.AppFecha.get($('#bq-fecha-desde')) : '',
+            fecha_hasta: (window.AppFecha ? window.AppFecha.get($('#bq-fecha-hasta')) : '') || null,
+            todo_el_dia: todo ? 1 : 0, // 1/0: jQuery manda "true"/"false" como texto y `boolean` lo rechaza
+            hora_desde: todo ? null : (normalizarHora($('#bq-hora-desde').val()) || null),
+            hora_hasta: todo ? null : (normalizarHora($('#bq-hora-hasta').val()) || null),
+            motivo: $('#bq-motivo').val(),
+        };
+        $.ajax({ url: id ? cfg.rutas.bloqueosBase + '/' + id : cfg.rutas.bloqueosStore, method: id ? 'PUT' : 'POST', data: datos, headers: { 'X-CSRF-TOKEN': CSRF } })
+            .done((resp) => {
+                bootstrap.Modal.getInstance(document.getElementById('modal-bloqueo'))?.hide();
+                toast('success', resp.mensaje || 'Bloqueo guardado.');
+                avisarAfectadas(resp.afectadas);
+                calendar.refetchEvents();
+            })
+            .fail((xhr) => {
+                const errores = xhr.responseJSON && xhr.responseJSON.errors;
+                if (xhr.status === 422 && errores) {
+                    const ids = { fecha_desde: 'bq-fecha-desde', fecha_hasta: 'bq-fecha-hasta', hora_desde: 'bq-hora-desde', hora_hasta: 'bq-hora-hasta', motivo: 'bq-motivo' };
+                    Object.keys(errores).forEach((campo) => {
+                        $('#' + (ids[campo] || '')).addClass('is-invalid');
+                        $('#form-bloqueo .invalid-feedback[data-field="' + campo + '"]').text(errores[campo][0]);
+                    });
+                }
+                if (window.AppErrores) { window.AppErrores.toast(xhr, 'No se pudo guardar el bloqueo.'); } else { toast('error', 'No se pudo guardar el bloqueo.'); }
+            });
+    });
+
+    $('#btn-bloqueo-eliminar').on('click', function () {
+        const id = $('#bq-id').val();
+        if (!id) { return; }
+        $.ajax({ url: cfg.rutas.bloqueosBase + '/' + id, method: 'DELETE', headers: { 'X-CSRF-TOKEN': CSRF } })
+            .done((resp) => {
+                bootstrap.Modal.getInstance(document.getElementById('modal-bloqueo'))?.hide();
+                toast('success', resp.mensaje || 'Bloqueo eliminado.');
+                calendar.refetchEvents();
+            })
+            .fail((xhr) => {
+                if (window.AppErrores) { window.AppErrores.toast(xhr, 'No se pudo eliminar el bloqueo.'); } else { toast('error', 'No se pudo eliminar el bloqueo.'); }
+            });
+    });
+
+    // ---- Feriados nacionales ----
+    let feriados = [];
+    const TIPO_FERIADO = { inamovible: 'Inamovible', trasladable: 'Trasladable', puente: 'Puente turístico' };
+
+    $('#btn-calendario-feriados').on('click', function () {
+        const hoy = new Date();
+        $('#feriados-anio').val(hoy.getMonth() === 11 ? hoy.getFullYear() + 1 : hoy.getFullYear());
+        $('#feriados-tabla').addClass('d-none').find('tbody').empty();
+        $('#btn-feriados-cargar').prop('disabled', true);
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-feriados')).show();
+        $('#btn-feriados-buscar').trigger('click');
+    });
+
+    function actualizarBotonCargar() {
+        $('#btn-feriados-cargar').prop('disabled', !$('#feriados-tabla tbody .js-feriado:checked').length);
+    }
+
+    $('#btn-feriados-buscar').on('click', function () {
+        const anio = parseInt($('#feriados-anio').val(), 10);
+        if (!anio) { return; }
+        $('#feriados-cargando').removeClass('d-none');
+        $('#feriados-tabla').addClass('d-none');
+        $.getJSON(cfg.rutas.feriados, { anio: anio })
+            .done((resp) => {
+                feriados = resp.feriados || [];
+                const $tbody = $('#feriados-tabla tbody').empty();
+                feriados.forEach((f, i) => {
+                    const marcado = !f.ya_bloqueado && f.tipo !== 'puente';
+                    $('<tr>', { class: f.ya_bloqueado ? 'text-muted' : '' })
+                        .append($('<td>').append($('<input>', { type: 'checkbox', class: 'form-check-input js-feriado', 'data-i': i, checked: marcado, disabled: f.ya_bloqueado })))
+                        .append($('<td>', { class: 'text-nowrap' }).text(f.fecha.split('-').reverse().join('/')))
+                        .append($('<td>').text(f.nombre + (f.ya_bloqueado ? ' (ya bloqueado)' : '')))
+                        .append($('<td>').text(TIPO_FERIADO[f.tipo] || f.tipo))
+                        .appendTo($tbody);
+                });
+                $('#feriados-tabla').removeClass('d-none');
+                actualizarBotonCargar();
+            })
+            .fail((xhr) => {
+                toast('error', (xhr.responseJSON && xhr.responseJSON.mensaje) || 'No se pudo obtener la lista de feriados.');
+            })
+            .always(() => $('#feriados-cargando').addClass('d-none'));
+    });
+
+    $('#feriados-tabla').on('change', '.js-feriado', actualizarBotonCargar);
+    $('#feriados-todos').on('change', function () {
+        $('#feriados-tabla tbody .js-feriado:not(:disabled)').prop('checked', $(this).is(':checked'));
+        actualizarBotonCargar();
+    });
+
+    $('#btn-feriados-cargar').on('click', function () {
+        const elegidos = $('#feriados-tabla tbody .js-feriado:checked').map((i, el) => feriados[$(el).data('i')]).get()
+            .map((f) => ({ fecha: f.fecha, nombre: f.nombre }));
+        if (!elegidos.length) { return; }
+        $.ajax({ url: cfg.rutas.feriadosCargar, method: 'POST', data: { feriados: elegidos }, headers: { 'X-CSRF-TOKEN': CSRF } })
+            .done((resp) => {
+                bootstrap.Modal.getInstance(document.getElementById('modal-feriados'))?.hide();
+                toast('success', resp.mensaje || 'Feriados cargados.');
+                calendar.refetchEvents();
+            })
+            .fail((xhr) => {
+                if (window.AppErrores) { window.AppErrores.toast(xhr, 'No se pudieron cargar los feriados.'); } else { toast('error', 'No se pudieron cargar los feriados.'); }
+            });
     });
 })();

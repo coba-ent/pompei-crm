@@ -21,6 +21,13 @@
                     <span class="badge bg-danger ms-1 d-none" id="calendario-filtros-cuenta">0</span>
                 </button>
                 @can('planificaciones.crear')
+                    {{-- Spec 123: bloqueos de agenda (feriados, días sin trabajo). --}}
+                    <button type="button" class="btn btn-outline-danger me-1" id="btn-calendario-bloquear">
+                        <i class="fas fa-ban me-1"></i> Bloquear días
+                    </button>
+                    <button type="button" class="btn btn-outline-danger me-1" id="btn-calendario-feriados">
+                        <i class="fas fa-flag me-1"></i> Cargar feriados
+                    </button>
                     <button type="button" class="btn btn-primary" id="btn-calendario-nueva-planificacion">
                         <i class="fas fa-plus me-1"></i> Nueva Planificación
                     </button>
@@ -75,6 +82,9 @@
                     <span><span class="d-inline-block rounded me-1 align-middle" style="width:14px;height:14px;background:#c2410c;"></span>Envío</span>
                     <span><span class="d-inline-block rounded me-1 align-middle" style="width:14px;height:14px;background:#6d28d9;"></span>Otro</span>
                     <span class="text-body">✓ = Enviado / Instalado / Realizado</span>
+                    {{-- Spec 123 --}}
+                    <span><span class="d-inline-block rounded me-1 align-middle" style="width:14px;height:14px;background:#fecaca;border:1px solid #dc2626;"></span>Bloqueado (feriado, sin trabajo)</span>
+                    <span><span class="d-inline-block rounded me-1 align-middle" style="width:14px;height:14px;background:#e5e7eb;border:1px solid #9ca3af;"></span>Fuera del horario de trabajo (vista Semana/Día)</span>
                 </div>
                 <div class="position-relative">
                     <div id="calendario-grilla"></div>
@@ -93,6 +103,112 @@
 
 {{-- Modal reutilizado de la spec 107 (FR-026): mismo formulario, mismas reglas, mismo endpoint. --}}
 @include('planificaciones._modal')
+
+{{-- Spec 123: alta/edición de un bloqueo de agenda. --}}
+<div class="modal fade" id="modal-bloqueo" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modal-bloqueo-titulo">Bloquear días</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <form id="form-bloqueo">
+                    <input type="hidden" id="bq-id">
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label">Fecha desde</label>
+                            <input type="text" class="form-control" id="bq-fecha-desde" data-fecha-ar data-fecha="">
+                            <div class="invalid-feedback" data-field="fecha_desde"></div>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Fecha hasta <span class="text-muted small">(opcional)</span></label>
+                            <input type="text" class="form-control" id="bq-fecha-hasta" data-fecha-ar data-fecha="">
+                            <div class="invalid-feedback" data-field="fecha_hasta"></div>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2 align-items-end">
+                        <div class="col-4">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="bq-todo-el-dia" checked>
+                                <label class="form-check-label" for="bq-todo-el-dia">Todo el día</label>
+                            </div>
+                        </div>
+                        <div class="col-4 bq-horas">
+                            <label class="form-label">Hora desde</label>
+                            <input type="text" class="form-control" id="bq-hora-desde" inputmode="numeric" maxlength="5" placeholder="HH:MM" autocomplete="off">
+                            <div class="invalid-feedback" data-field="hora_desde"></div>
+                        </div>
+                        <div class="col-4 bq-horas">
+                            <label class="form-label">Hora hasta</label>
+                            <input type="text" class="form-control" id="bq-hora-hasta" inputmode="numeric" maxlength="5" placeholder="HH:MM" autocomplete="off">
+                            <div class="invalid-feedback" data-field="hora_hasta"></div>
+                        </div>
+                    </div>
+                    <div class="mb-1">
+                        <label class="form-label">Motivo</label>
+                        <input type="text" class="form-control" id="bq-motivo" maxlength="255" placeholder="Ej. Navidad, Víspera, Vacaciones">
+                        <div class="invalid-feedback" data-field="motivo"></div>
+                    </div>
+                    <p class="text-muted small mb-0 mt-2">Mientras esté bloqueado, no se puede agendar ahí. Las planificaciones que ya estaban no se tocan.</p>
+                </form>
+            </div>
+            <div class="modal-footer">
+                @can('planificaciones.eliminar')
+                    <button type="button" class="btn btn-outline-danger me-auto d-none" id="btn-bloqueo-eliminar"><i class="fas fa-trash-alt me-1"></i>Eliminar bloqueo</button>
+                @endcan
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cerrar</button>
+                @can('planificaciones.crear')
+                    <button type="button" class="btn btn-primary" id="btn-bloqueo-guardar">Guardar</button>
+                @endcan
+            </div>
+        </div>
+    </div>
+</div>
+
+{{-- Spec 123: elegir entre varios bloqueos del mismo día. --}}
+<div class="modal fade" id="modal-bloqueos-dia" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Día bloqueado</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body"><div class="list-group" id="bloqueos-dia-lista"></div></div>
+        </div>
+    </div>
+</div>
+
+{{-- Spec 123: feriados nacionales del año (API pública ArgentinaDatos, vía el servidor). --}}
+<div class="modal fade" id="modal-feriados" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Cargar feriados nacionales</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex align-items-end gap-2 mb-3">
+                    <div>
+                        <label class="form-label">Año</label>
+                        <input type="text" class="form-control" id="feriados-anio" inputmode="numeric" maxlength="4" style="width:110px;">
+                    </div>
+                    <button type="button" class="btn btn-outline-primary" id="btn-feriados-buscar"><i class="fas fa-search me-1"></i>Ver feriados</button>
+                </div>
+                <p class="text-muted small">Los "puente turístico" vienen desmarcados (cada negocio decide si trabaja). Los días que ya están bloqueados no se vuelven a cargar.</p>
+                <div id="feriados-cargando" class="text-muted d-none">Buscando…</div>
+                <table class="table table-sm align-middle d-none" id="feriados-tabla">
+                    <thead><tr><th style="width:36px;"><input type="checkbox" class="form-check-input" id="feriados-todos"></th><th>Fecha</th><th>Feriado</th><th>Tipo</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn btn-danger" id="btn-feriados-cargar" disabled>Cargar seleccionados</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 @section('local-js')
 <script>
@@ -130,6 +246,18 @@
     window.CalendarioConfig = {
         rutas: {
             eventos: "{{ route('calendario.eventos') }}",
+            // Spec 123
+            bloqueos: "{{ route('calendario.bloqueos.eventos') }}",
+            bloqueosStore: "{{ route('calendario.bloqueos.store') }}",
+            bloqueosBase: "{{ url('calendario/bloqueos') }}",
+            feriados: "{{ route('calendario.feriados') }}",
+            feriadosCargar: "{{ route('calendario.bloqueos.feriados') }}",
+        },
+        // Spec 123: horario de trabajo (sombrea lo que queda afuera en Semana/Día).
+        businessHours: @json($businessHours ?? []),
+        permisos: {
+            crear: @json(auth()->user()->tienePermiso('planificaciones.crear')),
+            eliminar: @json(auth()->user()->tienePermiso('planificaciones.eliminar')),
         },
     };
 </script>

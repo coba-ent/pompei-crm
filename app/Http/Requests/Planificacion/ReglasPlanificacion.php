@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests\Planificacion;
 
+use App\Models\Planificacion;
+use App\Services\Planificaciones\CrearPlanificacion;
+use App\Services\Planificaciones\DisponibilidadAgenda;
 use Carbon\Carbon;
 use Closure;
 
@@ -27,14 +30,15 @@ class ReglasPlanificacion
     /**
      * @return array<string, mixed>
      */
-    public static function alta(string $prefijo = ''): array
+    public static function alta(string $prefijo = '', ?Planificacion $actual = null): array
     {
         $requerido = $prefijo === '' ? 'required' : 'required_with:'.rtrim($prefijo, '.');
         $todoElDia = $prefijo.'todo_el_dia';
 
         return [
             $prefijo.'tipo' => $requerido.'|in:instalacion,envio,otro',
-            $prefijo.'fecha' => $requerido.'|date',
+            // Spec 123: bloqueo duro — horario de trabajo y bloqueos de agenda.
+            $prefijo.'fecha' => [...explode('|', $requerido.'|date'), self::disponibilidad($prefijo, $actual, 'fecha')],
             $prefijo.'fecha_hasta' => [
                 'nullable', 'date', 'after_or_equal:'.$prefijo.'fecha',
                 function (string $atributo, mixed $valor, Closure $falla) use ($prefijo) {
@@ -53,7 +57,7 @@ class ReglasPlanificacion
                 },
             ],
             $todoElDia => 'nullable|boolean',
-            $prefijo.'hora' => 'exclude_if:'.$todoElDia.',1,true|required_if_declined:'.$todoElDia.'|required_with:'.$prefijo.'hora_hasta|nullable|date_format:H:i',
+            $prefijo.'hora' => ['exclude_if:'.$todoElDia.',1,true', 'required_if_declined:'.$todoElDia, 'required_with:'.$prefijo.'hora_hasta', 'nullable', 'date_format:H:i', self::disponibilidad($prefijo, $actual, 'hora')],
             $prefijo.'hora_hasta' => 'exclude_if:'.$todoElDia.',1,true|nullable|date_format:H:i|after:'.$prefijo.'hora',
             $prefijo.'direccion' => 'nullable|string|max:255',
             $prefijo.'notas' => 'nullable|string',
@@ -64,6 +68,64 @@ class ReglasPlanificacion
             $prefijo.'trabajo_ids' => 'nullable|array',
             $prefijo.'trabajo_ids.*' => 'integer|exists:trabajos,id',
         ];
+    }
+
+    /**
+     * Spec 123: problemas de agenda del lugar pedido, informados en el campo que corresponde ("hora"
+     * para fuera de horario; "fecha" para día no laborable o bloqueado). No se evalúa si la
+     * planificación ya existe y no cambian sus fechas ni su horario (FR-013).
+     */
+    private static function disponibilidad(string $prefijo, ?Planificacion $actual, string $campo): Closure
+    {
+        return function (string $atributo, mixed $valor, Closure $falla) use ($prefijo, $actual, $campo) {
+            foreach (self::problemasAgenda($prefijo, $actual) as $p) {
+                if ($p['campo'] === $campo) {
+                    $falla($p['mensaje']);
+                }
+            }
+        };
+    }
+
+    /** @return list<array{campo: string, mensaje: string}> */
+    private static function problemasAgenda(string $prefijo, ?Planificacion $actual): array
+    {
+        $r = request();
+        $fecha = $r->input($prefijo.'fecha');
+        if (! $fecha || strtotime((string) $fecha) === false) {
+            return [];
+        }
+        $hora = $r->input($prefijo.'hora');
+        $horaHasta = $r->input($prefijo.'hora_hasta');
+        $formato = '/^([01]\d|2[0-3]):[0-5]\d$/';
+        if (($hora && ! preg_match($formato, (string) $hora)) || ($horaHasta && ! preg_match($formato, (string) $horaHasta))) {
+            return []; // el formato lo informa date_format
+        }
+
+        $datos = CrearPlanificacion::normalizar([
+            'fecha' => (string) $fecha,
+            'fecha_hasta' => $r->input($prefijo.'fecha_hasta'),
+            'todo_el_dia' => $r->input($prefijo.'todo_el_dia'),
+            'hora' => $hora,
+            'hora_hasta' => $horaHasta,
+        ]);
+        $fechaHasta = (string) $datos['fecha_hasta'];
+
+        if ($actual
+            && $actual->fecha?->toDateString() === Carbon::parse($datos['fecha'])->toDateString()
+            && $actual->fecha_hasta?->toDateString() === Carbon::parse($fechaHasta)->toDateString()
+            && ($actual->hora ? substr((string) $actual->hora, 0, 5) : null) === ($datos['hora'] ?: null)
+            && ($actual->hora_hasta ? substr((string) $actual->hora_hasta, 0, 5) : null) === ($datos['hora_hasta'] ?: null)) {
+            return []; // no se movió
+        }
+
+        // Memo por request: lo piden dos reglas (fecha y hora) con los mismos datos.
+        $clave = 'agenda_problemas|'.implode('|', [$prefijo, $datos['fecha'], $fechaHasta, $datos['hora'], $datos['hora_hasta']]);
+        if (! $r->attributes->has($clave)) {
+            $r->attributes->set($clave, app(DisponibilidadAgenda::class)
+                ->problemas((string) $datos['fecha'], $fechaHasta, $datos['hora'] ?: null, $datos['hora_hasta'] ?: null));
+        }
+
+        return $r->attributes->get($clave);
     }
 
     /**
