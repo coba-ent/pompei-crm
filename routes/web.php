@@ -651,10 +651,14 @@ Route::middleware('auth')->group(function () {
     });
 
     // Técnicos (spec 107): padrón propio con ABM, a diferencia de Transportista.
+    // 11/12/2026: el catálogo del select (`opciones`, sólo nombres de los técnicos activos) queda
+    // fuera de `tecnicos.ver`, igual que `transportistas.opciones`: lo usa el modal de Planificación,
+    // y un usuario con permiso para agendar pero sin acceso al ABM de Técnicos (ej. vendedores)
+    // veía el select vacío — no podía asignar a Mauricio y quedaba tentado a crearlo de nuevo.
+    Route::get('tecnicos/opciones', [TecnicoController::class, 'opciones'])->name('tecnicos.opciones');
     Route::middleware('permiso:tecnicos.ver')->prefix('tecnicos')->name('tecnicos.')->group(function () {
         Route::get('/', [TecnicoController::class, 'index'])->name('index');
         Route::get('data', [TecnicoController::class, 'data'])->name('data');
-        Route::get('opciones', [TecnicoController::class, 'opciones'])->name('opciones');
 
         Route::middleware('permiso:tecnicos.crear')->group(function () {
             Route::post('/', [TecnicoController::class, 'store'])->name('store');

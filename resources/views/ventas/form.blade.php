@@ -325,6 +325,7 @@
                 },
                 permisos: {
                     trabajosGestionar: @json(auth()->user()->tienePermiso('planificaciones.crear')),
+                    tecnicosCrear: @json(auth()->user()->tienePermiso('tecnicos.crear')),
                     tecnicosEditar: @json(auth()->user()->tienePermiso('tecnicos.editar')),
                     tecnicosEliminar: @json(auth()->user()->tienePermiso('tecnicos.eliminar')),
                 },

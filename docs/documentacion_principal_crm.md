@@ -2305,6 +2305,15 @@ una Venta pero no obligatoriamente.
   un monitor chico de la sucursal y "Nueva Planificación" se montaba sobre los de arriba. Ahora el título
   va en `col-md-3 col-lg-2`, los botones en `col-md-9 col-lg-10` con `d-flex flex-wrap gap-2`: entran en
   una línea hasta ~600 px de ancho y, si no, bajan de renglón con separación en vez de pisarse.
+- **Técnicos visibles para todos los que agendan (11/12/2026, reporte de la sucursal)**: el select de
+  Técnico del modal de Planificación se llena con `GET tecnicos/opciones`, que estaba detrás del permiso
+  `tecnicos.ver` (el ABM de Técnicos). En producción Pompei2 y Ventas Online pueden crear/editar
+  planificaciones pero no tienen `tecnicos.ver`, así que veían el select vacío —Mauricio sólo aparecía
+  para los administradores— y podían terminar creando un técnico duplicado. Ahora `tecnicos/opciones`
+  (sólo nombres de técnicos activos) queda para cualquier usuario logueado, igual que
+  `transportistas/opciones`; el ABM, el alta, la edición y la baja siguen con sus permisos, y el select
+  ya no ofrece "＋ Crear Técnico" a quien no tiene `tecnicos.crear`. Test:
+  `tests/Feature/Planificaciones/TecnicosParaQuienAgendaTest.php`.
 
 Detalle completo de campos, reglas y contratos de API en `specs/107-planificaciones-ventas/` y
 `specs/108-calendario-planificaciones/` (ambas specs implementadas).

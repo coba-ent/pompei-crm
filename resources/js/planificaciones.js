@@ -132,7 +132,8 @@
             const sel = selectedId ? String(selectedId) : '';
             opts.$select.empty();
             opts.$select.append(new Option('', '', false, !sel));
-            opts.$select.append(new Option(opts.textoCrear, '__nuevo__', false, false));
+            // Sin permiso de alta no se ofrece "＋ Crear" (el POST devolvería 403).
+            if (opts.puedeCrear !== false) { opts.$select.append(new Option(opts.textoCrear, '__nuevo__', false, false)); }
             opts.datos().forEach((x) => opts.$select.append(new Option(x.nombre, x.id, false, String(x.id) === sel)));
             refreshSelect2(opts.$select);
             previo = sel;
@@ -284,6 +285,7 @@
             urls: { store: rutas.tecnicosStore, updateBase: rutas.tecnicosUpdateBase, destroyBase: rutas.tecnicosDestroyBase },
             textoCrear: '＋ Crear Técnico',
             placeholder: 'Sin técnico',
+            puedeCrear: !!permisos.tecnicosCrear,
             puedeEditar: !!permisos.tecnicosEditar,
             puedeEliminar: !!permisos.tecnicosEliminar,
             $btnEditar: $('#btn-renombrar-tecnico'),
