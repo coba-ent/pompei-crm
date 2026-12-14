@@ -21,6 +21,7 @@ use App\Models\DatosEmpresa;
 use App\Models\Deposito;
 use App\Models\Etiqueta;
 use App\Models\ListaPrecio;
+use App\Models\MovimientoTesoreria;
 use App\Models\Presupuesto;
 use App\Models\Proveedor;
 use App\Models\Provincia;
@@ -627,6 +628,8 @@ class VentaController extends Controller
                 'servicio_desde' => $datos['servicio_desde'] ?? null,
                 'servicio_hasta' => $datos['servicio_hasta'] ?? null,
                 'tipo_comprobante' => $datos['tipo_comprobante'],
+                // La numeración interna es por letra: si cambia la letra, cambia el número.
+                'nro_comprobante' => $venta->nroComprobanteParaTipo($datos['tipo_comprobante']),
                 'fecha_vto_cobro' => $datos['fecha_vto_cobro'] ?? null,
                 'descuento_general_tipo' => $descuentoGeneralTipo,
                 'descuento_general_pct' => $descuentoGeneralTipo === 'porcentaje' ? ($datos['descuento_general_pct'] ?? null) : null,
@@ -641,6 +644,13 @@ class VentaController extends Controller
                 'metodos_envio' => $datos['metodos_envio'] ?? null,
                 'vendedor_id' => $datos['vendedor_id'] ?? null,
             ]);
+
+            // Los movimientos de tesorería guardan una copia del número de la venta.
+            if ($venta->wasChanged('nro_comprobante')) {
+                MovimientoTesoreria::where('origen_type', (new Cobro)->getMorphClass())
+                    ->whereIn('origen_id', $venta->cobros()->select('id'))
+                    ->update(['nro_comprobante' => $venta->nro_comprobante]);
+            }
 
             $venta->items()->delete();
             $venta->conceptos()->delete();

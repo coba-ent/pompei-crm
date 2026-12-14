@@ -702,6 +702,11 @@ Otros Ingresos y Abonos son independientes.
   default de `configuracion_ventas.dias_vto_cobro`, Servicio Desde/Hasta siguiendo la Emisión) — un
   presupuesto hecho días atrás no debe hacer que la venta quede fechada en el pasado, porque la
   venta se genera en el momento de la conversión, no cuando se presupuestó.
+- **Cambiar la letra de una venta le cambia el número interno (corregido 14/12/2026)**: la serie interna
+  `0001-…` es correlativa **por letra** y (tipo, número) es único. Editar una venta de A a B conservaba
+  el número y chocaba con la B que ya lo tenía: el guardado devolvía "Server Error" (caso real: venta
+  A 0001-00002211). Ahora al cambiar la letra toma el siguiente número de la serie nueva, y se actualiza
+  también en los movimientos de tesorería de sus cobros. No afecta al número fiscal, que lo asigna ARCA.
 - **Modal de Cobranza**: al Cobrar, la venta se guarda y se abre el modal con Total Venta/A Cobrar,
   campo "Cobrar" editable (permite cobro parcial) y una grilla de **medios de cobro** — idéntica a las
   cuentas configuradas en Tesorería (Caja del Local, Caja General, Banco Galicia, Banco Santander Río,

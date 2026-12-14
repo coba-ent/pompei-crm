@@ -345,4 +345,25 @@ class Venta extends Model
 
         return self::PREFIJO_SERIE_INTERNA.str_pad((string) $n, 8, '0', STR_PAD_LEFT);
     }
+
+    /**
+     * N° que le corresponde a esta venta si pasa a `$tipoNuevo`. La serie interna es correlativa POR
+     * LETRA y (tipo, número) es único: al cambiar la letra conservando el número, la venta chocaba
+     * con otra de la letra nueva y el guardado devolvía un 500 (14/12/2026). Por eso toma el
+     * siguiente de la serie nueva. Un número ajeno a la serie interna (histórico) se conserva,
+     * salvo que ya esté ocupado en la letra nueva.
+     */
+    public function nroComprobanteParaTipo(string $tipoNuevo): ?string
+    {
+        $actual = $this->nro_comprobante;
+
+        if ($actual === null || $tipoNuevo === $this->tipo_comprobante) {
+            return $actual;
+        }
+
+        $cambia = str_starts_with($actual, self::PREFIJO_SERIE_INTERNA)
+            || static::withTrashed()->where('tipo_comprobante', $tipoNuevo)->where('nro_comprobante', $actual)->exists();
+
+        return $cambia ? static::siguienteNroComprobante($tipoNuevo) : $actual;
+    }
 }
