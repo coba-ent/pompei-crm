@@ -12,6 +12,28 @@ class TelefonosCliente
 {
     public function __construct(private readonly NormalizadorTelefono $normalizador) {}
 
+    /**
+     * Link común de WhatsApp (`wa.me`) para abrir el chat con el cliente en WhatsApp Web o en la app.
+     * No usa la API de Meta ni registra nada. Toma el primer teléfono que se pueda armar con certeza;
+     * si no hay ninguno, null (un número adivinado abriría el chat de un desconocido).
+     *
+     * @return array{nombre: ?string, telefono: string, url: string}|null
+     */
+    public function enlaceChat(?Cliente $cliente): ?array
+    {
+        foreach ($this->de($cliente) as $telefono) {
+            if ($telefono['seguro'] && NormalizadorTelefono::valido($telefono['e164'])) {
+                return [
+                    'nombre' => NombreCliente::paraSaludo($cliente),
+                    'telefono' => $telefono['e164'],
+                    'url' => 'https://wa.me/'.ltrim($telefono['e164'], '+'),
+                ];
+            }
+        }
+
+        return null;
+    }
+
     /** @return array<int, array{origen: string, valor_original: string, e164: ?string, seguro: bool}> */
     public function de(?Cliente $cliente): array
     {

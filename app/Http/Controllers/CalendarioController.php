@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Planificacion;
+use App\Services\Whatsapp\TelefonosCliente;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -15,6 +16,8 @@ use Illuminate\View\View;
  */
 class CalendarioController extends Controller
 {
+    public function __construct(private readonly TelefonosCliente $telefonos) {}
+
     private const TIPO_LABELS = [
         'instalacion' => 'Instalación',
         'envio' => 'Envío',
@@ -46,7 +49,7 @@ class CalendarioController extends Controller
         $hasta = $request->input('end');
 
         $query = Planificacion::query()
-            ->with(['tecnico:id,nombre', 'transportista:id,nombre', 'responsable:id,nombre', 'ventas.cliente:id,nombre', 'trabajos:id,nombre']);
+            ->with(['tecnico:id,nombre', 'transportista:id,nombre', 'responsable:id,nombre', 'ventas.cliente', 'trabajos:id,nombre']);
 
         // Spec 120 (FR-011): por solapamiento — una planificación del 14 al 15 aparece mirando
         // sólo el 15. FullCalendar manda `end` exclusivo.
@@ -142,6 +145,9 @@ class CalendarioController extends Controller
                 'hora_hasta' => $horaHasta,
                 'todo_el_dia' => $hora === null,
                 'trabajos' => $trabajos,
+                // Chat de WhatsApp con cada cliente (link común, sin API): uno por cliente distinto.
+                'whatsapp' => $p->ventas->pluck('cliente')->filter()->unique('id')
+                    ->map(fn ($cliente) => $this->telefonos->enlaceChat($cliente))->filter()->values(),
             ],
         ];
 

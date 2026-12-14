@@ -1042,11 +1042,19 @@
             if (d.ventas && d.ventas.length) {
                 $('#vp-sin-ventas').hide();
                 d.ventas.forEach((v) => {
-                    $lista.append(
-                        $('<a>', { href: v.url, target: '_blank', class: 'list-group-item list-group-item-action d-flex justify-content-between align-items-center' })
-                            .append($('<span>').html('<strong>#' + v.id + '</strong> — ' + v.cliente + (v.comprobante ? ' <span class="text-muted small">(' + v.comprobante + ')</span>' : '')))
-                            .append($('<span>', { class: 'text-nowrap ms-2' }).text((v.fecha_ar || '') + ' · $ ' + v.total.toLocaleString('es-AR', { minimumFractionDigits: 2 }))),
-                    );
+                    const $texto = $('<span>').append($('<strong>').text('#' + v.id), document.createTextNode(' — ' + v.cliente));
+                    if (v.comprobante) { $texto.append(' ', $('<span>', { class: 'text-muted small' }).text('(' + v.comprobante + ')')); }
+                    const $fila = $('<div>', { class: 'list-group-item list-group-item-action d-flex align-items-center gap-2' })
+                        .append($('<a>', { href: v.url, target: '_blank', class: 'd-flex justify-content-between align-items-center flex-grow-1 text-reset' })
+                            .append($texto)
+                            .append($('<span>', { class: 'text-nowrap ms-2' }).text((v.fecha_ar || '') + ' · $ ' + v.total.toLocaleString('es-AR', { minimumFractionDigits: 2 }))));
+                    if (v.whatsapp) {
+                        $fila.append($('<a>', {
+                            href: v.whatsapp.url, target: '_blank', rel: 'noopener', class: 'btn btn-success btn-sm text-nowrap',
+                            title: 'Abrir el chat de WhatsApp (' + v.whatsapp.telefono + ')',
+                        }).html('<i class="fab fa-whatsapp me-1"></i>WhatsApp'));
+                    }
+                    $lista.append($fila);
                 });
             } else {
                 $('#vp-sin-ventas').show();
@@ -1096,6 +1104,22 @@
                 cambiarEstado(id, $(this).data('estado'), onGuardado);
             });
         }
+        // Chat con el cliente: link común a WhatsApp Web / la app (no pasa por la API de Meta).
+        $menu.find('.js-menu-whatsapp-item').remove();
+        const chats = (evento && evento.whatsapp) || [];
+        const $whatsapp = chats.map((c) => $('<li>', { class: 'js-menu-whatsapp-item' }).append(
+            $('<a>', { class: 'dropdown-item', href: c.url, target: '_blank', rel: 'noopener', title: c.telefono })
+                .append('<i class="fab fa-whatsapp text-success me-2"></i>', document.createTextNode(c.nombre ? 'WhatsApp a ' + c.nombre : 'WhatsApp al cliente'))
+                .on('click', () => $menu.hide()),
+        ));
+        if (!chats.length) {
+            $whatsapp.push($('<li>', { class: 'js-menu-whatsapp-item' }).append(
+                $('<span>', { class: 'dropdown-item disabled' })
+                    .append('<i class="fab fa-whatsapp me-2"></i>', document.createTextNode('Sin teléfono del cliente')),
+            ));
+        }
+        $('#menu-evento-ver').closest('li').after($whatsapp);
+
         // Se muestra oculto primero para poder medirlo (offsetWidth/Height son 0 con
         // display:none) y así recortar la posición si el click quedó cerca del borde de la
         // pantalla — si no, el menú podía terminar parcialmente fuera de la ventana.

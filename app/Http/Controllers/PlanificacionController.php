@@ -8,6 +8,7 @@ use App\Models\Planificacion;
 use App\Models\Transportista;
 use App\Models\Venta;
 use App\Services\Planificaciones\CrearPlanificacion;
+use App\Services\Whatsapp\TelefonosCliente;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -123,9 +124,9 @@ class PlanificacionController extends Controller
      * edición (ids crudos, hora sin segundos). No comparten contrato a propósito: si el modal
      * de edición necesitara más datos, no hay que tocar este.
      */
-    public function detalle(Planificacion $planificacion): JsonResponse
+    public function detalle(Planificacion $planificacion, TelefonosCliente $telefonos): JsonResponse
     {
-        $planificacion->load(['tecnico', 'transportista', 'responsable', 'creadoPor', 'ventas.cliente:id,nombre', 'trabajos:id,nombre']);
+        $planificacion->load(['tecnico', 'transportista', 'responsable', 'creadoPor', 'ventas.cliente', 'trabajos:id,nombre']);
 
         return response()->json([
             'id' => $planificacion->id,
@@ -158,6 +159,7 @@ class PlanificacionController extends Controller
                 'total' => (float) $v->total,
                 'fecha_ar' => optional($v->fecha_emision)->format('d/m/Y'),
                 'url' => route('ventas.show', $v),
+                'whatsapp' => $telefonos->enlaceChat($v->cliente),
             ])->values(),
         ]);
     }

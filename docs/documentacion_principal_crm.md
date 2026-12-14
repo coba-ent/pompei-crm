@@ -2348,6 +2348,14 @@ una Venta pero no obligatoriamente.
   `transportistas/opciones`; el ABM, el alta, la edición y la baja siguen con sus permisos, y el select
   ya no ofrece "＋ Crear Técnico" a quien no tiene `tecnicos.crear`. Test:
   `tests/Feature/Planificaciones/TecnicosParaQuienAgendaTest.php`.
+- **Hablarle al cliente por WhatsApp desde el Calendario (14/12/2026, pedido de Tania)**: el menú que
+  aparece al tocar un trabajo suma "WhatsApp a {nombre}" (uno por cliente distinto si agrupa varias
+  ventas) y el modal "Ver" un botón WhatsApp en cada venta. Es un **link común `https://wa.me/{número}`**
+  que abre WhatsApp Web o la app con la línea de quien hace clic: no usa la API de Meta (spec 117), no
+  manda nada solo y no queda registrado. El número sale de los teléfonos del cliente de la venta
+  (`TelefonosCliente::enlaceChat()`, incluye el escrito dentro del nombre) y sólo si se puede armar con
+  certeza; si no hay, el menú muestra "Sin teléfono del cliente" (también en trabajos sin venta). Test:
+  `tests/Feature/Calendario/CalendarioWhatsappTest.php`.
 
 > **Sidebar y topbar (11/12/2026, pedido del usuario — aplica a toda la app)**: abrir un desplegable
 > del menú (Mensajería, Ingresos…) ya no lo pinta como ítem activo; metisMenu le pone `mm-active` al
