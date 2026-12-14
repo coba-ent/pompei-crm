@@ -52,8 +52,8 @@ class MercadoLibreSincronizarTiposPublicacionTest extends TestCase
         $vinculo = $this->crearVinculo('MLA1');
 
         Http::fake([
-            'api.mercadolibre.com/items*' => Http::response([
-                ['code' => 200, 'body' => ['id' => 'MLA1', 'listing_type_id' => 'gold_pro']],
+            'api.mercadolibre.com/items/bulk*' => Http::response([
+                ['status_code' => 200, 'body' => ['id' => 'MLA1', 'listing_type_id' => 'gold_pro']],
             ], 200),
         ]);
 
@@ -71,7 +71,7 @@ class MercadoLibreSincronizarTiposPublicacionTest extends TestCase
         $vinculo = $this->crearVinculo('MLA1');
         $vinculo->update(['listing_type_id' => 'gold_special', 'listing_type_sincronizado_en' => now()->subDays(2)]);
 
-        Http::fake(['api.mercadolibre.com/items*' => Http::response([], 500)]);
+        Http::fake(['api.mercadolibre.com/items/bulk*' => Http::response([], 500)]);
 
         $this->artisan('mercadolibre:sincronizar-tipos-publicacion --forzar')->assertSuccessful();
 
@@ -97,8 +97,8 @@ class MercadoLibreSincronizarTiposPublicacionTest extends TestCase
         MercadoLibreConfiguracion::actual()->update(['tipo_publicacion_ultima_sync_en' => now()->subHours(2)]);
         $this->crearVinculo('MLA1');
 
-        Http::fake(['api.mercadolibre.com/items*' => Http::response([
-            ['code' => 200, 'body' => ['id' => 'MLA1', 'listing_type_id' => 'gold_pro']],
+        Http::fake(['api.mercadolibre.com/items/bulk*' => Http::response([
+            ['status_code' => 200, 'body' => ['id' => 'MLA1', 'listing_type_id' => 'gold_pro']],
         ], 200)]);
 
         $this->artisan('mercadolibre:sincronizar-tipos-publicacion --forzar')->assertSuccessful();

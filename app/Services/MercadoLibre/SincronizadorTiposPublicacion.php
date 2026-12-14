@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Cache;
 
 /**
  * Mantiene al día `listing_type_id` de cada vínculo (spec 050, research.md
- * R1/R3/R4): consulta `GET /items?ids=...` en chunks de hasta 20 (límite de
+ * R1/R3/R4): consulta `GET /items/bulk?ids=...` en chunks de hasta 20 (límite de
  * la API de ML).
  *
  * spec 116: corre dentro de la corrida de stock (`sincronizarSiCorresponde()`), a lo sumo una vez por
@@ -135,7 +135,7 @@ class SincronizadorTiposPublicacion
             return ['actualizados' => 0, 'con_error' => 0, 'detectados' => []];
         }
 
-        $respuesta = $this->cliente->obtener('sincronizar_tipo_publicacion', '/items', ['ids' => implode(',', $mlItemIds)]);
+        $respuesta = $this->cliente->obtener('sincronizar_tipo_publicacion', '/items/bulk', ['ids' => implode(',', $mlItemIds)]);
 
         if ($respuesta->fallo()) {
             return ['actualizados' => 0, 'con_error' => count($mlItemIds), 'detectados' => []];
@@ -146,7 +146,7 @@ class SincronizadorTiposPublicacion
         $detectados = [];
 
         foreach ($respuesta->datos as $entrada) {
-            if (($entrada['code'] ?? null) !== 200) {
+            if (($entrada['status_code'] ?? null) !== 200) {
                 $conError++;
 
                 continue;

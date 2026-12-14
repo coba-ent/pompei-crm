@@ -71,11 +71,11 @@ class CambioTipoDetectadoTest extends TestCase
         Http::fake(function (Request $request) {
             $ruta = parse_url($request->url(), PHP_URL_PATH);
 
-            if ($request->method() === 'GET' && $ruta === '/items') {
+            if ($request->method() === 'GET' && $ruta === '/items/bulk') {
                 parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $q);
 
                 return Http::response(collect(explode(',', $q['ids'] ?? ''))->map(fn ($id) => [
-                    'code' => 200,
+                    'status_code' => 200,
                     'body' => ['id' => $id, 'listing_type_id' => $this->tiposEnMl[$id] ?? 'gold_special'],
                 ])->all(), 200);
             }

@@ -103,8 +103,8 @@ class VinculadorAutomatico
     }
 
     /**
-     * Multiget `GET /items?ids=...` en chunks de 20 (research.md R2). Por cada
-     * entrada: `null` si está excluida (status=closed o con variantes), o el
+     * Multiget `GET /items/bulk?ids=...` en chunks de 20 (research.md R2). Por cada
+     * entrada: `null` si está excluida (no legible, status=closed o con variantes), o el
      * detalle mínimo para resolver el SKU (research.md R3).
      *
      * @param  array<int, string>  $ids
@@ -116,7 +116,7 @@ class VinculadorAutomatico
             return [];
         }
 
-        $respuesta = $this->cliente->obtener('vincular_automatico_multiget', '/items', ['ids' => implode(',', $ids)]);
+        $respuesta = $this->cliente->obtener('vincular_automatico_multiget', '/items/bulk', ['ids' => implode(',', $ids)]);
 
         if ($respuesta->fallo()) {
             throw new VinculacionAutomaticaFallidaException(
@@ -126,6 +126,12 @@ class VinculadorAutomatico
 
         return collect($respuesta->datos)
             ->map(function (array $entrada) {
+                // Una publicación puntual que ML no devuelve (404, etc.) viene sin `body`: se
+                // saltea, no corta la vinculación de las demás.
+                if (($entrada['status_code'] ?? null) !== 200) {
+                    return null;
+                }
+
                 $item = $entrada['body'] ?? [];
 
                 if (($item['status'] ?? null) === 'closed' || ! empty($item['variations'])) {

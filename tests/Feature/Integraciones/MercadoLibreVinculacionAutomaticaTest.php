@@ -98,12 +98,14 @@ class MercadoLibreVinculacionAutomaticaTest extends TestCase
 
                 return Http::response(['paging' => ['total' => count($this->catalogoIds)], 'scroll_id' => 'scroll-1', 'results' => $this->catalogoIds]);
             },
-            'api.mercadolibre.com/items*' => function (ClientRequest $request) {
+            'api.mercadolibre.com/items/bulk*' => function (ClientRequest $request) {
                 $idsSolicitados = explode(',', self::queryParam($request, 'ids'));
                 $itemsPorId = $this->catalogoItems;
 
-                return Http::response(array_map(fn (string $id) => [
-                    'code' => 200,
+                return Http::response(array_map(fn (string $id) => ($itemsPorId[$id]['inexistente'] ?? false) ? [
+                    'id' => $id, 'status_code' => 404, 'error' => ['message' => "Item with id {$id} not found"],
+                ] : [
+                    'status_code' => 200,
                     'body' => [
                         'id' => $id,
                         'title' => $itemsPorId[$id]['titulo'] ?? 'Publicación '.$id,
@@ -132,6 +134,19 @@ class MercadoLibreVinculacionAutomaticaTest extends TestCase
             'ml_item_id' => 'MLA1', 'producto_id' => $producto->id,
         ]);
         $this->assertDatabaseCount('ml_orden_items', 0);
+    }
+
+    /** `/items/bulk` informa por ítem los que no puede devolver, sin `body`: no cortan a los demás. */
+    public function test_publicacion_que_ml_no_devuelve_se_saltea_y_vincula_el_resto(): void
+    {
+        Producto::factory()->create(['id' => 9010]);
+        $this->fakeCatalogo(['MLA-X', 'MLA1'], ['MLA-X' => ['inexistente' => true], 'MLA1' => ['sku' => '9010']]);
+
+        $resumen = app(VinculadorAutomatico::class)->ejecutar(auth()->user());
+
+        $this->assertSame(1, $resumen['vinculadas']);
+        $this->assertDatabaseHas('ml_publicacion_producto', ['ml_item_id' => 'MLA1']);
+        $this->assertDatabaseCount('ml_publicacion_producto', 1);
     }
 
     public function test_sku_sin_match_deja_pendiente_con_motivo(): void
@@ -294,12 +309,12 @@ class MercadoLibreVinculacionAutomaticaTest extends TestCase
                 ->push(['paging' => ['total' => 2], 'scroll_id' => 'scroll-1', 'results' => ['MLA1']])
                 ->push(['paging' => ['total' => 2], 'scroll_id' => 'scroll-2', 'results' => ['MLA2']])
                 ->push(['paging' => ['total' => 2], 'scroll_id' => 'scroll-3', 'results' => []]),
-            'api.mercadolibre.com/items*' => function (ClientRequest $request) {
+            'api.mercadolibre.com/items/bulk*' => function (ClientRequest $request) {
                 $idsSolicitados = explode(',', self::queryParam($request, 'ids'));
                 $skus = ['MLA1' => '9010', 'MLA2' => '9011'];
 
                 return Http::response(array_map(fn (string $id) => [
-                    'code' => 200,
+                    'status_code' => 200,
                     'body' => ['id' => $id, 'title' => 'Publicación '.$id, 'status' => 'active', 'variations' => [],
                         'attributes' => [['id' => 'SELLER_SKU', 'name' => 'SKU', 'value_name' => $skus[$id]]]],
                 ], $idsSolicitados));
@@ -346,7 +361,7 @@ class MercadoLibreVinculacionAutomaticaTest extends TestCase
 
                 return Http::response(['paging' => ['total' => 1], 'scroll_id' => 'scroll-1', 'results' => ['MLA1']]);
             },
-            'api.mercadolibre.com/items*' => Http::response(['message' => 'Bad request'], 400),
+            'api.mercadolibre.com/items/bulk*' => Http::response(['message' => 'Bad request'], 400),
         ]);
 
         $this->expectException(VinculacionAutomaticaFallidaException::class);

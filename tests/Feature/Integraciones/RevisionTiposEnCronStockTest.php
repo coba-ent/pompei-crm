@@ -48,10 +48,10 @@ class RevisionTiposEnCronStockTest extends TestCase
         MercadoLibrePublicacionProducto::create(['ml_item_id' => 'MLA1', 'producto_id' => Producto::factory()->create()->id, 'listing_type_id' => 'gold_pro']);
 
         Http::fake(function (Request $request) {
-            if ($request->method() === 'GET' && parse_url($request->url(), PHP_URL_PATH) === '/items') {
+            if ($request->method() === 'GET' && parse_url($request->url(), PHP_URL_PATH) === '/items/bulk') {
                 return $this->multigetFalla
                     ? Http::response(['message' => 'boom'], 500)
-                    : Http::response([['code' => 200, 'body' => ['id' => 'MLA1', 'listing_type_id' => 'gold_pro']]], 200);
+                    : Http::response([['status_code' => 200, 'body' => ['id' => 'MLA1', 'listing_type_id' => 'gold_pro']]], 200);
             }
 
             return Http::response([], 200);
@@ -60,7 +60,7 @@ class RevisionTiposEnCronStockTest extends TestCase
 
     private function multigets(): int
     {
-        return Http::recorded(fn ($r) => $r->method() === 'GET' && parse_url($r->url(), PHP_URL_PATH) === '/items')->count();
+        return Http::recorded(fn ($r) => $r->method() === 'GET' && parse_url($r->url(), PHP_URL_PATH) === '/items/bulk')->count();
     }
 
     public function test_el_comando_de_stock_revisa_los_tipos_cuando_paso_la_frecuencia(): void

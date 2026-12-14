@@ -984,6 +984,12 @@ Ver §5.2 para la divergencia deliberada de todo el módulo (aplicación propia 
   > hecho desde Mercado Libre se detecta ahí y se le publica el precio de su lista nueva
   > (§3.2.ter.octies). Si la consulta a Mercado Libre falla, se conserva el último tipo conocido. Ver
   > `specs/050-lista-precio-premium-ml/` y `specs/116-ml-tipo-detectado-y-baja-clasica/`.
+  > **Corrección 14/12/2026 — consulta múltiple**: Mercado Libre dio de baja `GET /items?ids=` (plazo de
+  > migración 25/10/2026; en diciembre ya rechazaba más de la mitad de los pedidos con `403
+  > ResourceDeprecated`). La revisión de tipos y la vinculación automática usan ahora
+  > `GET /items/bulk?ids=`: hasta 20 ids, mismo `body`, pero el código por ítem viene en `status_code`
+  > (antes `code`) y `attributes` lleva el prefijo `body.`. Una publicación que ML no devuelve (404)
+  > se saltea sin cortar la vinculación de las demás. `GET /items/{id}` individual no cambió.
 - **Tipo de comprobante derivado** de la condición fiscal que informa Mercado Libre: Responsable
   Inscripto **o Monotributo** → A; Consumidor Final/Exento o sin dato → B. (Corregido el
   16/11/2026: antes Monotributo iba a B y ARCA lo rechazaba con el error 10243 — la tabla

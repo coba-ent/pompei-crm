@@ -65,7 +65,7 @@ class MercadoLibreLogisticaFullTest extends TestCase
 
         Http::fake([
             'api.mercadolibre.com/items*' => Http::response([[
-                'code' => 200,
+                'status_code' => 200,
                 'body' => [
                     'id' => 'MLA762900978',
                     'listing_type_id' => 'gold_pro',
@@ -110,7 +110,7 @@ class MercadoLibreLogisticaFullTest extends TestCase
         $vinculo = $this->crearVinculo('MLA1', ['logistic_type' => 'fulfillment']);
 
         Http::fake(['api.mercadolibre.com/items*' => Http::response([[
-            'code' => 200,
+            'status_code' => 200,
             'body' => ['id' => 'MLA1', 'listing_type_id' => 'gold_special'],
         ]], 200)]);
 
@@ -159,7 +159,7 @@ class MercadoLibreLogisticaFullTest extends TestCase
                     : ['scroll_id' => 's1', 'results' => ['MLA762900978']]);
             },
             'api.mercadolibre.com/items*' => Http::response([[
-                'code' => 200,
+                'status_code' => 200,
                 'body' => [
                     'id' => 'MLA762900978',
                     'title' => 'Publicación Full',
