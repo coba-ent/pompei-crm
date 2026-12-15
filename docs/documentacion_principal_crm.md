@@ -3649,6 +3649,10 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     el subtotal de al lado), y no oscurece la pantalla (el chat sigue usable con el panel abierto). El
     webhook ignora sin auditar los topics que no son `questions`/`messages` (la callback URL de ML es
     una sola para todos).
+  - **Arreglo post-deploy (14/12/2026)**: con las preguntas reales (textos largos) la lista de
+    conversaciones se desbordaba con scroll horizontal y el contenido quedaba corrido a la derecha. La
+    tabla usaba layout automático, que agranda la celda al ancho del texto sin cortar; pasó a
+    `table-layout: fixed` + alineado a la izquierda, y el texto largo se recorta con "…".
   - **Próximo paso del bot** (plan acordado el 14/12/2026): estudio del historial real → laboratorio
     local simulado → sugerencias en producción → automático caso por caso. El bot vive dentro del CRM,
     como módulo aislado (no un servicio aparte en Go). Detalle en

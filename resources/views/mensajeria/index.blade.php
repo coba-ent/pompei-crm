@@ -161,10 +161,16 @@
     .mensajeria-lista-wrapper {
         flex: 1 1 auto;
         overflow-y: auto;
+        overflow-x: hidden;
     }
 
-    /* La tabla se estiliza como lista de conversaciones, no como grilla de datos. */
-    .mensajeria-tabla { margin-bottom: 0 !important; }
+    /* La tabla se estiliza como lista de conversaciones, no como grilla de datos.
+       table-layout: fixed es lo que hace funcionar el recorte con "…": con el layout automático la
+       celda crece hasta el ancho del texto más largo (white-space: nowrap) y la lista se desbordaba
+       con scroll horizontal, con el contenido corrido a la derecha (visto en producción 14/12/2026
+       con preguntas reales largas). text-align: left pisa el alineado global de las celdas. */
+    .mensajeria-tabla { margin-bottom: 0 !important; table-layout: fixed; width: 100% !important; }
+    .mensajeria-tabla > tbody > tr > td { text-align: left !important; overflow: hidden; }
     .mensajeria-tabla > tbody > tr { cursor: pointer; }
     .mensajeria-tabla > tbody > tr > td {
         padding: 0.7rem 1rem;
