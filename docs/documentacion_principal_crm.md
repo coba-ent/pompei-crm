@@ -3679,7 +3679,7 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
   tablas nuevas. Resultado: 95,5–96,2 % y 0 graves con 6 etiquetas corregidas (91,7–92,4 % y 1 grave con
   las originales; el usuario aprobó las correcciones el 15/12/2026). Ver `docs/bot_mensajeria_ml/laboratorio.md` y
   `specs/125-laboratorio-bot-ml/`.
-- **Spec 126 — sugerencias en producción (implementada en local 15/12/2026, sin desplegar; el bot sale apagado)**: paso 4 del plan.
+- **Spec 126 — sugerencias en producción (✅ en producción desde el 15/12/2026, con el bot encendido)**: paso 4 del plan.
   Un minuto después del último mensaje post-venta del comprador, el bot muestra en la conversación el caso
   reconocido y el texto fijo aprobado; **una persona lo revisa y aprieta enviar, el bot nunca envía solo**.
   Reglas nuevas:
