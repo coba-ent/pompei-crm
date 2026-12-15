@@ -3663,6 +3663,19 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     el 47 % de los primeros mensajes llega fuera de horario. Las preguntas pre-venta quedan fuera del
     primer alcance. Catálogo v1 de casos y 6 preguntas para Pompei en
     `docs/bot_mensajeria_ml/estudio-historial.md`; los datos crudos quedan sólo en local, fuera de git.
+- **Spec 125 — laboratorio del bot (especificada 14/12/2026, sin implementar)**: el "cerebro" del bot
+  como servicio reutilizable (`App\Services\MercadoLibre\Bot`): **catálogo de casos versionado**
+  (`config/bot_mensajeria.php`: código, modo automático/sugerencia/persona, texto fijo y variantes, acción
+  en el CRM, alto riesgo) → **reglas de seguridad** (riesgo/denuncia → persona; cierre → no contesta; sólo
+  foto → espera; persona contestó en las últimas 24 h → no interviene; un caso no se repite) → **IA que sólo
+  clasifica** (vía OpenRouter, API compatible con OpenAI; umbral de confianza 0,8; nunca redacta) →
+  **variante del texto** según contexto (cadetería propia vs. Mercado Envíos; pedido de foto si el dañado no
+  la trae; envío desconocido o instalación de algo que no es botiquín → persona). Sin pantalla (pedido del
+  usuario: las pruebas las corre el desarrollador): comandos `mensajeria:bot-probar` (un mensaje suelto con
+  contexto simulado) y `mensajeria:bot-examen` (las 132 conversaciones del estudio, leídas de una carpeta
+  local fuera de git; aprueba con ≥ 95 % de conversaciones bien detectadas y **0 errores graves** =
+  contestar solo algo que tenía que ir a una persona). No envía nada a ML ni escribe datos de negocio; sin
+  tablas nuevas. Ver `specs/125-laboratorio-bot-ml/`.
   - Hallazgo del relevamiento: la cuenta ya tiene algo que contesta preguntas solo, en ~4 s, firmando
     "Pompei sanitarios griferias y muebleria de baño." (no identificado). El CRM lo muestra como
     respuesta del negocio; habrá que tenerlo en cuenta si después se agrega respuesta automática.
