@@ -1225,6 +1225,12 @@ del CRM (§5).
 `creacion_automatica`, `convertida_en`, `convertida_por`, `payload` (json, sin datos sensibles),
 `sincronizada_en`. **Sin soft delete ni purga** — es respaldo de documentos contables.
 
+> **`ml_pack_id` (spec 124, 14/12/2026)**: string(40) nullable e indexado, copia de `payload.pack_id`.
+> Lo completa `TraductorOrdenes` en cada sincronización y la migración lo rellenó para las órdenes ya
+> guardadas. Sirve para encontrar todas las órdenes de un carrito a partir del `pack_id` de un mensaje
+> post-venta (`ml_order_id = pack OR ml_pack_id = pack`): en un carrito el pack no coincide con ningún
+> `ml_order_id` y la conversación quedaba sin venta asociada.
+
 > **Conversión manual obligatoria para estados excepcionales (spec 066)**. Cuatro columnas nuevas:
 > `en_mediacion` (boolean, default `false`) y el trío `forzada_motivo` (varchar 40, valor de
 > `MotivoRequiereAtencion`) + `forzada_por_id` (FK → `users`, `nullOnDelete`) + `forzada_en` (timestamp),
@@ -1802,6 +1808,14 @@ documentación oficial de ML (vía MCP) que `resource` de `topic=messages` es el
 Cada mensaje individual de una conversación. Columnas: `ml_conversacion_id` (FK), `ml_id` (ID nativo
 de ML — `question_id` o `message_id, clave natural para idempotencia ante reintentos de webhook,
 índice único), `origen` (`comprador`/`negocio`), `texto`, `enviado_en`.
+
+**Spec 124 (14/12/2026)**: la respuesta a una pregunta se guarda como mensaje `origen=negocio` con
+`ml_id = "{question_id}-r"`, tanto si se contestó desde el CRM como desde la app de ML o el asistente
+automático de la cuenta (se registra una sola vez). Índice nuevo en `created_at` y en
+`ml_conversaciones.updated_at`: la bandeja detecta novedades por el momento en que el CRM guardó el
+registro, no por la fecha del mensaje en ML (un mensaje que llega tarde no se pierde).
+`ml_conversaciones.comprador_nickname` pasa a completarse (apodo de la orden en post-venta, `GET /users/{id}`
+en preguntas).
 
 ### `ml_respuestas_enviadas`
 

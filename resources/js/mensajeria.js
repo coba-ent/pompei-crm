@@ -2,6 +2,10 @@
  * Mensajería de Mercado Libre (spec 032): bandeja server-side (DataTables,
  * estilizada como lista de conversaciones), detalle por AJAX, polling de
  * actualizaciones y envío de respuesta. Todo por AJAX, sin recarga de página.
+ *
+ * Spec 124: tiempo real (consulta de novedades cada 5 s, sin recargar: lista, chat abierto,
+ * toast, fila resaltada y pendientes en el título de la pestaña) y panel lateral con la
+ * venta asociada (post-venta) o el producto (pregunta).
  */
 (function () {
     'use strict';
@@ -32,11 +36,17 @@
     const CSRF = $('meta[name="csrf-token"]').attr('content');
     $.ajaxSetup({ headers: { 'X-CSRF-TOKEN': CSRF } });
 
-    const POLL_MS = 20000;
+    const POLL_MS = 5000;
     const MAX_CARACTERES = 2000;
     let tabla = null;
     let conversacionActualId = null;
+    let conversacionActualTipo = null;
     let ultimaActualizacion = null;
+    // Spec 124: ids de mensajes ya vistos (el cursor se solapa 2 s y puede repetir alguno) y
+    // conversaciones con novedades todavía no abiertas (se resaltan en la lista).
+    const mensajesVistos = new Set();
+    const conversacionesNuevas = new Set();
+    const tituloBase = document.title;
 
     // Spec 033, US2/US3: sugerencias de IA por mensaje (ml_mensaje_id -> {id, estado,
     // texto_sugerido, error_mensaje}), alimentado por el mismo polling de actualizaciones.
@@ -68,7 +78,9 @@
         if (!$tabla.length) { return; }
 
         tabla = $tabla.DataTable({
-            processing: true, serverSide: true, responsive: false, dom: 'rtip',
+            // processing: false — la tabla se recarga sola cada vez que entra algo (spec 124) y el
+            // cartel "Cargando..." parpadearía sobre la lista.
+            processing: false, serverSide: true, responsive: false, dom: 'rtip',
             language: {
                 info: 'Mostrando _START_ a _END_ de _TOTAL_ conversaciones', infoEmpty: 'Sin conversaciones',
                 infoFiltered: '(filtrado de _MAX_ en total)', zeroRecords: 'No se encontraron conversaciones',
@@ -82,6 +94,11 @@
                 { data: 'estado', name: 'estado', orderable: false, searchable: false, visible: false },
                 { data: 'ultimo_mensaje_en', name: 'ultimo_mensaje_en', orderable: true, searchable: false, visible: false },
             ],
+            // Al recargar sola, la lista conserva la conversación abierta y resalta las nuevas.
+            createdRow: function (fila, datos) {
+                if (datos.id === conversacionActualId) { $(fila).addClass('mensajeria-fila-activa'); }
+                if (conversacionesNuevas.has(datos.id)) { $(fila).addClass('mensajeria-fila-nueva'); }
+            },
         });
 
         $('#tabla-mensajeria tbody').on('click', 'tr', function () {
@@ -89,7 +106,12 @@
             if (!fila) { return; }
 
             $('#tabla-mensajeria tbody tr').removeClass('mensajeria-fila-activa');
-            $(this).addClass('mensajeria-fila-activa');
+            $(this).addClass('mensajeria-fila-activa').removeClass('mensajeria-fila-nueva');
+            conversacionesNuevas.delete(fila.id);
+
+            // El panel lateral mostraba la conversación anterior: se cierra al cambiar.
+            const panel = document.getElementById('mensajeria-contexto');
+            if (panel && window.bootstrap) { window.bootstrap.Offcanvas.getOrCreateInstance(panel).hide(); }
 
             abrirConversacion(fila.id);
         });
@@ -143,6 +165,12 @@
     }
 
     function renderizarConversacion(conversacion) {
+        conversacionActualTipo = conversacion.tipo;
+        $('#btn-mensajeria-contexto')
+            .html(conversacion.tipo === 'pregunta'
+                ? '<i class="fas fa-box-open me-1"></i> Ver producto'
+                : '<i class="fas fa-receipt me-1"></i> Ver venta');
+        (conversacion.mensajes || []).forEach((m) => mensajesVistos.add(m.id));
         $('#mensajeria-sin-seleccion').addClass('d-none');
         $('#mensajeria-conversacion').removeClass('d-none').addClass('d-flex');
 
@@ -309,31 +337,230 @@
         });
     }
 
-    function iniciarPolling() {
-        setInterval(function () {
-            $.get(rutas.actualizaciones, ultimaActualizacion ? { desde: ultimaActualizacion } : {})
-                .done(function (resp) {
-                    if (!resp.ok) { return; }
-                    ultimaActualizacion = resp.ahora;
+    function actualizarTitulo(pendientes) {
+        document.title = (pendientes > 0 ? '(' + pendientes + ') ' : '') + tituloBase;
+    }
 
-                    const huboCambios = (resp.conversaciones && resp.conversaciones.length)
-                        || (resp.mensajes && resp.mensajes.length);
+    function consultarNovedades() {
+        return $.get(rutas.actualizaciones, ultimaActualizacion ? { desde: ultimaActualizacion } : {})
+            .done(function (resp) {
+                if (!resp.ok) { return; }
+                const primeraVez = ultimaActualizacion === null;
+                ultimaActualizacion = resp.ahora;
+                actualizarTitulo(resp.pendientes || 0);
 
-                    if (huboCambios && tabla) {
-                        tabla.ajax.reload(null, false);
-                    }
+                if (primeraVez) { return; }
 
-                    (resp.sugerencias || []).forEach(function (s) {
-                        sugerenciasPorMensaje[s.ml_mensaje_id] = s;
-                    });
-                    if ((resp.sugerencias || []).length) {
-                        actualizarPanelSugerencia();
-                    }
+                const nombres = {};
+                (resp.conversaciones || []).forEach(function (c) { nombres[c.id] = c.comprador; });
 
-                    if (conversacionActualId && resp.mensajes && resp.mensajes.some((m) => m.ml_conversacion_id === conversacionActualId)) {
-                        abrirConversacion(conversacionActualId);
+                const nuevos = (resp.mensajes || []).filter((m) => !mensajesVistos.has(m.id));
+                nuevos.forEach(function (m) {
+                    mensajesVistos.add(m.id);
+                    if (m.origen === 'comprador') {
+                        if (m.ml_conversacion_id !== conversacionActualId) {
+                            conversacionesNuevas.add(m.ml_conversacion_id);
+                        }
+                        toast('info', m.texto ? String(m.texto).slice(0, 120) : '', 'Nuevo mensaje de ' + (nombres[m.ml_conversacion_id] || 'un comprador'));
                     }
                 });
-        }, POLL_MS);
+
+                const huboCambios = (resp.conversaciones && resp.conversaciones.length) || nuevos.length;
+                if (huboCambios && tabla) {
+                    tabla.ajax.reload(null, false);
+                }
+
+                (resp.sugerencias || []).forEach(function (s) {
+                    sugerenciasPorMensaje[s.ml_mensaje_id] = s;
+                });
+                if ((resp.sugerencias || []).length) {
+                    actualizarPanelSugerencia();
+                }
+
+                // Conversación abierta: se vuelve a pedir y se repinta el chat; el texto que se
+                // está escribiendo vive en el textarea, que no se toca.
+                const tocaLaAbierta = conversacionActualId && (
+                    nuevos.some((m) => m.ml_conversacion_id === conversacionActualId)
+                    || (resp.conversaciones || []).some((c) => c.id === conversacionActualId)
+                );
+                if (tocaLaAbierta) {
+                    abrirConversacion(conversacionActualId);
+                }
+            });
     }
+
+    function iniciarPolling() {
+        consultarNovedades();
+        setInterval(consultarNovedades, POLL_MS);
+    }
+
+    // ---- Panel lateral: venta asociada / producto (spec 124) ----
+
+    function moneda(valor) {
+        if (valor == null || valor === '') { return '—'; }
+        return '$ ' + Number(valor).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function cantidad(valor) {
+        return Number(valor || 0).toLocaleString('es-AR', { maximumFractionDigits: 4 });
+    }
+    function fechaCorta(iso) {
+        if (!iso) { return '—'; }
+        const solo = String(iso).slice(0, 10).split('-');
+        if (solo.length === 3 && String(iso).length === 10) { return solo[2] + '/' + solo[1] + '/' + solo[0]; }
+        return formatearDia(iso);
+    }
+    function dato(etiqueta, valor) {
+        return '<div class="mensajeria-ctx-dato"><span>' + escapeHtml(etiqueta) + '</span><strong>' + (valor == null || valor === '' ? '—' : valor) + '</strong></div>';
+    }
+    function seccion(titulo, cuerpo) {
+        return '<div class="mensajeria-ctx-seccion"><h6>' + escapeHtml(titulo) + '</h6>' + cuerpo + '</div>';
+    }
+    function tablaItems(items) {
+        if (!items || !items.length) { return '<p class="text-muted small mb-0">Sin productos.</p>'; }
+        // Lista y no <table>: el estilo global de tablas del template no entra en el panel angosto.
+        return items.map((i) => '<div class="mensajeria-ctx-item"><div>' + escapeHtml(i.descripcion) +
+            '<small>' + cantidad(i.cantidad) + ' × ' + moneda(i.precio_unitario) + '</small></div><strong>' + moneda(i.subtotal) + '</strong></div>').join('');
+    }
+    function enlace(url, texto, externo) {
+        return '<a href="' + escapeHtml(url) + '"' + (externo ? ' target="_blank" rel="noopener"' : '') + '>' + escapeHtml(texto) + '</a>';
+    }
+
+    function pintarPostVenta(ctx) {
+        if (!ctx.sincronizada) {
+            return '<div class="alert alert-warning small mb-0">La orden ' + escapeHtml(ctx.pack_id || '') + ' todavía no se sincronizó en el CRM.</div>';
+        }
+
+        return ctx.ordenes.map(function (o) {
+            let html = '<div class="mensajeria-ctx-orden">';
+            const alertas = [];
+            if (o.en_mediacion) { alertas.push('<span class="badge bg-danger">En mediación</span>'); }
+            if (o.alerta_fraude) { alertas.push('<span class="badge bg-danger">Alerta de fraude</span>'); }
+
+            html += seccion('Orden de Mercado Libre',
+                dato('N° de orden', escapeHtml(o.ml_order_id)) +
+                dato('Estado', escapeHtml(o.estado_ml)) +
+                dato('Fecha', escapeHtml(fechaCorta(o.fecha))) +
+                dato('Comprador', escapeHtml(o.comprador)) +
+                (alertas.length ? '<div class="mt-1">' + alertas.join(' ') + '</div>' : ''));
+
+            const v = o.venta;
+            if (!v) {
+                html += '<div class="alert alert-info small">Todavía no hay venta en el CRM para esta orden.</div>';
+                html += seccion('Productos', tablaItems(o.items) + '<div class="mensajeria-ctx-total">Total ' + moneda(o.total) + '</div>');
+            } else {
+                const c = v.cliente || {};
+                html += seccion('Cliente',
+                    dato('Nombre', escapeHtml(c.nombre)) +
+                    dato('Documento', escapeHtml(c.documento)) +
+                    dato('Teléfono', c.telefono ? escapeHtml(c.telefono) + (c.whatsapp_url ? ' · ' + enlace(c.whatsapp_url, 'WhatsApp', true) : '') : null) +
+                    dato('Email', escapeHtml(c.email)));
+                html += seccion('Venta',
+                    dato('Comprobante', escapeHtml(v.comprobante)) +
+                    dato('Fecha', escapeHtml(fechaCorta(v.fecha))) +
+                    dato('Vendedor', escapeHtml(v.vendedor)));
+                html += seccion('Productos', tablaItems(v.items) + '<div class="mensajeria-ctx-total">Total ' + moneda(v.total) + '</div>');
+                html += seccion('Cobro',
+                    dato('Cobrado', moneda(v.cobrado)) +
+                    dato('Saldo', moneda(v.saldo)) +
+                    dato('Estado', escapeHtml(v.estado_cobro)));
+                const f = v.comprobante_fiscal;
+                html += seccion('Factura', f
+                    ? dato('Tipo', escapeHtml(f.tipo)) + dato('Número', escapeHtml(f.numero)) + dato('ARCA', escapeHtml(f.estado_arca))
+                    : '<p class="text-muted small mb-0">Sin comprobante fiscal.</p>');
+                const remitos = (v.remitos || []).map((r) => escapeHtml((r.numero || 's/n') + ' · ' + fechaCorta(r.fecha) + (r.transportista ? ' · ' + r.transportista : ''))).join('<br>');
+                html += seccion('Remitos', remitos || '<p class="text-muted small mb-0">Sin remitos.</p>');
+                html += '<a href="' + escapeHtml(v.url) + '" class="btn btn-primary btn-sm w-100 mb-3"><i class="fas fa-external-link-alt me-1"></i> Abrir venta</a>';
+            }
+
+            html += seccion('Envío', o.envio_id
+                ? '<div class="mensajeria-ctx-envio" data-envio-id="' + escapeHtml(o.envio_id) + '"><span class="text-muted small"><i class="fas fa-spinner fa-spin me-1"></i> Consultando a Mercado Libre…</span></div>'
+                : '<p class="text-muted small mb-0">La orden no tiene envío de Mercado Libre.</p>');
+
+            return html + '</div>';
+        }).join('');
+    }
+
+    function pintarPregunta(ctx) {
+        const p = ctx.publicacion || {};
+        let html = '';
+
+        if (!p.vinculada) {
+            html += '<div class="alert alert-warning small">Publicación sin vincular a un producto del CRM.</div>';
+        }
+
+        html += seccion('Publicación',
+            dato('Código', p.url ? enlace(p.url, p.ml_item_id, true) : escapeHtml(p.ml_item_id)) +
+            dato('Título', escapeHtml(p.titulo)) +
+            dato('Precio publicado', p.precio_publicado != null ? moneda(p.precio_publicado) : null) +
+            dato('Tipo', escapeHtml(p.tipo)) +
+            dato('Logística', escapeHtml(p.logistica)));
+
+        const pr = ctx.producto;
+        if (pr) {
+            html += seccion('Producto del CRM',
+                dato('Nombre', escapeHtml(pr.nombre)) +
+                dato('Código', escapeHtml(pr.codigo)) +
+                dato('Precio de venta', moneda(pr.precio_venta)) +
+                dato('Stock total', cantidad(pr.stock_total)));
+        }
+
+        const compras = ctx.compras_anteriores || [];
+        html += seccion('Compras anteriores del comprador', compras.length
+            ? compras.map((c) => '<div class="mensajeria-ctx-item"><div>' + (c.venta_url ? enlace(c.venta_url, 'Orden ' + c.ml_order_id) : escapeHtml('Orden ' + c.ml_order_id)) +
+                '<small>' + escapeHtml(fechaCorta(c.fecha)) + (c.venta_url ? '' : ' · sin venta en el CRM') + '</small></div><strong>' + moneda(c.total) + '</strong></div>').join('')
+            : '<p class="text-muted small mb-0">No tiene compras anteriores.</p>');
+
+        return html;
+    }
+
+    function pintarEnvios(resp) {
+        const porId = {};
+        (resp.envios || []).forEach((e) => { porId[String(e.envio_id)] = e; });
+
+        $('#mensajeria-contexto-cuerpo .mensajeria-ctx-envio').each(function () {
+            const e = porId[String($(this).data('envio-id'))];
+            if (!e) {
+                $(this).html('<p class="text-muted small mb-0">Sin datos del envío.</p>');
+            } else if (e.error) {
+                $(this).html('<div class="alert alert-warning small mb-0">' + escapeHtml(e.error) + '</div>');
+            } else {
+                $(this).html(
+                    dato('Estado', escapeHtml(e.estado) + (e.subestado ? ' <small class="text-muted">(' + escapeHtml(e.subestado) + ')</small>' : '')) +
+                    dato('Seguimiento', escapeHtml(e.seguimiento)) +
+                    dato('Logística', escapeHtml(e.logistica)) +
+                    (e.fecha_entregado ? dato('Entregado', escapeHtml(formatearDia(e.fecha_entregado))) : ''));
+            }
+        });
+    }
+
+    function abrirContexto() {
+        if (!conversacionActualId) { return; }
+        const id = conversacionActualId;
+        const $cuerpo = $('#mensajeria-contexto-cuerpo');
+        $('#mensajeria-contexto-titulo').text(conversacionActualTipo === 'pregunta' ? 'Producto' : 'Venta asociada');
+        $cuerpo.html('<div class="text-center text-muted py-4"><i class="fas fa-spinner fa-spin me-1"></i> Cargando…</div>');
+
+        const el = document.getElementById('mensajeria-contexto');
+        if (el && window.bootstrap) { window.bootstrap.Offcanvas.getOrCreateInstance(el).show(); }
+
+        $.get(rutas.show + '/' + id + '/contexto')
+            .done(function (ctx) {
+                if (id !== conversacionActualId) { return; }
+                $cuerpo.html(ctx.tipo === 'pregunta' ? pintarPregunta(ctx) : pintarPostVenta(ctx));
+
+                if (ctx.tipo === 'post_venta' && $cuerpo.find('.mensajeria-ctx-envio').length) {
+                    $.get(rutas.show + '/' + id + '/envio')
+                        .done(function (resp) { if (id === conversacionActualId) { pintarEnvios(resp); } })
+                        .fail(function () { pintarEnvios({ envios: [] }); $cuerpo.find('.mensajeria-ctx-envio').html('<div class="alert alert-warning small mb-0">No se pudo consultar el estado del envío en Mercado Libre</div>'); });
+                }
+            })
+            .fail(function () {
+                $cuerpo.html('<div class="alert alert-danger small">No se pudo cargar la información.</div>');
+                toast('error', 'No se pudo cargar la información de la conversación.');
+            });
+    }
+
+    $(function () {
+        $('#btn-mensajeria-contexto').on('click', abrirContexto);
+    });
 })();

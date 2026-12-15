@@ -26,6 +26,8 @@ class TraductorOrdenes
 
         return [
             'ml_order_id' => (string) $ordenCruda['id'],
+            // Spec 124: para encontrar todas las órdenes de un carrito desde un mensaje post-venta.
+            'ml_pack_id' => isset($ordenCruda['pack_id']) ? (string) $ordenCruda['pack_id'] : null,
             'estado_ml' => (string) ($ordenCruda['status'] ?? ''),
             'estado_orden' => EstadoOrden::desdeCrudo((string) ($ordenCruda['status'] ?? ''))->value,
             // ML devuelve estas fechas con offset propio (ej. "-04:00"), no en UTC:

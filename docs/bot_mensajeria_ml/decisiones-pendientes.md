@@ -53,7 +53,22 @@ notificaciones).
   la arquitectura ya se diseña asumiendo VPS + colas reales (ver `infraestructura.md`), así que esto no
   bloquea especificar — sólo afecta el dimensionamiento de workers más adelante.
 
+## Volumen relevado (14/12/2026, sólo lectura contra la cuenta real)
+
+- ~3 preguntas por día; 448 preguntas respondidas en total; las últimas 150 sobre 43 publicaciones,
+  todas vinculadas a productos del CRM. Mediana de respuesta 14 min (9 min en horario hábil, 48 min
+  fuera); 17 de las 107 respuestas humanas tardaron más de 8 h.
+- **La cuenta ya tiene algo que contesta solo**: 27 de esas 150 respuestas salieron en ~4 s, a
+  cualquier hora, firmadas "Pompei sanitarios griferias y muebleria de baño." (puede ser el asistente
+  de ML u otra herramienta, sin identificar). Hay que identificarlo y apagarlo antes de que el bot
+  propio conteste solo, o compiten por el mismo mensaje.
+
 ## Notificación al frontend
+
+> **Resuelto en la spec 124 (14/12/2026)**: polling cada 5 s, detectando novedades por el momento en
+> que el CRM guardó el registro. El usuario pidió explícitamente que sea "en tiempo real" (que aparezca
+> solo, sin recargar). Websockets/SSE descartados por infraestructura — ver
+> `specs/124-bandeja-ml-venta-asociada/research.md` R1.
 
 - Se define en la spec: dado que el resto del CRM usa AJAX/polling consistente y no hay pedido
   explícito de tiempo real instantáneo, arrancar con **polling simple** (consistente con el resto del
@@ -100,3 +115,48 @@ retome, no implementado por esta nota):
   para arrancar (ej. sólo Preguntas, no post-venta; o sólo si hay producto vinculado con datos
   confiables)? El pedido del usuario fue "contestará solo... con el contexto de la empresa" sin acotar
   categorías, pero vale confirmarlo explícitamente en la spec nueva antes de implementar, no asumirlo.
+
+## Plan del bot — 14/12/2026 (decidido con el usuario, después de hablar con Pompei)
+
+**Qué tiene que hacer el bot**: no conversar libremente, sino **derivar y dar tranquilidad**. Reconocer
+el caso del mensaje y mandar **un solo mensaje** con un texto que define Pompei; después sigue una
+persona. Ejemplos que dio el usuario (mensajería post-venta):
+
+- **Producto roto** (el típico mensaje enojado a las 9 de la noche): "Lamentamos que haya llegado el
+  producto así. Para continuar con el proceso de cambio, necesitamos que nos indiques en qué dirección
+  recibís otro producto, y dentro de las 24 horas nos comunicamos nuevamente."
+- **Pide factura** (pasa mucho): "Hola, ¿cómo estás? Ya solicitamos tu factura. En menos de 48 horas
+  te la dejamos por este medio. Gracias."
+- **Indicaciones de entrega** ("estoy en casa de 17 a 24"): "Genial, tomamos tus indicaciones. Ya fue
+  comunicado a cadetería."
+- **Cualquier otra cosa**: no contesta, queda para una persona.
+
+Además de contestar, cada caso debería **dejar algo hecho en el CRM** (aviso de factura pedida en la
+venta, pendiente de cambio, indicaciones de entrega visibles para cadetería); si no, la respuesta
+promete algo que nadie ve. A definir en la spec.
+
+**Orden acordado** (una cosa a la vez):
+
+1. Cerrar la bandeja (spec 124). ✅ implementada en local 14/12/2026, sin deploy.
+2. **Estudio del historial**: traer (sólo lectura, sin marcar leído) las preguntas respondidas y los
+   mensajes post-venta reales con sus respuestas, guardarlos sólo en local fuera de git (datos de
+   clientes), y clasificarlos en casos con su frecuencia y cómo los contestó Pompei. Sale un catálogo de
+   casos para que Pompei apruebe textos y acciones.
+3. **Laboratorio local, todo simulado**: pantalla para escribir mensajes como comprador y ver caso
+   detectado + respuesta + acción, y correr el examen completo sobre los mensajes reales con % de
+   aciertos. Criterio de "óptimo" propuesto: ≥ 95 % de casos bien detectados y **cero** mensajes que
+   debían ir a una persona contestados automáticamente.
+4. **Producción en modo sugerencia** (una persona aprieta enviar), midiendo aciertos con casos reales.
+5. **Automático caso por caso**, empezando por los que siempre acierta — antes, identificar y apagar
+   el contestador automático que ya tiene la cuenta.
+
+**Dónde vive — dentro del CRM, no como servicio aparte** (el usuario preguntó por un bot en Go
+corriendo siempre). Se descartó porque: (a) el refresh token de ML es de un solo uso — dos procesos
+renovándolo por separado se invalidan mutuamente y se cae la sincronización de órdenes/stock; (b) todo
+lo que el bot necesita saber (venta, factura, cliente, envío) está en el CRM; (c) "corriendo siempre" ya
+lo resuelve el worker de colas del VPS; (d) con ~3 mensajes/día el cuello de botella es la IA, no el
+lenguaje. Se arma como **módulo aislado** (servicios propios, cola propia, configuración propia) para
+poder extraerlo si algún día hace falta (varios negocios, volumen alto).
+
+**Pendientes antes del paso 2**: OK del usuario para leer el historial desde producción (sólo
+lectura); qué proveedor de IA (la clave de OpenAI no está cargada).

@@ -57,3 +57,7 @@ negocio, este módulo se diseña asumiendo VPS disponible desde el vamos (colas 
 
 📋 **Documentación de contexto en construcción.** No hay spec todavía. No implementar nada de este
 módulo hasta correr la cadena completa de spec-kit sobre esta base.
+
+**Actualización 14/12/2026**: la bandeja (specs 032/124) quedó prendida, en tiempo real y con la venta
+asociada — es la base sobre la que va a trabajar el bot. El plan del bot se redefinió con el usuario
+(después de hablar con Pompei): ver `decisiones-pendientes.md` §"Plan del bot — 14/12/2026".

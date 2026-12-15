@@ -4,12 +4,15 @@ namespace App\Http\Controllers\Mensajeria;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Mensajeria\EnviarRespuestaMercadoLibreRequest;
+use App\Models\Integraciones\MercadoLibreBotConfiguracion;
 use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreMensaje;
 use App\Models\Integraciones\MercadoLibreSugerencia;
+use App\Services\MercadoLibre\Mensajeria\ContextoConversacion;
 use App\Services\MercadoLibre\Mensajeria\EnvioRespuestaMercadoLibre;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Yajra\DataTables\Facades\DataTables;
 
 /**
@@ -18,13 +21,21 @@ use Yajra\DataTables\Facades\DataTables;
  */
 class ConversacionController extends Controller
 {
-    public function __construct(private readonly EnvioRespuestaMercadoLibre $envio) {}
+    /** Solapamiento del cursor de novedades: cubre registros guardados en el mismo instante de la consulta. */
+    private const SOLAPAMIENTO_SEGUNDOS = 2;
+
+    public function __construct(
+        private readonly EnvioRespuestaMercadoLibre $envio,
+        private readonly ContextoConversacion $contexto,
+    ) {}
 
     public function index()
     {
         $CurrentPage = 'mensajeria';
+        // Spec 124 (FR-006): las sugerencias de IA quedan ocultas mientras el bot esté apagado.
+        $botActivo = (bool) MercadoLibreBotConfiguracion::actual()->activo;
 
-        return view('mensajeria.index', compact('CurrentPage'));
+        return view('mensajeria.index', compact('CurrentPage', 'botActivo'));
     }
 
     public function datatable(Request $request): JsonResponse
@@ -34,7 +45,7 @@ class ConversacionController extends Controller
             ->orderByDesc('ultimo_mensaje_en');
 
         return DataTables::eloquent($query)
-            ->addColumn('comprador', fn (MercadoLibreConversacion $c) => $c->comprador_nickname ?? $c->comprador_ml_id)
+            ->addColumn('comprador', fn (MercadoLibreConversacion $c) => $c->comprador_nickname ?: $c->comprador_ml_id)
             ->addColumn('referencia', function (MercadoLibreConversacion $c) {
                 if ($c->tipo === 'pregunta') {
                     return $c->publicacionProducto?->producto?->nombre ?? $c->publicacion_id_ml;
@@ -68,31 +79,69 @@ class ConversacionController extends Controller
         return response()->json(['ok' => true, 'conversacion' => $conversacion]);
     }
 
-    /** Polling de conversaciones/mensajes nuevos desde `?desde=` (R6 de research.md). */
+    /** Panel lateral: venta asociada (post-venta) o producto (pregunta) — spec 124. */
+    public function contexto(MercadoLibreConversacion $conversacion): JsonResponse
+    {
+        return response()->json($this->contexto->armar($conversacion));
+    }
+
+    /** Estado de los envíos en ML, aparte del panel para no demorarlo (spec 124, R6). */
+    public function envio(MercadoLibreConversacion $conversacion): JsonResponse
+    {
+        return response()->json($this->contexto->envios($conversacion));
+    }
+
+    /**
+     * Novedades para la bandeja en tiempo real (spec 124, R2): el cursor `?desde=` es el momento en
+     * que el CRM guardó o cambió el registro (`created_at`/`updated_at`), NO la fecha del mensaje en
+     * ML — un mensaje que llega al CRM unos segundos después de su fecha en ML se perdía con el cursor
+     * anterior por `enviado_en`. Se solapan 2 s y el cliente deduplica por `id`.
+     */
     public function actualizaciones(Request $request): JsonResponse
     {
+        $ahora = now();
+        $base = [
+            'ok' => true,
+            'ahora' => $ahora->toJSON(),
+            'pendientes' => MercadoLibreConversacion::pendientes()->count(),
+        ];
+
         $desde = $request->input('desde');
 
+        if (! $desde) {
+            return response()->json($base + ['conversaciones' => [], 'mensajes' => [], 'sugerencias' => []]);
+        }
+
+        try {
+            $corte = Carbon::parse($desde)->utc()->subSeconds(self::SOLAPAMIENTO_SEGUNDOS);
+        } catch (\Throwable) {
+            return response()->json($base + ['conversaciones' => [], 'mensajes' => [], 'sugerencias' => []]);
+        }
+
         $conversaciones = MercadoLibreConversacion::query()
-            ->when($desde, fn ($q) => $q->where('ultimo_mensaje_en', '>', $desde))
-            ->orderBy('ultimo_mensaje_en')
-            ->get(['id', 'estado', 'ultimo_mensaje_en']);
+            ->where('updated_at', '>', $corte)
+            ->orderBy('updated_at')
+            ->get(['id', 'estado', 'comprador_nickname', 'comprador_ml_id', 'ultimo_mensaje_en'])
+            ->map(fn (MercadoLibreConversacion $c) => [
+                'id' => $c->id,
+                'estado' => $c->estado,
+                'comprador' => $c->comprador_nickname ?: $c->comprador_ml_id,
+                'ultimo_mensaje_en' => $c->ultimo_mensaje_en?->toJSON(),
+            ]);
 
         $mensajes = MercadoLibreMensaje::query()
-            ->when($desde, fn ($q) => $q->where('enviado_en', '>', $desde))
+            ->where('created_at', '>', $corte)
             ->orderBy('enviado_en')
+            ->orderBy('id')
             ->get(['id', 'ml_conversacion_id', 'origen', 'texto', 'enviado_en']);
 
-        // Spec 033, US2 (R5 de research.md): mismo mecanismo de polling, se agrega el estado de
-        // sugerencia sin tocar la forma de conversaciones/mensajes ya existente.
+        // Spec 033, US2 (R5 de research.md): mismo mecanismo de polling para el estado de sugerencia.
         $sugerencias = MercadoLibreSugerencia::query()
-            ->when($desde, fn ($q) => $q->where('updated_at', '>', $desde))
+            ->where('updated_at', '>', $corte)
             ->orderBy('updated_at')
             ->get(['id', 'ml_mensaje_id', 'estado', 'texto_sugerido', 'error_mensaje']);
 
-        return response()->json([
-            'ok' => true,
-            'ahora' => now()->toJSON(),
+        return response()->json($base + [
             'conversaciones' => $conversaciones,
             'mensajes' => $mensajes,
             'sugerencias' => $sugerencias,

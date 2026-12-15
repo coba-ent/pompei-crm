@@ -30,11 +30,9 @@
 						@endcan
 						{{-- Mensajería: desplegable propio con lo que habla con clientes por chat.
 						     - Seguimientos por WhatsApp (spec 118): con WhatsApp configurado (spec 119).
-						     - Bandeja del bot de Mercado Libre (specs 032/033): oculta a propósito (desactivada +
-						       webhook de ML desconectado, ver MercadoLibreMensajeriaWebhookController::recibir).
-						       Reactivar: poner $bandejaMlVisible en true. --}}
+						     - Mensajes de Mercado Libre (specs 032/033/124): bandeja en tiempo real, con mensajeria.ver. --}}
 						@php
-							$bandejaMlVisible = false && auth()->user()?->can('mensajeria.ver');
+							$bandejaMlVisible = (bool) auth()->user()?->can('mensajeria.ver');
 							$seguimientosVisible = \App\Models\Integraciones\WhatsappConfiguracion::configuradaEnRequest() && auth()->user()?->can('seguimientos.ver');
 						@endphp
 						@if ($bandejaMlVisible || $seguimientosVisible)
@@ -51,7 +49,7 @@
 										<li><a href="{{ route('seguimientos.index') }}">Seguimientos</a></li>
 									@endif
 									@if ($bandejaMlVisible)
-										<li><a href="{{ route('mensajeria.index') }}">Bot de Mercado Libre</a></li>
+										<li><a href="{{ route('mensajeria.index') }}">Mensajes de Mercado Libre</a></li>
 									@endif
 								</ul>
 							</li>

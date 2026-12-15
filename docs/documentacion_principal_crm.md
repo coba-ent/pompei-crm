@@ -3619,6 +3619,44 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
   reconsideración en `docs/bot_mensajeria_ml/decisiones-pendientes.md` §"Aprobación humana obligatoria
   — REABIERTA" y `docs/bot_mensajeria_ml/flujo-y-alcance.md` §"Fases de alcance".
 
+- **Spec 124 — bandeja prendida, en tiempo real y con venta asociada (14/12/2026)**: pedido de Pompei
+  tras hablar con el usuario: por ahora **ver** los mensajes que llegan y, desde cada conversación,
+  **desplegar todo lo asociado a esa venta**. Lo que quieran automatizar después va en otra spec.
+  - Se reactiva el webhook y el ítem del sidebar pasa a llamarse **"Mensajes de Mercado Libre"** (dentro
+    de Mensajería, con `mensajeria.ver`).
+  - **Tiempo real**: la bandeja consulta novedades cada 5 s, sin recargar: conversaciones nuevas, mensajes
+    y cambios de estado aparecen solos en la lista y en el chat abierto, con toast, conversación resaltada
+    y la cantidad de pendientes en el título de la pestaña. Las novedades se detectan por el momento en
+    que el CRM guardó el registro (antes se usaba la fecha del mensaje en ML y un mensaje que llegaba
+    unos segundos tarde se perdía). Se descartaron websockets (Reverb) y SSE por infraestructura y
+    workers de php-fpm; ver `specs/124-bandeja-ml-venta-asociada/research.md` R1.
+  - **Estado real**: cuando ML vuelve a notificar una pregunta, se registra la respuesta (venga del CRM,
+    de la app de ML o del asistente automático que ya tiene la cuenta) y la conversación pasa a
+    Respondida. Antes la notificación repetida se descartaba y todo quedaba Pendiente.
+  - **Panel lateral** ("Ver venta" / "Ver producto"): en post-venta, para cada orden del pack: cliente y
+    contacto, productos, total, cobrado/saldo/estado de cobro, comprobante fiscal, remitos, estado de la
+    orden en ML (mediación, fraude), botón "Abrir venta", y el estado del envío consultado en vivo a ML
+    aparte (si falla, se avisa en esa sección). Si la orden no tiene venta, los datos de la orden de ML;
+    si no está sincronizada, se avisa. En preguntas: producto vinculado (precio, stock, código),
+    publicación (link, precio publicado, tipo, logística) y hasta 10 compras anteriores del comprador.
+  - **Contestar**: sigue la respuesta manual (spec 032). En conversaciones mediadas por el agente de ML
+    (nueva arquitectura de mensajería) se usa la ruta `/conversations/{type}` y el agente de MLA
+    (`3037674934`) como destinatario. La IA queda **oculta** mientras el bot esté apagado.
+  - **Historial**: `php artisan mensajeria:importar-historial --dias=30` trae preguntas y mensajes de los
+    últimos N días, idempotente y **sin marcar nada como leído en ML** (`mark_as_read=false`).
+  - Ajustes al probarlo: el panel lista los productos como renglones, traduce el estado de la orden de
+    ML (`paid` → Pagada), muestra el precio unitario final (subtotal ÷ cantidad, para que cierre contra
+    el subtotal de al lado), y no oscurece la pantalla (el chat sigue usable con el panel abierto). El
+    webhook ignora sin auditar los topics que no son `questions`/`messages` (la callback URL de ML es
+    una sola para todos).
+  - **Próximo paso del bot** (plan acordado el 14/12/2026): estudio del historial real → laboratorio
+    local simulado → sugerencias en producción → automático caso por caso. El bot vive dentro del CRM,
+    como módulo aislado (no un servicio aparte en Go). Detalle en
+    `docs/bot_mensajeria_ml/decisiones-pendientes.md` §"Plan del bot — 14/12/2026".
+  - Hallazgo del relevamiento: la cuenta ya tiene algo que contesta preguntas solo, en ~4 s, firmando
+    "Pompei sanitarios griferias y muebleria de baño." (no identificado). El CRM lo muestra como
+    respuesta del negocio; habrá que tenerlo en cuenta si después se agrega respuesta automática.
+
 ---
 
 ### 6.6 Módulo Informes (relevado 14/08/2026 — se construye en 3 tandas)

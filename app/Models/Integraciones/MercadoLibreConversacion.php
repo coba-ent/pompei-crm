@@ -3,6 +3,7 @@
 namespace App\Models\Integraciones;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -37,6 +38,38 @@ class MercadoLibreConversacion extends Model
     public function mensajes(): HasMany
     {
         return $this->hasMany(MercadoLibreMensaje::class, 'ml_conversacion_id')->orderBy('enviado_en');
+    }
+
+    /**
+     * Órdenes del CRM de esta conversación de post-venta (spec 124, R5): en un carrito el `pack_id`
+     * del mensaje no coincide con ningún `ml_order_id`, por eso se busca también por `ml_pack_id`.
+     *
+     * @return Collection<int, MercadoLibreOrden>
+     */
+    public function ordenesDelPack(): Collection
+    {
+        if ($this->tipo !== 'post_venta' || ! $this->pack_id_ml) {
+            return new Collection;
+        }
+
+        return MercadoLibreOrden::query()
+            ->where(fn ($q) => $q->where('ml_order_id', $this->pack_id_ml)->orWhere('ml_pack_id', $this->pack_id_ml))
+            ->orderBy('fecha_creada')
+            ->get();
+    }
+
+    /**
+     * Estado según quién habló último (spec 124, FR-004): Pendiente si fue el comprador, Respondida si
+     * fue el negocio — sin importar si se contestó desde el CRM, la app de ML o el asistente automático.
+     */
+    public function recalcularEstado(): void
+    {
+        $ultimo = $this->mensajes()->reorder('enviado_en', 'desc')->orderByDesc('id')->first();
+
+        if ($ultimo) {
+            $this->estado = $ultimo->origen === 'negocio' ? 'respondida' : 'pendiente';
+            $this->ultimo_mensaje_en = $ultimo->enviado_en;
+        }
     }
 
     public function scopePendientes(Builder $query): Builder

@@ -50,10 +50,16 @@
                                     <small class="text-muted text-truncate d-block" id="mensajeria-conversacion-subtitulo"></small>
                                 </div>
                                 <span class="badge mensajeria-badge-estado" id="mensajeria-conversacion-estado"></span>
+                                {{-- Spec 124: despliega la venta asociada (post-venta) o el producto (pregunta). --}}
+                                <button type="button" id="btn-mensajeria-contexto" class="btn btn-outline-primary btn-sm ms-2 text-nowrap">
+                                    <i class="fas fa-receipt me-1"></i> Ver venta
+                                </button>
                             </div>
 
                             <div id="mensajeria-mensajes" class="mensajeria-mensajes"></div>
 
+                            {{-- Spec 124 (FR-006): sugerencias de IA ocultas mientras el bot esté apagado. --}}
+                            @if ($botActivo)
                             <div id="mensajeria-sugerencia" class="mensajeria-sugerencia d-none">
                                 <div id="mensajeria-sugerencia-generando" class="mensajeria-sugerencia-estado d-none">
                                     <i class="fas fa-spinner fa-spin me-1"></i> Generando sugerencia con IA...
@@ -75,6 +81,7 @@
                                     </button>
                                 </div>
                             </div>
+                            @endif
 
                             @can('mensajeria.responder')
                                 <form id="form-responder-mensajeria" class="mensajeria-form-responder">
@@ -102,12 +109,39 @@
     </div>
 </div>
 
+{{-- Spec 124: panel lateral de lectura con la venta asociada / el producto. --}}
+<div class="offcanvas offcanvas-end mensajeria-contexto" data-bs-scroll="true" data-bs-backdrop="false" tabindex="-1" id="mensajeria-contexto" aria-labelledby="mensajeria-contexto-titulo">
+    <div class="offcanvas-header border-bottom">
+        <h5 class="offcanvas-title mb-0" id="mensajeria-contexto-titulo">Venta asociada</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
+    </div>
+    <div class="offcanvas-body" id="mensajeria-contexto-cuerpo"></div>
+</div>
+
 <style>
     /* Vista Mensajería (spec 032) — estilos acotados a esta pantalla. Reutiliza
        los componentes de chat que ya trae el template NexaDash (message-sent/
        message-received/chat-box-area, ver public/css/style.css) en vez de
        reinventarlos; sólo se ajusta el layout propio de la bandeja + panel. */
     .mensajeria-card { min-height: 75vh; }
+
+    /* Spec 124: conversación con novedades sin abrir, y panel lateral de contexto. */
+    .mensajeria-tabla > tbody > tr.mensajeria-fila-nueva > td { background: rgba(255, 193, 7, 0.14); }
+    .mensajeria-tabla > tbody > tr.mensajeria-fila-nueva .mensajeria-fila-nombre { font-weight: 700; }
+    .mensajeria-contexto { width: 480px !important; max-width: 100vw; }
+    .mensajeria-ctx-seccion { margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--bs-border-color, #e6e6e6); }
+    .mensajeria-ctx-seccion h6 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--primary); margin-bottom: 0.5rem; }
+    .mensajeria-ctx-dato { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.85rem; padding: 0.15rem 0; }
+    .mensajeria-ctx-dato span { color: #6c757d; flex: 0 0 auto; }
+    .mensajeria-ctx-dato strong { font-weight: 500; text-align: right; word-break: break-word; }
+    .mensajeria-contexto { box-shadow: -6px 0 24px rgba(0, 0, 0, 0.12); }
+    .mensajeria-ctx-item { display: flex; justify-content: space-between; gap: 0.75rem; font-size: 0.83rem; padding: 0.35rem 0; border-bottom: 1px dashed var(--bs-border-color, #e6e6e6); }
+    .mensajeria-ctx-item:last-of-type { border-bottom: 0; }
+    .mensajeria-ctx-item small { display: block; color: #6c757d; }
+    .mensajeria-ctx-item strong { white-space: nowrap; font-weight: 500; }
+    .mensajeria-ctx-lista > div { font-size: 0.83rem; padding: 0.2rem 0; }
+    .mensajeria-ctx-total { text-align: right; font-weight: 600; font-size: 0.9rem; margin-top: 0.4rem; }
+    .mensajeria-ctx-orden + .mensajeria-ctx-orden { border-top: 3px solid var(--rgba-primary-1, #eee); padding-top: 1rem; }
 
     .mensajeria-bandeja {
         border-right: 1px solid var(--bs-border-color, #e6e6e6);

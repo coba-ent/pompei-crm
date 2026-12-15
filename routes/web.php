@@ -118,13 +118,16 @@ Route::middleware('auth')->group(function () {
     });
 
     // Mensajería de Mercado Libre (spec 032) — bandeja unificada de Preguntas y
-    // Mensajería post-venta, respuesta manual con auditoría.
+    // Mensajería post-venta, respuesta manual con auditoría. Spec 124: tiempo real
+    // y panel con la venta asociada / el producto.
     Route::prefix('mensajeria')->name('mensajeria.')->group(function () {
         Route::middleware('permiso:mensajeria.ver')->group(function () {
             Route::get('/', [ConversacionController::class, 'index'])->name('index');
             Route::get('datatable', [ConversacionController::class, 'datatable'])->name('datatable');
             Route::get('actualizaciones', [ConversacionController::class, 'actualizaciones'])->name('actualizaciones');
             Route::get('{conversacion}', [ConversacionController::class, 'show'])->name('show');
+            Route::get('{conversacion}/contexto', [ConversacionController::class, 'contexto'])->name('contexto');
+            Route::get('{conversacion}/envio', [ConversacionController::class, 'envio'])->name('envio');
             Route::post('{conversacion}/sugerencia', [SugerenciaController::class, 'store'])->name('sugerencia');
         });
         Route::middleware('permiso:mensajeria.responder')->group(function () {

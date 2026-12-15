@@ -22,6 +22,9 @@ use Illuminate\Support\Str;
  */
 class EnvioRespuestaMercadoLibre
 {
+    /** Usuario "agente de mensajería" de ML para Argentina (documentación oficial, 30/11/2026). */
+    public const AGENTE_MLA = '3037674934';
+
     public function __construct(private readonly ClienteMercadoLibre $cliente) {}
 
     /** @return array{ok: bool, status: int, message?: string} */
@@ -78,9 +81,15 @@ class EnvioRespuestaMercadoLibre
                     // conversación no mostraba el mensaje propio enviado).
                     $enviadoEn = now();
 
-                    MercadoLibreMensaje::create([
+                    // Spec 124: la respuesta a una pregunta se guarda con `{question_id}-r`, la misma
+                    // clave con la que la registra la recepción cuando ML re-notifica la pregunta
+                    // contestada — si no, quedaría duplicada en el historial.
+                    $mlIdRespuesta = $conversacion->tipo === 'pregunta'
+                        ? $mensaje->ml_id.'-r'
+                        : (string) ($respuestaMl->datos['id'] ?? $respuestaMl->datos['message_id'] ?? 'resp-'.Str::uuid());
+
+                    MercadoLibreMensaje::firstOrCreate(['ml_id' => $mlIdRespuesta], [
                         'ml_conversacion_id' => $conversacion->id,
-                        'ml_id' => (string) ($respuestaMl->datos['id'] ?? 'resp-'.Str::uuid()),
                         'origen' => 'negocio',
                         'texto' => $texto,
                         'enviado_en' => $enviadoEn,
@@ -116,6 +125,23 @@ class EnvioRespuestaMercadoLibre
     {
         $packId = (string) ($conversacion->pack_id_ml ?? '');
         $sellerId = (string) (MercadoLibreCuenta::conectada()->value('ml_user_id') ?? '');
+
+        // Spec 124 (R8): nueva arquitectura de mensajería de ML — si la conversación está mediada
+        // por el agente de ML, `conversation_status.path` trae `/conversations/{type}` y hay que
+        // enviar por esa ruta con el agente del sitio como destinatario (la ruta estándar da 409).
+        // `mark_as_read=false`: leer el pack no puede marcar como leído lo que Pompei ve en ML.
+        $lectura = $this->cliente->obtener('mensajeria_post_venta_pack', "/messages/packs/{$packId}/sellers/{$sellerId}", [
+            'tag' => 'post_sale', 'mark_as_read' => 'false', 'limit' => 1,
+        ]);
+        $ruta = $lectura->fallo() ? '' : (string) ($lectura->datos['conversation_status']['path'] ?? '');
+
+        if (preg_match('#/conversations/([^/?]+)#', $ruta, $m)) {
+            return $this->cliente->enviar('mensajeria_responder_post_venta', 'POST', "/messages/packs/{$packId}/sellers/{$sellerId}/conversations/{$m[1]}?tag=post_sale", [
+                'from' => ['user_id' => $sellerId],
+                'to' => ['user_id' => self::AGENTE_MLA],
+                'text' => $texto,
+            ]);
+        }
 
         return $this->cliente->enviar('mensajeria_responder_post_venta', 'POST', "/messages/packs/{$packId}/sellers/{$sellerId}?tag=post_sale", [
             'from' => ['user_id' => $sellerId],

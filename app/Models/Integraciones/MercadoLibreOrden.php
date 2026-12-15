@@ -22,7 +22,7 @@ class MercadoLibreOrden extends Model
     protected $table = 'ml_ordenes';
 
     protected $fillable = [
-        'ml_order_id', 'estado_ml', 'estado_orden', 'estado_conversion', 'motivo', 'motivo_detalle',
+        'ml_order_id', 'ml_pack_id', 'estado_ml', 'estado_orden', 'estado_conversion', 'motivo', 'motivo_detalle',
         'fecha_creada', 'fecha_cerrada', 'total', 'moneda',
         'comprador_ml_id', 'comprador_apodo', 'comprador_nombre', 'billing_info_id',
         'comprador_doc_tipo', 'comprador_doc_numero', 'comprador_condicion_iva', 'cliente_nuevo',
