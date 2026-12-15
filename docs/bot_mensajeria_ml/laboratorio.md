@@ -49,7 +49,7 @@ Cada corrida tarda 4–5 minutos. El gasto total de la calibración fue de unos 
 Durante el laboratorio se cambiaron 6 de las 132 etiquetas: #70 antes de la primera corrida (al armar el
 catálogo) y #3, #28, #67, #72 y #102 **después de ver qué había contestado el bot**. Cada cambio tiene su
 motivo en `etiquetas_cambios.md` (carpeta local), pero los hizo la misma persona que calibraba el bot:
-**falta que el usuario o Pompei los revise**. La más importante es la #72: el comprador escribió
+por eso quedaron sujetos a revisión, y **el usuario los aprobó el 15/12/2026** (los 6, incluida la #72). La más importante es la #72: el comprador escribió
 "necesito que lleguen antes de las 21 h"; si se la considera un reclamo por la llegada y no una
 indicación de entrega, la respuesta automática del bot cuenta como error grave.
 

@@ -57,6 +57,9 @@ negocio, este módulo se diseña asumiendo VPS disponible desde el vamos (colas 
 - [riesgos-politicas-ml.md](riesgos-politicas-ml.md) — políticas de Mercado Libre sobre mensajería y
   respuestas automáticas a tener en cuenta en el diseño.
 
+- [Spec 126](../../specs/126-bot-ml-sugerencias/spec.md) — sugerencias en producción (paso 4),
+  especificada el 15/12/2026, sin implementar.
+
 ## Estado
 
 📋 **Documentación de contexto en construcción.** No hay spec todavía. No implementar nada de este

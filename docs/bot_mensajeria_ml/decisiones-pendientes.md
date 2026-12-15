@@ -154,8 +154,9 @@ promete algo que nadie ve. A definir en la spec.
    debían ir a una persona contestados automáticamente.
    ✅ implementado 15/12/2026 (spec 125) — ver [laboratorio.md](laboratorio.md): 95,5–96,2 % y 0 graves
    con claude-haiku-5.5 **sobre etiquetas corregidas**; con las originales 91,7–92,4 % y 1 grave.
-   Pendiente: que el usuario o Pompei revise las 6 etiquetas cambiadas.
+   El usuario aprobó las 6 etiquetas cambiadas (15/12/2026), así que el paso 3 queda cerrado.
 4. **Producción en modo sugerencia** (una persona aprieta enviar), midiendo aciertos con casos reales.
+   📋 especificado 15/12/2026 — `specs/126-bot-ml-sugerencias/`; sin implementar.
 5. **Automático caso por caso**, empezando por los que siempre acierta — antes, identificar y apagar
    el contestador automático que ya tiene la cuenta.
 

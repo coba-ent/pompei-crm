@@ -87,8 +87,8 @@ Cobertura: FR-001…FR-014, FR-001b y SC-001…SC-005 con al menos una tarea (FR
 
 - Comandos `mensajeria:bot-probar` y `mensajeria:bot-examen`; 24 tests del bot y 26 de la bandeja en verde.
 - Modelo final `anthropic/claude-haiku-5.5`: 96,2 % · 96,2 % · 95,5 % y 0 graves, **con 6 etiquetas
-  corregidas**; con las originales 92,4 % · 92,4 % · 91,7 % y 1 grave (#72). SC-002 queda cumplido sujeto a
-  que el usuario o Pompei valide esas correcciones. Detalle en `docs/bot_mensajeria_ml/laboratorio.md`.
+  corregidas**; con las originales 92,4 % · 92,4 % · 91,7 % y 1 grave (#72). SC-002 queda cumplido: el
+  usuario aprobó esas correcciones el 15/12/2026. Detalle en `docs/bot_mensajeria_ml/laboratorio.md`.
 - Cambios respecto del plan: caso `cambio_direccion`, umbral propio para sugerencias (0,7), conversación
   "derivada" tras un caso de alto riesgo, opción `--umbral`, definición de error grave simplificada (FR-009).
 - T026: no se cumplió del todo su espíritu — 5 etiquetas se corrigieron después de ver la respuesta del bot;

@@ -3677,8 +3677,25 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
   local fuera de git; aprueba con ≥ 95 % de conversaciones bien detectadas y **0 errores graves** =
   contestar solo algo que tenía que ir a una persona). No envía nada a ML ni escribe datos de negocio; sin
   tablas nuevas. Resultado: 95,5–96,2 % y 0 graves con 6 etiquetas corregidas (91,7–92,4 % y 1 grave con
-  las originales; corrección pendiente de revisión). Ver `docs/bot_mensajeria_ml/laboratorio.md` y
+  las originales; el usuario aprobó las correcciones el 15/12/2026). Ver `docs/bot_mensajeria_ml/laboratorio.md` y
   `specs/125-laboratorio-bot-ml/`.
+- **Spec 126 — sugerencias en producción (📋 especificada 15/12/2026, sin implementar)**: paso 4 del plan.
+  Un minuto después del último mensaje post-venta del comprador, el bot muestra en la conversación el caso
+  reconocido y el texto fijo aprobado; **una persona lo revisa y aprieta enviar, el bot nunca envía solo**.
+  Reglas nuevas:
+  - Los casos para una persona muestran el caso y el motivo, sin texto. Las preguntas pre-venta no tienen
+    sugerencias. "¿Cuándo llega?" trae el estado real del envío; si figura entregado o no se puede
+    consultar, va a una persona.
+  - **Gestiones**: al detectar factura, producto dañado, indicación de entrega o embalaje queda una gestión
+    abierta ("Factura pedida", "Cambio pendiente", "Indicación de entrega", "Embalaje extra") con el texto
+    del comprador, visible en la bandeja (con filtro), en el listado y en el detalle de la venta, hasta que
+    una persona la marca resuelta. Contestar no la cierra. Es un aviso: no emite comprobantes ni modifica
+    la venta.
+  - **"No corresponde"** descarta la sugerencia y su gestión, y cuenta como error del bot.
+  - **Criterio para pasar un caso a automático (paso 5)**: ≥ 15 enviadas desde la sugerencia, ≥ 95 % sin
+    cambios y 0 descartadas, según `mensajeria:bot-informe`. Lo decide el usuario, caso por caso.
+  - Reemplaza las sugerencias de texto libre de la spec 033 (y sus instrucciones de tono). Tope de gasto de
+    IA: USD 0,50 por día. Detalle en `specs/126-bot-ml-sugerencias/`.
   - Hallazgo del relevamiento: la cuenta ya tiene algo que contesta preguntas solo, en ~4 s, firmando
     "Pompei sanitarios griferias y muebleria de baño." (no identificado). El CRM lo muestra como
     respuesta del negocio; habrá que tenerlo en cuenta si después se agrega respuesta automática.
