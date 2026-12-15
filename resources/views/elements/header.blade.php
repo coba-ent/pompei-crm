@@ -3,32 +3,38 @@
           <nav class="navbar navbar-expand">
               <div class="collapse navbar-collapse justify-content-end">
                   <ul class="navbar-nav header-right">
-                      @can('monitoreo.ver')
-                      {{-- Campanita de notificaciones (spec 073): datos reales, pintados por monitoreo-topbar.js.
-                           Oculta a pedido del usuario (22/08/2026): quedaba duplicada con el indicador de
-                           Monitoreo de abajo, que hace lo mismo. Se deja el markup y el JS intactos, sólo
-                           oculta con d-none, por si se decide reactivar más adelante. --}}
-                      <li class="nav-item dropdown notification_dropdown d-none">
-                          <a class="nav-link position-relative" href="javascript:void(0);" data-bs-toggle="dropdown" id="notif-monitoreo-toggle">
+                      @can('mensajeria.ver')
+                      {{-- Campanita de mensajes de Mercado Libre: la pinta mensajes-topbar.js. Es la que tenía
+                           Monitoreo (spec 073), que estaba oculta por repetir el indicador de abajo. --}}
+                      <li class="nav-item dropdown notification_dropdown">
+                          <a class="nav-link position-relative" href="javascript:void(0);" data-bs-toggle="dropdown"
+                              data-bs-auto-close="outside" id="notif-mensajes-toggle" title="Mensajes de Mercado Libre">
                               <svg xmlns="http://www.w3.org/2000/svg" width="25" height="25" viewBox="0 0 25 25"
                                   fill="none">
                                   <path
                                       d="M5.10317 19.6315C4.85704 19.6315 4.65213 19.5493 4.48844 19.3848C4.32476 19.2202 4.24292 19.0162 4.24292 18.7725C4.24292 18.5289 4.32476 18.3263 4.48844 18.1647C4.65213 18.0031 4.85616 17.9223 5.10055 17.9223H6.39672V10.4397C6.39672 9.03281 6.81719 7.75736 7.65814 6.61333C8.49908 5.4693 9.61249 4.7488 10.9984 4.45185V3.75925C10.9984 3.34602 11.1438 3.00394 11.4346 2.733C11.7255 2.46209 12.0786 2.32663 12.4941 2.32663C12.9096 2.32663 13.2647 2.46209 13.5595 2.733C13.8542 3.00394 14.0016 3.34602 14.0016 3.75925V4.45185C15.3915 4.7488 16.5111 5.4693 17.3603 6.61333C18.2096 7.75736 18.6342 9.03281 18.6342 10.4397V17.9223H19.9054C20.1453 17.9223 20.3483 18.0045 20.5142 18.1691C20.6801 18.3336 20.763 18.5377 20.763 18.7813C20.763 19.0249 20.6801 19.2276 20.5142 19.3891C20.3483 19.5507 20.1453 19.6315 19.9054 19.6315H5.10317ZM12.503 22.6495C11.9559 22.6495 11.4773 22.449 11.0673 22.0479C10.6572 21.6469 10.4522 21.1648 10.4522 20.6016H14.5538C14.5538 21.1676 14.3525 21.6504 13.95 22.05C13.5474 22.4496 13.0651 22.6495 12.503 22.6495V22.6495ZM8.09999 17.9223H16.925V10.4397C16.925 9.18966 16.5042 8.13549 15.6625 7.27716C14.8208 6.41882 13.7792 5.98966 12.5375 5.98966C11.2958 5.98966 10.2458 6.41882 9.38749 7.27716C8.52916 8.13549 8.09999 9.18966 8.09999 10.4397V17.9223Z"
                                       fill="black" />
                               </svg>
-                              <span class="badge bg-danger rounded-pill position-absolute d-none" id="notif-monitoreo-badge"
+                              <span class="badge bg-danger rounded-pill position-absolute d-none" id="notif-mensajes-badge"
                                   style="top:0; right:0; font-size:.6rem;">0</span>
                           </a>
-                          <div class="dropdown-menu dropdown-menu-end">
-                              <div class="widget-timeline dz-scroll style-1 p-2 height370" id="notif-monitoreo-lista">
-                                  <p class="text-muted text-center py-4 mb-0" id="notif-monitoreo-vacio">Sin notificaciones pendientes.</p>
+                          <div class="dropdown-menu dropdown-menu-end notif-mensajes-panel">
+                              <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
+                                  <h6 class="mb-0">Mensajes sin contestar</h6>
+                                  <a href="javascript:void(0);" class="small d-none" id="notif-mensajes-marcar">Marcar como leídos</a>
+                              </div>
+                              <div class="widget-timeline dz-scroll style-1 p-3 height370">
+                                  <p class="text-muted text-center py-4 mb-0" id="notif-mensajes-vacio">No hay mensajes sin contestar.</p>
+                                  <ul class="timeline" id="notif-mensajes-lista"></ul>
                               </div>
                               <div class="p-2 border-top text-center">
-                                  <a href="javascript:void(0);" class="small" id="notif-monitoreo-marcar-todas">Marcar todas como leídas</a>
+                                  <a href="{{ route('mensajeria.index') }}" class="small">Ver todos los mensajes</a>
                               </div>
                           </div>
                       </li>
+                      @endcan
 
+                      @can('monitoreo.ver')
                       {{-- Indicador de Monitoreo (spec 073): se resalta sólo cuando hay algo que atender --}}
                       <li class="nav-item dropdown notification_dropdown">
                           <a class="nav-link position-relative" href="javascript:void(0);" data-bs-toggle="dropdown" id="monitoreo-indicador-toggle" title="Monitoreo">

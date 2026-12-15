@@ -1404,6 +1404,9 @@ no en tabla. Detalle en `specs/115-ml-cambio-tipo-publicacion/data-model.md`.
 > `stock_ultima_sync_resultado` (string(255), nullable). No hay columna de activar/desactivar propia:
 > sigue gobernado por la función avanzada "Mercado Libre" y el modo sólo lectura ya existentes.
 
+> **Columna nueva (15/12/2026)**: `avisar_mensajes_desde` (datetime, nullable) — la campanita de mensajes
+> avisa sólo lo enviado desde ese momento; lo que ya había llegado y el historial importado no avisan.
+
 > **Columna nueva (spec 016, implementada)**: `lista_precio_id` (FK → `listas_precio`,
 > nullable, `nullOnDelete`). Lista de Precios que **gestiona los precios de las publicaciones de Mercado
 > Libre vinculadas** — no clasifica nada (a diferencia de `deposito_id`/`categoria_venta_id`): cuando el

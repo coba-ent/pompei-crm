@@ -4,7 +4,7 @@
  * actualizaciones y envío de respuesta. Todo por AJAX, sin recarga de página.
  *
  * Spec 124: tiempo real (consulta de novedades cada 5 s, sin recargar: lista, chat abierto,
- * toast, fila resaltada y pendientes en el título de la pestaña) y panel lateral con la
+ * campanita, fila resaltada y pendientes en el título de la pestaña) y panel lateral con la
  * venta asociada (post-venta) o el producto (pregunta).
  *
  * Spec 126: sugerencias del bot (una persona las envía) y gestiones pendientes; las dos vienen
@@ -92,6 +92,7 @@
         inicializarBuscador();
         inicializarFormularioRespuesta();
         inicializarSugerencia();
+        inicializarCampanita();
         iniciarPolling();
     });
 
@@ -197,9 +198,41 @@
             // Si mientras tanto se abrió otra conversación, esta respuesta ya no va.
             if (!resp.ok || id !== conversacionActualId) { return; }
             renderizarConversacion(resp.conversacion);
+            marcarVista();
         }).fail(function () {
             toast('error', 'No se pudo cargar la conversación.');
         });
+    }
+
+    // Con la pestaña oculta nadie la vio: queda sin leer hasta volver.
+    function marcarVista() {
+        if (conversacionActualId && !document.hidden) { $(document).trigger('mensajes:vista', [conversacionActualId]); }
+    }
+
+    /** Desde la campanita: en esta misma pantalla se abre sin recargar. */
+    function abrirDesdeCampanita(id) {
+        conversacionesNuevas.delete(id);
+        abrirConversacion(id);
+        if (tabla) { tabla.ajax.reload(null, false); }
+    }
+
+    function inicializarCampanita() {
+        $(document).on('click', '.js-notif-mensaje', function (e) {
+            if (e.ctrlKey || e.metaKey || e.shiftKey) { return; }
+            e.preventDefault();
+            abrirDesdeCampanita(Number($(this).data('conversacion')));
+            const boton = document.getElementById('notif-mensajes-toggle');
+            if (boton && window.bootstrap) { window.bootstrap.Dropdown.getOrCreateInstance(boton).hide(); }
+        });
+        document.addEventListener('visibilitychange', marcarVista);
+
+        const url = new URL(window.location.href);
+        const id = Number(url.searchParams.get('conversacion'));
+        if (id) {
+            url.searchParams.delete('conversacion');
+            window.history.replaceState(null, '', url);
+            abrirDesdeCampanita(id);
+        }
     }
 
     function renderizarConversacion(conversacion) {
@@ -575,17 +608,11 @@
 
                 if (primeraVez) { return; }
 
-                const nombres = {};
-                (resp.conversaciones || []).forEach(function (c) { nombres[c.id] = c.comprador; });
-
                 const nuevos = (resp.mensajes || []).filter((m) => !mensajesVistos.has(m.id));
                 nuevos.forEach(function (m) {
                     mensajesVistos.add(m.id);
-                    if (m.origen === 'comprador') {
-                        if (m.ml_conversacion_id !== conversacionActualId) {
-                            conversacionesNuevas.add(m.ml_conversacion_id);
-                        }
-                        toast('info', m.texto ? String(m.texto).slice(0, 120) : '', 'Nuevo mensaje de ' + (nombres[m.ml_conversacion_id] || 'un comprador'));
+                    if (m.origen === 'comprador' && m.ml_conversacion_id !== conversacionActualId) {
+                        conversacionesNuevas.add(m.ml_conversacion_id);
                     }
                 });
 
@@ -593,6 +620,9 @@
                 if (huboCambios && tabla) {
                     tabla.ajax.reload(null, false);
                 }
+                // Los mensajes nuevos se avisan en la campanita, no con un toast: los toasts son para
+                // el resultado de lo que hace la persona.
+                if (huboCambios) { $(document).trigger('mensajes:novedades'); }
 
                 // Conversación abierta: se vuelve a pedir y se repinta el chat; el texto que se
                 // está escribiendo vive en el textarea, que no se toca.

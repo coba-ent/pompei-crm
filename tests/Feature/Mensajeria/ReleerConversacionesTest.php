@@ -106,6 +106,19 @@ class ReleerConversacionesTest extends TestCase
         $this->assertSame('pendiente', $this->conversacion->fresh()->estado);
     }
 
+    public function test_una_fecha_mal_guardada_se_corrige_con_la_de_ml(): void
+    {
+        // Como quedó en producción: la respuesta, más nueva en ML, con el pedido corrido de fecha.
+        $this->contestadaEnMl();
+        $this->mensaje('Te dejamos por este medio', 'negocio', '2026-12-15 14:30')->update(['ml_id' => 'r1']);
+        MercadoLibreMensaje::where('ml_id', 'm1')->update(['enviado_en' => '2026-12-15 14:50:00']);
+
+        $this->artisan('mensajeria:releer')->expectsOutputToContain('Mensajes nuevos: 0');
+
+        $this->assertSame('2026-12-15 14:00:00', MercadoLibreMensaje::where('ml_id', 'm1')->sole()->enviado_en->toDateTimeString());
+        $this->assertSame('respondida', $this->conversacion->fresh()->estado);
+    }
+
     public function test_varias_pestanas_comparten_la_tanda(): void
     {
         $this->postJson('/mensajeria/releer');

@@ -1666,3 +1666,11 @@ tr.cuenta-orden-placeholder {
 #calendario-grilla .evt-bloqueo-marca .fc-event-title,
 #calendario-grilla .evt-bloqueo-marca .fc-event-main { color: #991b1b !important; }
 #calendario-grilla .evt-bloqueo-marca .fc-event-title::before { content: "\1F512  "; }
+
+/* Campanita de mensajes de Mercado Libre (barra superior). */
+.notif-mensajes-panel { width: 340px; max-width: calc(100vw - 1.5rem); }
+.notif-mensajes-panel .timeline-panel h6,
+.notif-mensajes-panel .timeline-panel p { overflow-wrap: anywhere; }
+.notif-mensajes-panel .timeline-panel p { color: #3d4757; }
+.notif-mensajes-panel .notif-mensaje-leida h6 { font-weight: 400; }
+[data-theme-version="dark"] .notif-mensajes-panel .timeline-panel p { color: #c9d1dc; }

@@ -219,7 +219,21 @@
 @endif
 @endauth
 
-{{-- Barra superior de Monitoreo (spec 073): indicador + campanita. Sólo con permiso, para que sin
+{{-- Campanita de mensajes de Mercado Libre. --}}
+@can('mensajeria.ver')
+<script>
+    window.MensajesTopbarConfig = {
+        rutas: {
+            lista: @json(route('mensajeria.notificaciones')),
+            leer: @json(route('mensajeria.notificaciones.leer')),
+            bandeja: @json(route('mensajeria.index')),
+        },
+    };
+</script>
+@vite(['resources/js/mensajes-topbar.js'])
+@endcan
+
+{{-- Barra superior de Monitoreo (spec 073): indicador de problemas. Sólo con permiso, para que sin
      él no haya ni una llamada al endpoint de resumen (FR-025). --}}
 @can('monitoreo.ver')
 <script>

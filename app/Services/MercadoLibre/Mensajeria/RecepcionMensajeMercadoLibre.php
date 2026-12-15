@@ -325,7 +325,15 @@ class RecepcionMensajeMercadoLibre
         if ($existente = MercadoLibreMensaje::where('ml_id', $mlId)->first()) {
             // Guardado antes de la spec 127: al reimportar se completan sus adjuntos (FR-028).
             if ($adjuntos && ! $existente->adjuntos) {
-                $existente->update(['adjuntos' => $adjuntos]);
+                $existente->adjuntos = $adjuntos;
+            }
+            // La fecha que vale es la de Mercado Libre: de ella depende quién habló último.
+            $enviadoEn = $fecha ? Carbon::parse($fecha)->utc()->startOfSecond() : null;
+            if ($enviadoEn && ! $existente->enviado_en?->equalTo($enviadoEn)) {
+                $existente->enviado_en = $enviadoEn;
+            }
+            if ($existente->isDirty()) {
+                $existente->save();
             }
 
             return null; // Ya registrado (reintento o re-notificación) — FR-004.

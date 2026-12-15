@@ -3280,7 +3280,8 @@ Al inicio ambos van sólo al rol Admin.
 empuje), reactivar una bloqueada por reintentos fallidos, forzar una sincronización, y editar el punto
 de reposición de un producto sin salir de la pantalla (no exige `productos.editar`).
 
-**Notificaciones** (campanita de la barra superior): productos en punto de reposición y publicaciones
+**Notificaciones** (se muestran en el indicador de Monitoreo; desde el 15/12/2026 la campanita es de los
+mensajes de Mercado Libre, ver spec 124): productos en punto de reposición y publicaciones
 de ML que fallan. **No hay tabla de histórico** — se calculan sobre el estado vigente en cada consulta
 y sólo se persiste el "leído" por usuario (`notificaciones_leidas`). La marca de lectura **se borra en
 cuanto el problema se resuelve**, así que si el problema reaparece la notificación nace de nuevo como
@@ -3625,7 +3626,7 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
   - Se reactiva el webhook y el ítem del sidebar pasa a llamarse **"Mensajes de Mercado Libre"** (dentro
     de Mensajería, con `mensajeria.ver`).
   - **Tiempo real**: la bandeja consulta novedades cada 5 s, sin recargar: conversaciones nuevas, mensajes
-    y cambios de estado aparecen solos en la lista y en el chat abierto, con toast, conversación resaltada
+    y cambios de estado aparecen solos en la lista y en el chat abierto, con aviso en la campanita, conversación resaltada
     y la cantidad de pendientes en el título de la pestaña. Las novedades se detectan por el momento en
     que el CRM guardó el registro (antes se usaba la fecha del mensaje en ML y un mensaje que llegaba
     unos segundos tarde se perdía). Se descartaron websockets (Reverb) y SSE por infraestructura y
@@ -3639,6 +3640,15 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     aparte (si falla, se avisa en esa sección). Si la orden no tiene venta, los datos de la orden de ML;
     si no está sincronizada, se avisa. En preguntas: producto vinculado (precio, stock, código),
     publicación (link, precio publicado, tipo, logística) y hasta 10 compras anteriores del comprador.
+  - **Campanita de mensajes (15/12/2026)**: a pedido del usuario, los mensajes nuevos **no se avisan con
+    toast** (los toasts son para el resultado de una acción de la persona). Quedan en la campanita de la
+    barra superior, en todas las pantallas, para quien tiene `mensajeria.ver`: una por conversación sin
+    contestar de los últimos 7 días, con comprador, texto y hace cuánto. El número cuenta las no leídas
+    por cada usuario. Se marca leída al abrir la conversación o con "Marcar como leídos", vuelve a quedar
+    sin leer si el comprador escribe de nuevo y desaparece al contestarla. No hay tabla nueva: se calculan
+    sobre el estado vigente y sólo se guarda el "leída" en `notificaciones_leidas` (clave
+    `mensaje:{id}`). Sólo avisa lo enviado desde que se activó (`ml_configuracion.avisar_mensajes_desde`):
+    lo que ya había llegado y el historial que se importe no generan avisos.
   - **Contestado desde Mercado Libre (arreglo del 15/12/2026)**: Pompei avisó que una conversación que ya
     había contestado desde ML seguía Pendiente en el CRM. Causa: en post-venta ML **sólo avisa al que
     recibe** el mensaje, así que lo que escribe el propio negocio en la app o la web de ML no genera aviso
@@ -3648,6 +3658,11 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     últimos 30 días, hasta 100). No marca nada como leído en ML. Varias pestañas abiertas comparten la
     misma tanda (una cada 8 s como máximo), lejos del límite de ML de 500 lecturas por minuto. Estas
     lecturas no se anotan en el historial de operaciones salvo que fallen.
+  - **Fecha de envío pisada (arreglo del 15/12/2026)**: al publicar la spec 127 se completaron los adjuntos
+    de 11 mensajes ya guardados y MariaDB les cambió `enviado_en` por la hora del momento (la columna
+    había quedado con `ON UPDATE CURRENT_TIMESTAMP` implícito), así que 3 conversaciones viejas
+    aparecieron como Pendientes de hoy. Se quitó esa regla de `ml_mensajes` y `ml_respuestas_enviadas`, y al
+    releer un mensaje ya guardado se corrige su fecha con la de Mercado Libre.
   - **Contestar**: sigue la respuesta manual (spec 032). En conversaciones mediadas por el agente de ML
     (nueva arquitectura de mensajería) se usa la ruta `/conversations/{type}` y el agente de MLA
     (`3037674934`) como destinatario. La IA queda **oculta** mientras el bot esté apagado.

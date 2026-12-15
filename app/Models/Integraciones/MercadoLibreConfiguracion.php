@@ -24,6 +24,7 @@ class MercadoLibreConfiguracion extends Model
         'dias_primera_sync', 'ultima_sync_en', 'ultima_sync_resultado',
         'stock_ultima_sync_en', 'stock_ultima_sync_resultado', 'lista_precio_id', 'vendedor_id',
         'lista_precio_id_premium', 'tipo_publicacion_ultima_sync_en', 'umbral_caida_precio_pct', 'corte_precios_activo',
+        'avisar_mensajes_desde',
     ];
 
     protected $hidden = ['client_secret'];
@@ -37,6 +38,7 @@ class MercadoLibreConfiguracion extends Model
         'tipo_publicacion_ultima_sync_en' => 'datetime',
         'umbral_caida_precio_pct' => 'decimal:2',
         'corte_precios_activo' => 'boolean',
+        'avisar_mensajes_desde' => 'datetime',
     ];
 
     public function deposito(): BelongsTo

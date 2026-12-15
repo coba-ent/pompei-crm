@@ -50,6 +50,7 @@ use App\Http\Controllers\ListaPrecioController;
 use App\Http\Controllers\Mensajeria\AdjuntoController;
 use App\Http\Controllers\Mensajeria\ConversacionController;
 use App\Http\Controllers\Mensajeria\GestionController;
+use App\Http\Controllers\Mensajeria\NotificacionMensajeController;
 use App\Http\Controllers\Mensajeria\SugerenciaController;
 use App\Http\Controllers\MiPerfilController;
 use App\Http\Controllers\Monitoreo\MonitoreoController;
@@ -127,6 +128,8 @@ Route::middleware('auth')->group(function () {
             Route::get('/', [ConversacionController::class, 'index'])->name('index');
             Route::get('datatable', [ConversacionController::class, 'datatable'])->name('datatable');
             Route::get('actualizaciones', [ConversacionController::class, 'actualizaciones'])->name('actualizaciones');
+            Route::get('notificaciones', [NotificacionMensajeController::class, 'index'])->name('notificaciones');
+            Route::post('notificaciones/leer', [NotificacionMensajeController::class, 'leer'])->name('notificaciones.leer');
             Route::post('releer', [ConversacionController::class, 'releer'])->name('releer');
             Route::get('{conversacion}', [ConversacionController::class, 'show'])->name('show');
             Route::get('{conversacion}/contexto', [ConversacionController::class, 'contexto'])->name('contexto');
