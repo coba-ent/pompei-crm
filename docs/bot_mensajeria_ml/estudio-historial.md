@@ -118,20 +118,24 @@ que el CRM ya conoce. Los cambios de dirección van siempre a una persona.
 | 1 | Pide factura | "necesito factura A, CUIT …", "me pasás la factura?", "no encuentro la factura" | "Hola, ¿cómo estás? Ya solicitamos tu factura. En menos de 48 horas te la dejamos por este medio. ¡Gracias!" | Marca "factura pedida por el comprador" en la venta, con los datos fiscales que escribió (para que una persona los verifique) | **Bot** |
 | 2a | Indicaciones de entrega — cadetería propia | "estoy hasta las 17", "no anda el timbre", "entregar después de las 14" | "¡Genial! Tomamos tus indicaciones, ya fueron comunicadas a cadetería. ¡Gracias!" | Guarda la indicación en la venta, visible para quien despacha | **Bot** |
 | 2b | Indicaciones de entrega — Mercado Envíos | ídem | "¡Gracias por avisarnos! El envío lo gestiona Mercado Envíos: si no pueden entregarlo, vuelven a pasar al día siguiente." | Ídem | **Bot** (texto a aprobar) |
-| 3 | Producto dañado | "llegó roto el vidrio", "vino con la pintura saltada" (+ foto) | "Lamentamos mucho que el producto haya llegado así. Para avanzar, indicanos en qué dirección y localidad lo recibiste, y dentro de las 24 horas nos comunicamos nuevamente." | Marca "pendiente de cambio" en la venta | **Bot** + sigue persona |
+| 3 | Producto dañado | "llegó roto el vidrio", "vino con la pintura saltada" (+ foto) | "Lamentamos mucho que el producto haya llegado así. Para avanzar, indicanos en qué dirección y localidad lo recibiste, y dentro de las 24 horas nos comunicamos nuevamente." Si no mandó foto, se agrega: "Si podés, envianos también una foto del producto y del embalaje." | Marca "pendiente de cambio" en la venta | **Bot** + sigue persona |
 | 4 | ¿Cuándo llega? | "a qué hora llega?", "no llegó" | Estado real del envío (en camino / llega hoy / entregado) | — | **Sugerencia** primero; "figura entregado y no llegó" → persona |
 | 5 | Instalación de botiquín | "¿cómo se cuelga?", "¿qué tornillos lleva?" | "Va amurado con tornillos N° 8 y tarugos (no vienen incluidos)…" | — | **Sugerencia** (depende del producto) |
 | 6 | Embalaje extra | "por favor embálenlo bien" | "¡Sí! Lo despachamos con embalaje extra." | Nota en la venta para despacho | Sugerencia (bajo volumen) |
 | — | Todo lo demás (equivocado, faltante, cambio de modelo, garantía, reclamo, duplicada, consultas) | — | Sin respuesta automática | Queda pendiente para una persona | **Persona** |
 
-## 6. Preguntas para Pompei antes del paso 3
+## 6. Preguntas para Pompei — respuestas (14/12/2026)
 
-1. **Factura**: ¿administración puede cumplir siempre "menos de 48 h"? (hoy el p75 es 68 h). Si no,
-   ¿cambiamos el texto ("a la brevedad") o el proceso?
-2. **Entrega**: ¿aprueban el texto 2b para Mercado Envíos? ¿Hay otras formas de envío además de
-   cadetería propia y Mercado Envíos?
-3. **Dañado**: ¿el bot debería pedir también una foto cuando el comprador no la mandó?
-4. **Instalación**: ¿aprueban el texto de tornillos N° 8 para todos los botiquines?
-5. **Contestador de preguntas**: ¿qué herramienta es la que firma "Pompei sanitarios griferias y
-   muebleria de baño."?
-6. **Horario del bot**: ¿contesta las 24 h, o sólo fuera del horario de atención?
+Contestó el usuario por Pompei las preguntas 1, 3 y 6. Para las demás se toma un **valor provisorio**
+(sirve para el modo sugerencia, donde una persona revisa antes de enviar); las preguntas siguen
+**abiertas** y el usuario las va a hacer a Pompei. Ninguna provisoria se usa en modo automático sin
+confirmar.
+
+| # | Pregunta | Respuesta | Estado |
+|---|---|---|---|
+| 1 | **Factura**: ¿administración puede cumplir siempre "menos de 48 h"? (hoy el p75 es 68 h) | **Sí.** Se mantiene el texto "en menos de 48 horas". | ✅ Confirmada |
+| 2 | **Entrega**: ¿aprueban el texto 2b para Mercado Envíos? ¿Hay otras formas de envío además de cadetería propia y Mercado Envíos? | Provisorio: se usa el texto 2b tal cual; se asume que sólo existen cadetería propia (Flex) y Mercado Envíos. Si la venta tiene otro tipo de envío, el bot no contesta (va a una persona). | ⏳ Abierta |
+| 3 | **Dañado**: ¿el bot pide también una foto si el comprador no la mandó? | **Sí.** Si la conversación no tiene foto, el texto agrega el pedido de foto (ver catálogo, caso 3). | ✅ Confirmada |
+| 4 | **Instalación**: ¿aprueban el texto de tornillos N° 8 para todos los botiquines? | Provisorio: se usa sólo como **sugerencia** y sólo para botiquines; otros productos van a una persona. | ⏳ Abierta |
+| 5 | **Contestador de preguntas**: ¿qué herramienta firma "Pompei sanitarios griferias y muebleria de baño."? | Sin respuesta. No bloquea los pasos 3 y 4 (el bot no toca preguntas pre-venta); **sí bloquea el paso 5**. | ⏳ Abierta |
+| 6 | **Horario del bot**: ¿24 h o sólo fuera del horario de atención? | **Las 24 horas.** | ✅ Confirmada |

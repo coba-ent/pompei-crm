@@ -161,5 +161,7 @@ lo resuelve el worker de colas del VPS; (d) con ~3 mensajes/día el cuello de bo
 lenguaje. Se arma como **módulo aislado** (servicios propios, cola propia, configuración propia) para
 poder extraerlo si algún día hace falta (varios negocios, volumen alto).
 
-**Pendientes antes del paso 3**: que Pompei conteste las 6 preguntas del estudio (§6) y apruebe
-los textos del catálogo; qué proveedor de IA para clasificar (la clave de OpenAI no está cargada).
+**Respuestas de Pompei (14/12/2026)**: factura en menos de 48 h ✅, pedir foto si el dañado no la trae ✅,
+bot activo las 24 h ✅. Las preguntas 2, 4 y 5 del estudio siguen abiertas, con valor provisorio sólo para
+modo sugerencia (ver `estudio-historial.md` §6). **Pendiente antes del paso 3**: elegir proveedor de IA
+(la clave de OpenAI no está cargada).
