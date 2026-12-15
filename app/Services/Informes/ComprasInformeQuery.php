@@ -213,10 +213,8 @@ class ComprasInformeQuery
                 "{$monto} as neto_linea, {$monto} as total_linea"
             );
 
-        // Sólo los filtros que tienen sentido sobre una nota: los de ítem (producto, tipo de
-        // producto, descripción) la excluirían siempre, que no es lo que espera quien filtra
-        // por proveedor y quiere ver también sus notas.
         $this->aplicarFiltrosComprobante($query, $request, 'notas_credito_debito.fecha_emision');
+        $this->aplicarFiltrosItemNota($query, $request);
 
         return $query;
     }
@@ -240,6 +238,37 @@ class ComprasInformeQuery
 
         if ($request->filled('tipo_producto_id')) {
             $query->whereIn('productos.tipo_producto_id', (array) $request->input('tipo_producto_id'));
+        }
+    }
+
+    /**
+     * Filtros de ítem sobre las notas: la nota entra si **alguno de sus ítems** cumple. Antes no
+     * se aplicaban y, al filtrar por un producto, salían igual todas las notas del período.
+     *
+     * Una nota sin ítems (migrada de Contagram, o cargada sólo con importe) no se puede atribuir
+     * a ningún producto: queda afuera al filtrar por producto o tipo, igual que en el Informe de
+     * Ventas. Por texto sí puede entrar, por su descripción. Va con EXISTS y no con JOIN para
+     * seguir emitiendo una sola fila por nota.
+     */
+    private function aplicarFiltrosItemNota(Builder $query, Request $request): void
+    {
+        $items = fn () => DB::table('nota_credito_debito_items as ni')
+            ->leftJoin('productos as np', 'np.id', '=', 'ni.producto_id')
+            ->whereColumn('ni.nota_credito_debito_id', 'notas_credito_debito.id');
+
+        if ($request->filled('producto_servicio')) {
+            $texto = '%'.$request->input('producto_servicio').'%';
+            $query->where(fn (Builder $q) => $q
+                ->where('notas_credito_debito.descripcion', 'like', $texto)
+                ->orWhereExists($items()->where('np.nombre', 'like', $texto)));
+        }
+
+        if ($request->filled('producto_id')) {
+            $query->whereExists($items()->whereIn('ni.producto_id', (array) $request->input('producto_id')));
+        }
+
+        if ($request->filled('tipo_producto_id')) {
+            $query->whereExists($items()->whereIn('np.tipo_producto_id', (array) $request->input('tipo_producto_id')));
         }
     }
 
@@ -408,8 +437,12 @@ class ComprasInformeQuery
             ->selectRaw(
                 "COALESCE(SUM(CASE WHEN notas_credito_debito.tipo = 'debito' THEN notas_credito_debito.monto ELSE 0 END), 0) as nd, ".
                 "COALESCE(SUM(CASE WHEN notas_credito_debito.tipo = 'credito' THEN notas_credito_debito.monto ELSE 0 END), 0) as nc"
-            )
-            ->first();
+            );
+
+        // Los mismos filtros de ítem que el detalle: si no, el total de notas contaría notas
+        // que la tabla no muestra.
+        $this->aplicarFiltrosItemNota($notas, $request);
+        $notas = $notas->first();
 
         // Cantidad de Prod./Serv. es la **suma de cantidades**, no el conteo de líneas: 10
         // unidades en una sola línea son 10, no 1. Un ítem con cantidad negativa (bonificación

@@ -262,6 +262,53 @@ class InformeComprasTest extends TestCase
         $this->assertSame(200.0, $combinado['total_compras_creadas']);
     }
 
+    /** Filtrar por producto traía igual todas las notas de crédito/débito del período. */
+    public function test_los_filtros_de_producto_tambien_alcanzan_a_las_notas(): void
+    {
+        $tipo = \App\Models\TipoProducto::create(['nombre' => 'Cajoneras de prueba', 'activo' => true]);
+        $cajonera = Producto::factory()->create(['nombre' => 'Cajonera blanca', 'tipo_producto_id' => $tipo->id]);
+        $envio = Producto::factory()->create(['nombre' => 'Cargo por envío', 'tipo_producto_id' => null]);
+
+        $compra = $this->compra([
+            ['cantidad' => 1, 'precio' => 1000, 'producto_id' => $cajonera->id, 'descripcion' => 'Cajonera blanca'],
+            ['cantidad' => 1, 'precio' => 500, 'producto_id' => $envio->id, 'descripcion' => 'Cargo por envío'],
+        ]);
+
+        $nota = function (float $monto, ?Producto $producto, ?string $descripcion = null) use ($compra) {
+            $nota = NotaCreditoDebito::factory()->create([
+                'venta_id' => null, 'compra_id' => $compra->id, 'tipo' => 'credito', 'monto' => $monto,
+                'fecha_emision' => '2026-08-12', 'descripcion' => $descripcion,
+            ]);
+            if ($producto) {
+                // Dos ítems del mismo producto: la nota tiene que seguir saliendo una sola vez.
+                foreach ([1, 2] as $cantidad) {
+                    $nota->items()->create(['producto_id' => $producto->id, 'cantidad' => $cantidad, 'precio' => 10, 'origen' => 'nuevo']);
+                }
+            }
+        };
+        $nota(100, $cajonera);
+        $nota(70, $envio);
+        $nota(30, null, 'Bonificación sin detalle');
+
+        $notas = fn (array $f) => $this->informe()->detalle($this->request($f))->get()
+            ->where('operacion', 'nota_credito')->map(fn ($x) => abs((float) $x->total_compra))->sort()->values()->all();
+        $nc = fn (array $f) => $this->informe()->kpis($this->request($f))['total_nota_credito'];
+
+        $this->assertEquals([30, 70, 100], $notas([]), 'Sin filtro de producto salen todas.');
+
+        foreach ([
+            ['producto_id' => [$cajonera->id]],
+            ['tipo_producto_id' => [$tipo->id]],
+            ['producto_servicio' => 'Cajonera'],
+        ] as $filtro) {
+            $this->assertEquals([100], $notas($filtro));
+            $this->assertSame(100.0, $nc($filtro), 'El total de notas tiene que coincidir con la tabla.');
+        }
+
+        $this->assertEquals([30], $notas(['producto_servicio' => 'Bonificación']));
+        $this->assertEquals([], $notas(['producto_id' => [Producto::factory()->create()->id]]));
+    }
+
     public function test_periodo_sin_datos_devuelve_200_con_kpis_en_cero(): void
     {
         $respuesta = $this->getJson(route('informes.compras.stats', [

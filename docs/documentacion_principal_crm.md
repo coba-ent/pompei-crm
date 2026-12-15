@@ -3926,6 +3926,14 @@ cálculo del cruce al servidor antes que subir el tope.
   filtros: Id, Producto/Servicio, Tipo de Producto/Servicio, Etiqueta, Productos, Facturado,
   Categoría de Compra, Proveedor, Tipo y N° de Factura, Usuario, Observación, Estado del Pago.
 
+  > **Corregido el 15/12/2026 — los filtros de producto no alcanzaban a las notas**: al filtrar por
+  > Productos, Tipo de Producto o Producto/Servicio salían igual todas las notas de crédito/débito
+  > del período (caso real: filtrando una cajonera aparecía una NC de Mercado Envíos). Ahora una nota
+  > entra sólo si alguno de **sus** ítems cumple el filtro, en la tabla, los KPIs, el Excel, el PDF y
+  > "Arma tu Informe". Una nota **sin ítems** (las migradas y las cargadas sólo con importe) no se
+  > puede atribuir a un producto y queda afuera, igual que en el Informe de Ventas; por texto puede
+  > entrar por su descripción.
+
   > **Brecha detectada por la spec 076 (24/08/2026, CHK036/T045) — sin cerrar**: el párrafo de
   > arriba ("repetido por fila, no sumable") es **exactamente** la misma afirmación que tenía esta
   > sección para el Informe de Ventas antes de que la spec 076 la corrigiera (§ Informe de Ventas,
