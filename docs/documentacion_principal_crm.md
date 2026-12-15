@@ -3712,6 +3712,21 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
   - Hallazgo del relevamiento: la cuenta ya tiene algo que contesta preguntas solo, en ~4 s, firmando
     "Pompei sanitarios griferias y muebleria de baño." (no identificado). El CRM lo muestra como
     respuesta del negocio; habrá que tenerlo en cuenta si después se agrega respuesta automática.
+- **Spec 127 — factura adjunta en la sugerencia (📝 especificada 15/12/2026, sin implementar)**: cuando el comprador
+  pide la factura y ya está hecha, la sugerencia trae el PDF adjunto y el texto "Te enviamos adjunta la factura
+  correspondiente a tu compra de Mercado Libre". Mercado Libre acepta PDF de hasta 25 MB en los mensajes
+  post-venta. Reglas:
+  - **Factura correcta**: aprobada por ARCA, sin notas de crédito, de la letra y el CUIT que pidió el comprador (si
+    los dijo). Con varias ventas en la compra, tienen que estar todas. Si no se cumple, no se adjunta: sale el texto
+    de las 48 horas y se avisa el motivo. Si dice que la factura está mal, lo ve una persona.
+  - **Si se aprueba después**: a los pocos minutos aparece sola una segunda sugerencia con la factura, que se puede
+    enviar aunque la conversación ya esté respondida.
+  - La envía siempre una persona. Al enviarla con la factura, la gestión "Factura pedida" se resuelve sola (única
+    excepción a "contestar no la cierra").
+  - **Fotos y archivos en el chat**: los adjuntos de los mensajes (del comprador y de Pompei) se ven en el chat:
+    imágenes en miniatura, PDF en el visor y el resto como descarga. No se guardan en el CRM: se piden a Mercado
+    Libre al verlos.
+  - No emite ni modifica comprobantes. Detalle en `specs/127-factura-adjunta-ml/`.
 
 ---
 

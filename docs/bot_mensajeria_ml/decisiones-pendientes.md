@@ -158,6 +158,9 @@ promete algo que nadie ve. A definir en la spec.
 4. **Producción en modo sugerencia** (una persona aprieta enviar), midiendo aciertos con casos reales.
    ✅ en producción y encendido desde el 15/12/2026 (spec 126, `specs/126-bot-ml-sugerencias/`).
    Se mide con `php artisan mensajeria:bot-informe`.
+   **Mejora especificada el 15/12/2026** (spec 127, `specs/127-factura-adjunta-ml/`): la sugerencia de factura
+   trae el PDF adjunto, y si la factura se aprueba después aparece una segunda sugerencia. Texto aprobado por el
+   usuario. Es la base para que el caso factura pase a automático.
 5. **Automático caso por caso**, empezando por los que siempre acierta — antes, identificar y apagar
    el contestador automático que ya tiene la cuenta.
 
