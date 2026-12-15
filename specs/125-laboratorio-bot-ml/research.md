@@ -39,8 +39,10 @@
 - **Decision**: por conversación, `atendidos(bot)` = casos con modo contesta solo o sugiere que el bot
   decidió en alguna tanda; `esperados` = etiquetas ∩ casos atendibles del catálogo. Acierto ⇔
   `atendidos == esperados`. Error grave ⇔ alguna tanda con modo **contesta solo** cuyo caso ∉ etiquetas,
-  o modo contesta solo en una conversación con etiqueta de alto riesgo (reclamo, equivocado,
-  cambio_modelo, compra_duplicada). Fallas de IA se cuentan aparte. Códigos de etiqueta que no están en el catálogo (`aviso_negocio`) no
+  (Implementación: se quitó la segunda condición de la versión original — "contestar solo en una
+  conversación con etiqueta de alto riesgo" — porque marcaba grave contestar bien una factura en una
+  conversación que días después tuvo un faltante; contestar solo un caso de alto riesgo ya es grave por
+  la primera condición, porque ese caso no está entre los atendibles.) Fallas de IA se cuentan aparte. Códigos de etiqueta que no están en el catálogo (`aviso_negocio`) no
   suman a `esperados`.
 - **Excepción documentada**: en entrega con contexto de envío desconocido el bot pasa a persona; si la
   etiqueta es entrega, se cuenta como acierto de **detección** (el caso se reconoció) y se reporta en

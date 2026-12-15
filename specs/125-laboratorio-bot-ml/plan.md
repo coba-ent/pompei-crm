@@ -35,7 +35,7 @@ resuelven las reglas).
 **Constraints**: cero envíos a ML; cero escrituras en tablas de negocio; cero datos personales en el
 repo y en `laravel.log`; tope de costo por corrida.
 
-**Scale/Scope**: 132 conversaciones, ~300 tandas, 12 casos en el catálogo.
+**Scale/Scope**: 132 conversaciones, ~300 tandas, 13 casos en el catálogo.
 
 ## Constitution Check
 

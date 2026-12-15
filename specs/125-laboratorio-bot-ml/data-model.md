@@ -9,8 +9,9 @@ archivos locales fuera del repo.
 |---|---|---|
 | `ia.base_uri` | `BOT_IA_BASE_URI` | `https://openrouter.ai/api/v1` |
 | `ia.api_key` | `OPENROUTER_API_KEY` | — |
-| `ia.modelo` | `BOT_IA_MODELO` | `openai/gpt-4o-mini` |
-| `ia.umbral_confianza` | `BOT_IA_UMBRAL` | `0.8` |
+| `ia.modelo` | `BOT_IA_MODELO` | `anthropic/claude-haiku-5.5` (elegido en la calibración; arrancó con `openai/gpt-4o-mini`) |
+| `ia.umbral_confianza` | `BOT_IA_UMBRAL` | `0.8` (casos automáticos) |
+| `ia.umbral_sugerencia` | `BOT_IA_UMBRAL_SUGERENCIA` | `0.7` (casos en modo sugerencia; agregado en la calibración) |
 | `ia.tope_usd_por_corrida` | `BOT_IA_TOPE_USD` | `2` |
 | `ia.timeout_segundos` | — | `30` |
 | `tanda_minutos` | — | `10` |
@@ -35,8 +36,9 @@ archivos locales fuera del repo.
 Catálogo v1: `factura` (automático), `entrega` (automático, requiere envío conocido), `danado`
 (automático), `cuando_llega` (sugerencia; texto genérico provisorio — el estado real del envío se
 integra en el paso 4), `instalacion` (sugerencia, requiere botiquín), `embalaje` (sugerencia),
-`equivocado`, `cambio_modelo`, `compra_duplicada`, `reclamo` (persona, alto riesgo), `consulta_producto`,
-`garantia` (persona).
+`equivocado`, `cambio_modelo`, `compra_duplicada`, `reclamo` (persona, alto riesgo), `cambio_direccion`
+(persona; agregado al armar el catálogo: el estudio §2.3 manda los cambios de dirección a una persona),
+`consulta_producto`, `garantia` (persona) — 13 casos.
 
 **Validación**: al cargar el catálogo, ningún texto puede contener teléfonos, mails ni URLs (regla
 del estudio §3.1) y todos los códigos de modo/variante deben ser válidos; si no, error al arrancar los

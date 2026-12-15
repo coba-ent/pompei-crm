@@ -52,6 +52,8 @@ negocio, este módulo se diseña asumiendo VPS disponible desde el vamos (colas 
   usuario antes de especificar.
 - [estudio-historial.md](estudio-historial.md) — estudio de los mensajes reales (14/12/2026): casos,
   frecuencias, cómo contesta Pompei, catálogo v1 de casos y preguntas para Pompei.
+- [laboratorio.md](laboratorio.md) — comandos para probar y examinar el bot (spec 125), corridas y
+  resultado de la calibración con sus límites.
 - [riesgos-politicas-ml.md](riesgos-politicas-ml.md) — políticas de Mercado Libre sobre mensajería y
   respuestas automáticas a tener en cuenta en el diseño.
 

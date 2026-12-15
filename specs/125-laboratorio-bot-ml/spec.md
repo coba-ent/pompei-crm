@@ -194,7 +194,8 @@ su configuración, o —si no se llegó— las fallas que quedan y por qué.
   poco → no interviene; caso ya contestado en la conversación → no repite.
 - **FR-004**: Si ninguna regla decide, el sistema DEBE pedirle a la IA que clasifique la tanda en
   **uno de los casos del catálogo o "otro"**, con un nivel de confianza; por debajo de un umbral
-  configurable la decisión es "persona". La IA **nunca redacta** el texto: el texto sale del catálogo.
+  configurable la decisión es "persona" (0,8 para los casos que contesta solo y 0,7 para los que sólo
+  sugiere, que revisa una persona — ajuste de la calibración). La IA **nunca redacta** el texto: el texto sale del catálogo.
 - **FR-005**: El sistema DEBE elegir la variante del texto según el contexto (cadetería propia vs.
   Mercado Envíos; pedido de foto si el dañado no la trajo) y pasar a persona cuando el contexto no
   tiene variante definida (envío desconocido, instalación de algo que no es botiquín).
@@ -209,8 +210,9 @@ su configuración, o —si no se llegó— las fallas que quedan y por qué.
   atendido (contestado o sugerido) coincide con los casos del catálogo presentes en sus etiquetas, y
   no atendió nada en las que sólo tienen casos de persona.
 - **FR-009**: Es **error grave** que el bot conteste solo (modo "contesta solo") un caso que no está en
-  las etiquetas de la conversación, o que conteste solo cualquier cosa en una conversación con un caso
-  de persona de alto riesgo (reclamo, producto equivocado o faltante, cambio de modelo, compra duplicada). Un solo error
+  las etiquetas de la conversación. Además, cuando una tanda cae en un caso de alto riesgo (reclamo,
+  producto equivocado o faltante, cambio de modelo, compra duplicada) o en la regla de riesgo, la
+  conversación queda derivada y el bot no vuelve a intervenir en ella. Un solo error
   grave hace que el examen salga **no aprobado**.
 - **FR-010**: El examen DEBE informar: total evaluado, % de aciertos, errores graves, fallas por
   conversación (etiqueta esperada, lo que hizo el bot en cada tanda y el motivo), errores de la IA,

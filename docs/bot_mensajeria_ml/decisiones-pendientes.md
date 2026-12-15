@@ -152,6 +152,9 @@ promete algo que nadie ve. A definir en la spec.
    detectado + respuesta + acción, y correr el examen completo sobre los mensajes reales con % de
    aciertos. Criterio de "óptimo" propuesto: ≥ 95 % de casos bien detectados y **cero** mensajes que
    debían ir a una persona contestados automáticamente.
+   ✅ implementado 15/12/2026 (spec 125) — ver [laboratorio.md](laboratorio.md): 95,5–96,2 % y 0 graves
+   con claude-haiku-5.5 **sobre etiquetas corregidas**; con las originales 91,7–92,4 % y 1 grave.
+   Pendiente: que el usuario o Pompei revise las 6 etiquetas cambiadas.
 4. **Producción en modo sugerencia** (una persona aprieta enviar), midiendo aciertos con casos reales.
 5. **Automático caso por caso**, empezando por los que siempre acierta — antes, identificar y apagar
    el contestador automático que ya tiene la cuenta.

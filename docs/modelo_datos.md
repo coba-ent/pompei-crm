@@ -1854,6 +1854,9 @@ prompt editable) y **`activo`** (boolean, default false — spec 119): encendido
 el flag vivía en `funciones_avanzadas.activa` (fila `clave='mercadolibre_bot'`); la migración que borró
 esa tabla copió su valor acá.
 
+> **Spec 125 (laboratorio del bot)**: sin cambios de esquema. El catálogo de casos, las reglas y los
+> umbrales del bot viven en `config/bot_mensajeria.php`, no en la base.
+
 ### `ml_respuestas_enviadas` (columnas nuevas)
 
 Se agregan `ml_sugerencia_id` (FK nullable → `ml_sugerencias`) y `sugerencia_editada` (boolean,

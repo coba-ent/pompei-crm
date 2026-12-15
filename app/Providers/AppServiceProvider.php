@@ -44,6 +44,8 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(ClientContract::class, fn () => OpenAI::client((string) config('services.openai.api_key')));
         $this->app->bind(GeneradorDeSugerencias::class, GeneradorDeSugerenciasOpenAI::class);
+        // Spec 125: clasificador del bot (OpenRouter u otra API compatible con OpenAI).
+        $this->app->bind(\App\Services\MercadoLibre\Bot\ClasificadorIa::class, \App\Services\MercadoLibre\Bot\ClasificadorIaCompatibleOpenAi::class);
 
         // Singleton obligatorio (spec 074): el modo buffer de la auditoría es estado de
         // instancia. El importador lo enciende y el Observer que registra los eventos lo
