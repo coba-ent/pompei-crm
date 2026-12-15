@@ -169,7 +169,11 @@ bot activo las 24 h ✅. Las preguntas 2, 4 y 5 del estudio siguen abiertas, con
 modo sugerencia (ver `estudio-historial.md` §6). **Proveedor de IA — reconfirmado 14/12/2026**: OpenAI, con la clave que ya tiene el proyecto (está
 cargada en el `.env` de producción y copiada al `.env` local el 14/12/2026). **Pero OpenAI la
 rechaza** ("Incorrect API key provided", probado en local y en producción el 14/12/2026): está vencida o
-revocada. Hace falta una clave nueva antes de usar la IA; mientras el bot esté apagado no afecta nada). El usuario prevé que Pompei pague esa misma
+revocada. Hace falta una clave nueva antes de usar la IA; mientras el bot esté apagado no afecta nada).
+**Se usa OpenRouter** (14/12/2026): API compatible con la de OpenAI (misma librería, cambia la
+dirección `https://openrouter.ai/api/v1`, la clave y el nombre del modelo, `openai/gpt-4o-mini`), y con la
+misma clave se pueden probar otros modelos. Probada OK en local; todavía no está en producción. Costo
+medido: ~USD 0,00001 por llamada mínima; el examen completo del laboratorio estima centavos. El usuario prevé que Pompei pague esa misma
 clave, pero el diseño queda flexible: todo llamado a la IA pasa por una interfaz (como
 `GeneradorDeSugerencias` de la spec 033) para poder cambiar de proveedor sin tocar el resto. Ver
 §"LLM a usar".
