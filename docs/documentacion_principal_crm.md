@@ -3657,6 +3657,12 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     local simulado → sugerencias en producción → automático caso por caso. El bot vive dentro del CRM,
     como módulo aislado (no un servicio aparte en Go). Detalle en
     `docs/bot_mensajeria_ml/decisiones-pendientes.md` §"Plan del bot — 14/12/2026".
+  - **Estudio del historial hecho (14/12/2026)**, sólo lectura contra la cuenta real: 448 preguntas y
+    132 conversaciones post-venta etiquetadas a mano. Post-venta: factura 39 %, indicaciones de entrega
+    15 %, "¿cuándo llega?" 12 %, producto dañado 11 % (los tres casos que pidió Pompei suman el 62 %);
+    el 47 % de los primeros mensajes llega fuera de horario. Las preguntas pre-venta quedan fuera del
+    primer alcance. Catálogo v1 de casos y 6 preguntas para Pompei en
+    `docs/bot_mensajeria_ml/estudio-historial.md`; los datos crudos quedan sólo en local, fuera de git.
   - Hallazgo del relevamiento: la cuenta ya tiene algo que contesta preguntas solo, en ~4 s, firmando
     "Pompei sanitarios griferias y muebleria de baño." (no identificado). El CRM lo muestra como
     respuesta del negocio; habrá que tenerlo en cuenta si después se agrega respuesta automática.

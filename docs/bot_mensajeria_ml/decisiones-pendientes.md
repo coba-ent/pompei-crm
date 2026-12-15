@@ -137,11 +137,14 @@ promete algo que nadie ve. A definir en la spec.
 
 **Orden acordado** (una cosa a la vez):
 
-1. Cerrar la bandeja (spec 124). ✅ implementada en local 14/12/2026, sin deploy.
+1. Cerrar la bandeja (spec 124). ✅ deployada 14/12/2026 (f9300f35 + b7ddaff1), con 30 días importados.
 2. **Estudio del historial**: traer (sólo lectura, sin marcar leído) las preguntas respondidas y los
    mensajes post-venta reales con sus respuestas, guardarlos sólo en local fuera de git (datos de
    clientes), y clasificarlos en casos con su frecuencia y cómo los contestó Pompei. Sale un catálogo de
    casos para que Pompei apruebe textos y acciones.
+   ✅ hecho 14/12/2026 — ver [estudio-historial.md](estudio-historial.md): 132 conversaciones post-venta
+   etiquetadas a mano (factura 39 %, entrega 15 %, ¿cuándo llega? 12 %, dañado 11 %), 448 preguntas
+   (quedan fuera del primer alcance), catálogo v1 y 6 preguntas para Pompei.
 3. **Laboratorio local, todo simulado**: pantalla para escribir mensajes como comprador y ver caso
    detectado + respuesta + acción, y correr el examen completo sobre los mensajes reales con % de
    aciertos. Criterio de "óptimo" propuesto: ≥ 95 % de casos bien detectados y **cero** mensajes que
@@ -158,5 +161,5 @@ lo resuelve el worker de colas del VPS; (d) con ~3 mensajes/día el cuello de bo
 lenguaje. Se arma como **módulo aislado** (servicios propios, cola propia, configuración propia) para
 poder extraerlo si algún día hace falta (varios negocios, volumen alto).
 
-**Pendientes antes del paso 2**: OK del usuario para leer el historial desde producción (sólo
-lectura); qué proveedor de IA (la clave de OpenAI no está cargada).
+**Pendientes antes del paso 3**: que Pompei conteste las 6 preguntas del estudio (§6) y apruebe
+los textos del catálogo; qué proveedor de IA para clasificar (la clave de OpenAI no está cargada).
