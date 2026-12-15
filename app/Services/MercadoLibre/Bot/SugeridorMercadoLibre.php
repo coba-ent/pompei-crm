@@ -18,6 +18,7 @@ class SugeridorMercadoLibre
         private readonly ContextoReal $contextoReal,
         private readonly MotorDecision $motor,
         private readonly GestionesMercadoLibre $gestiones,
+        private readonly FacturasDeLaCompra $facturas,
     ) {}
 
     /** @param MercadoLibreSugerencia|null $pedida fila "generando" creada al pedirla a mano */
@@ -98,10 +99,15 @@ class SugeridorMercadoLibre
             MercadoLibreSugerencia::whereKey($reemplazadas)->update(['reemplazada_en' => now()]);
 
             [$estado, $texto, $aviso] = $this->paraPantalla($d, $datos['estado_envio'], $sugerencia->pedida_por !== null);
+            [$estado, $texto, $aviso, $adjuntos] = $this->conFactura($conversacion, $d, $estado, $texto, $aviso);
 
             $sugerencia->update([
-                'estado' => $estado, 'texto_sugerido' => $texto, 'aviso' => $aviso, 'generada_en' => now(),
-                'modo' => $d->atiende() && $texto === null ? Decision::PERSONA : $d->modo,
+                'estado' => $estado, 'texto_sugerido' => $texto, 'aviso' => $aviso, 'generada_en' => now(), 'adjuntos' => $adjuntos,
+                'modo' => match (true) {
+                    $adjuntos !== null => Decision::AUTOMATICO,
+                    $d->atiende() && $texto === null => Decision::PERSONA,
+                    default => $d->modo,
+                },
             ] + $comunes);
 
             if ($tipo = $this->gestionDe($d)) {
@@ -137,6 +143,40 @@ class SugeridorMercadoLibre
                 ? 'Sólo mandó adjuntos: hay que mirarlos en Mercado Libre.'
                 : 'Parece un mensaje de cierre, no hace falta contestar.']
             : [MercadoLibreSugerencia::SIN_ACCION, null, null];
+    }
+
+    /**
+     * Pidió la factura: si ya está y es la correcta va adjunta, con su texto (spec 127). Si el caso
+     * ya se había atendido sólo interviene cuando la factura todavía no se le mandó (FR-019).
+     *
+     * @return array{0: string, 1: ?string, 2: ?string, 3: list<int>|null}
+     */
+    private function conFactura(MercadoLibreConversacion $conversacion, Decision $d, string $estado, ?string $texto, ?string $aviso): array
+    {
+        $yaAtendido = $d->modo === Decision::NO_INTERVIENE;
+
+        if ($d->casoDetectado !== 'factura' || ! ($d->atiende() || $yaAtendido)) {
+            return [$estado, $texto, $aviso, null];
+        }
+
+        $r = $this->facturas->para($conversacion);
+
+        if ($yaAtendido && (! $r->ok() || array_diff($r->ids(), $this->facturas->enviadas($conversacion)) === [])) {
+            return [$estado, $texto, $aviso, null];
+        }
+
+        if ($r->ok()) {
+            return [MercadoLibreSugerencia::LISTA, $this->textoConFactura($r), null, $r->ids()];
+        }
+
+        return $r->motivo === ResultadoFacturas::ESTA_MAL
+            ? [MercadoLibreSugerencia::PERSONA, null, $r->texto, null]
+            : [$estado, $texto, $r->texto, null];
+    }
+
+    public function textoConFactura(ResultadoFacturas $r): string
+    {
+        return (string) $this->motor->catalogo()->caso('factura')['textos'][count($r->facturas) > 1 ? 'con_facturas' : 'con_factura'];
     }
 
     private function avisoPersona(Decision $d): string

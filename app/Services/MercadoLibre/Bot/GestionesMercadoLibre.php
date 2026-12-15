@@ -81,8 +81,20 @@ class GestionesMercadoLibre
     /** "No corresponde": sólo la gestión abierta que creó esa sugerencia (FR-021). */
     public function descartarDe(MercadoLibreSugerencia $sugerencia, int $usuarioId): void
     {
-        MercadoLibreGestion::abiertas()->where('ml_sugerencia_id', $sugerencia->id)->update([
+        MercadoLibreGestion::abiertas()->when($sugerencia->esPosterior(),
+            // La trajo la factura aprobada, no un mensaje: cierra el pedido de factura de la conversación.
+            fn ($q) => $q->where('ml_conversacion_id', $sugerencia->ml_conversacion_id)->where('tipo', 'factura'),
+            fn ($q) => $q->where('ml_sugerencia_id', $sugerencia->id)
+        )->update([
             'estado' => MercadoLibreGestion::DESCARTADA, 'cerrada_por' => $usuarioId, 'cerrada_en' => now(),
+        ]);
+    }
+
+    /** La factura ya salió: el pedido quedó cumplido (spec 127, FR-011). */
+    public function facturaEnviada(MercadoLibreConversacion $conversacion, int $usuarioId): void
+    {
+        $conversacion->gestiones()->abiertas()->where('tipo', 'factura')->update([
+            'estado' => MercadoLibreGestion::RESUELTA, 'cerrada_por' => $usuarioId, 'cerrada_en' => now(),
         ]);
     }
 

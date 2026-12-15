@@ -30,6 +30,8 @@ class EnviarRespuestaMercadoLibreRequest extends FormRequest
             'texto' => ['required', 'string', 'max:'.($this->route('conversacion')?->tipo === 'post_venta'
                 ? (int) config('bot_mensajeria.max_caracteres', 350) : 2000)],
             'sugerencia_id' => ['nullable', 'integer', 'exists:ml_sugerencias,id'],
+            // Spec 127: no se aceptan ids de comprobantes, el servidor usa los de la sugerencia.
+            'adjuntar_factura' => ['nullable', 'boolean'],
         ];
     }
 }

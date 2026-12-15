@@ -9,6 +9,9 @@
  *
  * Spec 126: sugerencias del bot (una persona las envía) y gestiones pendientes; las dos vienen
  * con la conversación y se refrescan con la misma consulta de novedades.
+ *
+ * Spec 127: la sugerencia puede traer la factura adjunta (se ve, se puede quitar y viaja con el
+ * mensaje), y los archivos de los mensajes se ven en el chat.
  */
 (function () {
     'use strict';
@@ -40,6 +43,8 @@
     $.ajaxSetup({ headers: { 'X-CSRF-TOKEN': CSRF } });
 
     const POLL_MS = 5000;
+    // Cada cuánto se le pregunta a Mercado Libre por lo que se contestó desde allá (no lo avisa).
+    const RELEER_MS = 10000;
     // Lo que acepta Mercado Libre: 350 en post-venta, 2000 en preguntas (spec 126).
     const maxCaracteres = () => (conversacionActualTipo === 'post_venta' ? 350 : 2000);
     let tabla = null;
@@ -57,6 +62,10 @@
     // se puede mandar a otro comprador.
     let sugerenciasActuales = [];
     let sugerenciaSeleccionadaId = null;
+    // Spec 127: la respuesta que se está por enviar lleva las facturas de la sugerencia elegida.
+    let conFactura = false;
+    let conversacionRespondida = false;
+    const enviando = new Set(); // ids de conversaciones con un envío en curso
     let conversacionPintadaId = null;
     const borradores = {};
 
@@ -164,6 +173,8 @@
                         ? '<div class="mensajeria-fila-gestiones">' + row.gestiones.map((g) =>
                             '<span class="badge mensajeria-badge-gestion">' + escapeHtml(g.etiqueta) + '</span>').join('') + '</div>'
                         : '') +
+                    (row.factura_lista
+                        ? '<div class="mensajeria-fila-gestiones"><span class="badge mensajeria-badge-factura"><i class="fas fa-file-invoice me-1"></i>Factura lista para enviar</span></div>' : '') +
                 '</div>' +
                 '<div class="mensajeria-fila-meta">' +
                     '<span class="badge ' + claseBadgeEstado(row.estado) + ' mensajeria-badge-estado">' + etiquetaEstado(row.estado) + '</span>' +
@@ -218,17 +229,23 @@
 
         pintarMensajes(conversacion.mensajes || []);
 
-        const yaRespondida = conversacion.estado === 'respondida' || conversacion.estado === 'cerrada';
-        $('#mensajeria-texto-respuesta').prop('disabled', yaRespondida);
-        $('#form-responder-mensajeria button[type="submit"]').prop('disabled', yaRespondida);
+        conversacionRespondida = conversacion.estado === 'respondida' || conversacion.estado === 'cerrada';
 
         cambiarBorrador(conversacion.id);
 
         sugerenciasActuales = conversacion.sugerencias || [];
         // Repintar la misma conversación no puede perder cuál sugerencia se está por enviar.
-        if (!sugerenciasActuales.some((x) => x.id === sugerenciaSeleccionadaId && x.estado === 'lista')) {
+        if (!sugerenciasActuales.some((x) => x.id === sugerenciaSeleccionadaId && x.estado === 'lista' && !x.factura_invalida)) {
+            const llevabaFactura = conFactura;
             sugerenciaSeleccionadaId = null;
+            conFactura = false;
+            // La factura que iba a mandar dejó de corresponder: el texto que la anuncia no puede quedar.
+            if (llevabaFactura && !enviando.has(conversacion.id)) {
+                $('#mensajeria-texto-respuesta').val('').trigger('input');
+                toast('warning', 'La factura que ibas a enviar ya no está disponible.');
+            }
         }
+        actualizarCuadro();
         pintarSugerencias(conversacion);
         pintarGestiones(conversacion.gestiones || []);
 
@@ -237,16 +254,46 @@
         $chat.scrollTop($chat[0] ? $chat[0].scrollHeight : 0);
     }
 
+    const sugerenciaSeleccionada = () => sugerenciasActuales.find((x) => x.id === sugerenciaSeleccionadaId) || null;
+    const esPosterior = (x) => !!x && x.origen === 'factura_posterior';
+
+    function chipFactura(a, quitar) {
+        return '<span class="mensajeria-factura">' +
+            '<button type="button" class="mensajeria-factura-ver js-ver-factura" data-url="' + escapeHtml(a.url) + '" data-titulo="' + escapeHtml(a.etiqueta) + '" title="Ver la factura">' +
+                '<i class="fas fa-file-pdf me-1"></i>' + escapeHtml(a.etiqueta) + '</button>' +
+            (quitar ? '<button type="button" class="mensajeria-factura-quitar js-quitar-factura" title="Quitar la factura" aria-label="Quitar la factura"><i class="fas fa-times"></i></button>' : '') +
+        '</span>';
+    }
+
+    /** Estado del cuadro de respuesta: habilitado o no, facturas que lleva y "Enviando…". */
+    function actualizarCuadro() {
+        const x = sugerenciaSeleccionada();
+        const saliendo = enviando.has(conversacionActualId);
+        // Con la conversación ya respondida sólo se puede mandar la factura prometida.
+        const bloqueado = saliendo || (conversacionRespondida && !(esPosterior(x) && conFactura));
+        const facturas = x && conFactura ? (x.adjuntos || []) : [];
+
+        $('#mensajeria-texto-respuesta').prop('disabled', bloqueado);
+        $('#form-responder-mensajeria button[type="submit"]').prop('disabled', bloqueado)
+            .html(saliendo ? '<i class="fas fa-spinner fa-spin"></i>' : '<i class="fas fa-paper-plane"></i>');
+        // Se quita todo junto: el servidor manda todas las facturas de la compra o ninguna.
+        $('#mensajeria-adjuntos-respuesta').toggleClass('d-none', !facturas.length)
+            .html(facturas.map((a, i) => chipFactura(a, !saliendo && i === facturas.length - 1)).join(''));
+        $('#mensajeria-enviando').toggleClass('d-none', !saliendo)
+            .text(facturas.length ? 'Enviando el mensaje con la factura…' : 'Enviando…');
+    }
+
     /** Al pasar a otra conversación guarda lo escrito en la anterior y trae lo de ésta. */
     function cambiarBorrador(id) {
         const $textarea = $('#mensajeria-texto-respuesta');
         if (conversacionPintadaId !== id) {
             if (conversacionPintadaId !== null) {
-                borradores[conversacionPintadaId] = { texto: $textarea.val() || '', sugerencia: sugerenciaSeleccionadaId };
+                borradores[conversacionPintadaId] = { texto: $textarea.val() || '', sugerencia: sugerenciaSeleccionadaId, factura: conFactura };
             }
-            const b = borradores[id] || { texto: '', sugerencia: null };
+            const b = borradores[id] || { texto: '', sugerencia: null, factura: false };
             $textarea.val(b.texto);
             sugerenciaSeleccionadaId = b.sugerencia;
+            conFactura = b.factura;
             conversacionPintadaId = id;
         }
         $textarea.attr('maxlength', maxCaracteres()).trigger('input');
@@ -264,7 +311,8 @@
         $('#mensajeria-sugerencias-lista').html(sugerenciasActuales.map(function (x) {
             const boton = (clase, texto, estilo) => (puede
                 ? '<button type="button" class="btn btn-sm ' + estilo + ' ' + clase + '" data-id="' + Number(x.id) + '">' + texto + '</button>' : '');
-            const caso = '<div class="mensajeria-sugerencia-caso"><i class="fas fa-robot me-1"></i> ' + escapeHtml(x.caso_nombre || 'Mensaje del comprador') + '</div>';
+            const caso = '<div class="mensajeria-sugerencia-caso"><i class="fas fa-robot me-1"></i> ' + escapeHtml(esPosterior(x) ? 'La factura ya está lista' : (x.caso_nombre || 'Mensaje del comprador')) + '</div>';
+            const aviso = x.aviso ? '<div class="mensajeria-sugerencia-aviso"><i class="fas fa-exclamation-triangle me-1"></i>' + escapeHtml(x.aviso) + '</div>' : '';
             let cuerpo;
 
             if (x.estado === 'generando') {
@@ -272,8 +320,13 @@
             } else if (x.estado === 'error') {
                 cuerpo = escapeHtml(x.error || 'No se pudo generar la sugerencia.') +
                     '<div class="mensajeria-sugerencia-acciones">' + boton('js-reintentar-sugerencia', 'Reintentar', 'mensajeria-btn-secundario') + '</div>';
+            } else if (x.estado === 'lista' && x.factura_invalida) {
+                // La trae la revisión de facturas cuando se arregle; a mano sólo se puede pedir la otra.
+                cuerpo = caso + aviso + (esPosterior(x) || !pendiente ? '' :
+                    '<div class="mensajeria-sugerencia-acciones">' + boton('js-reintentar-sugerencia', 'Pedir otra sugerencia', 'mensajeria-btn-secundario') + '</div>');
             } else if (x.estado === 'lista') {
                 cuerpo = caso + '<div class="mensajeria-sugerencia-texto">' + escapeHtml(x.texto) + '</div>' +
+                    ((x.adjuntos || []).length ? '<div class="mensajeria-facturas">' + x.adjuntos.map((a) => chipFactura(a, false)).join('') + '</div>' : '') + aviso +
                     '<div class="mensajeria-sugerencia-acciones">' +
                         boton('js-usar-sugerencia', '<i class="fas fa-reply me-1"></i> Usar sugerencia', 'btn-primary') +
                         boton('js-descartar-sugerencia', 'No corresponde', 'mensajeria-btn-secundario') + '</div>';
@@ -303,6 +356,7 @@
                     '<span class="badge ' + (abierta ? 'mensajeria-badge-gestion' : 'mensajeria-badge-respondida') + '"><i class="fas ' + escapeHtml(g.icono) + ' me-1"></i>' + escapeHtml(g.etiqueta) + '</span> ' +
                     '<small>' + escapeHtml(pie) + '</small>' +
                     (abierta ? '<div class="mensajeria-gestion-detalle">' + escapeHtml(g.detalle) + '</div>' : '') +
+                    (abierta && g.aviso ? '<div class="mensajeria-gestion-aviso"><i class="fas fa-info-circle me-1"></i>' + escapeHtml(g.aviso) + '</div>' : '') +
                 '</div>' +
                 (cfg.puedeResponder
                     ? '<button type="button" class="btn btn-sm text-nowrap ' + (abierta ? 'mensajeria-btn-resolver' : 'mensajeria-btn-secundario') + ' js-gestion" data-id="' + Number(g.id) + '" data-estado="' + (abierta ? 'resuelta' : 'abierta') + '">' +
@@ -339,8 +393,10 @@
             .on('click', '.js-reintentar-sugerencia', pedir)
             .on('click', '.js-usar-sugerencia', function () {
                 const sugerencia = sugerenciasActuales.find((x) => x.id === Number($(this).data('id')));
-                if (!sugerencia || sugerencia.estado !== 'lista') { return; }
+                if (!sugerencia || sugerencia.estado !== 'lista' || sugerencia.factura_invalida || enviando.has(conversacionActualId)) { return; }
                 sugerenciaSeleccionadaId = sugerencia.id;
+                conFactura = (sugerencia.adjuntos || []).length > 0;
+                actualizarCuadro();
                 $('#mensajeria-texto-respuesta').val(sugerencia.texto || '').trigger('input').focus();
             })
             .on('click', '.js-descartar-sugerencia', function () {
@@ -348,11 +404,70 @@
                     'Sugerencia descartada.', 'No se pudo descartar la sugerencia.');
             });
 
+        $('#mensajeria-conversacion').on('click', '.js-ver-factura', function () {
+            verPdf($(this).data('url'), $(this).data('titulo'));
+        }).on('click', '.js-quitar-factura', function () {
+            const posterior = esPosterior(sugerenciaSeleccionada());
+            conFactura = false;
+            if (posterior) {
+                // Sin la factura no queda nada para mandar: al comprador ya se le contestó.
+                sugerenciaSeleccionadaId = null;
+                $('#mensajeria-texto-respuesta').val('').trigger('input');
+            } else {
+                toast('warning', 'Se envía sin la factura: revisá que el texto no diga que va adjunta.');
+            }
+            actualizarCuadro();
+            $('#mensajeria-texto-respuesta').focus();
+        });
+
         $('#mensajeria-gestiones').on('click', '.js-gestion', function () {
             const estado = $(this).data('estado');
             accionBot($(this), { url: rutas.gestiones + '/' + $(this).data('id'), method: 'PATCH', data: { estado: estado } },
                 estado === 'resuelta' ? 'Gestión resuelta.' : 'Gestión reabierta.', 'No se pudo cambiar la gestión.');
         });
+    }
+
+    // ---- Archivos de los mensajes (spec 127) ----
+
+    function verPdf(url, titulo) {
+        if (window.AppPdf) { window.AppPdf.abrir(url, titulo); } else { window.open(url, '_blank'); }
+    }
+
+    const SIN_ARCHIVO = 'Mercado Libre no entregó el archivo.';
+
+    function pintarArchivo(a) {
+        const aviso = (texto) => $('<div>').addClass('mensajeria-archivo-aviso').append($('<i>').addClass('fas fa-exclamation-triangle me-1'), document.createTextNode(texto));
+
+        if (a.clase === 'bloqueado') { return aviso('Mercado Libre marcó "' + a.nombre + '" como peligroso: no se puede abrir.'); }
+
+        if (a.clase === 'imagen') {
+            const $boton = $('<button type="button">').addClass('mensajeria-archivo-imagen').attr('title', 'Agrandar ' + a.nombre);
+            $('<img>').attr({ alt: a.nombre, loading: 'lazy' })
+                .on('error', function () { $boton.replaceWith(aviso(SIN_ARCHIVO)); })
+                .attr('src', a.url).appendTo($boton);
+            return $boton.on('click', function () {
+                $('#mensajeria-imagen-titulo').text(a.nombre);
+                $('#mensajeria-imagen-grande').attr({ src: a.url, alt: a.nombre });
+                window.bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-mensajeria-imagen')).show();
+            });
+        }
+
+        const esPdf = a.clase === 'pdf';
+        return $('<button type="button">').addClass('mensajeria-archivo').attr('title', (esPdf ? 'Ver ' : 'Descargar ') + a.nombre)
+            .append($('<i>').addClass('fas me-2 ' + (esPdf ? 'fa-file-pdf' : 'fa-download')), $('<span>').text(a.nombre))
+            .on('click', function () {
+                if (esPdf) { verPdf(a.url, a.nombre); return; }
+                const $boton = $(this).prop('disabled', true);
+                fetch(a.url, { credentials: 'same-origin' })
+                    .then((resp) => { if (!resp.ok) { throw new Error(); } return resp.blob(); })
+                    .then(function (blob) {
+                        const url = URL.createObjectURL(blob);
+                        $('<a>').attr({ href: url, download: a.nombre })[0].click();
+                        setTimeout(() => URL.revokeObjectURL(url), 10000);
+                    })
+                    .catch(() => toast('error', SIN_ARCHIVO))
+                    .finally(() => $boton.prop('disabled', false));
+            });
     }
 
     function pintarMensajes(mensajes) {
@@ -369,11 +484,15 @@
             const esNegocio = m.origen === 'negocio';
             const $fila = $('<div>').addClass('mensajeria-burbuja-fila ' + (esNegocio ? 'es-negocio' : 'es-comprador'));
             const $contenido = $('<div>').addClass('mensajeria-burbuja-contenido');
-            const $texto = $('<p>').text(m.texto);
+            const archivos = m.archivos || [];
+            // Con los archivos a la vista, la leyenda que los reemplazaba sobra.
+            const texto = archivos.length ? String(m.texto || '').replace(cfg.leyendaAdjunto, '').trim() : m.texto;
             const $hora = $('<span>').addClass('mensajeria-burbuja-hora').text(formatearHora(m.enviado_en));
 
             $contenido.addClass(esNegocio ? 'message-sent' : 'message-received');
-            $contenido.append($texto).append($hora);
+            if (texto || !archivos.length) { $contenido.append($('<p>').text(texto)); }
+            archivos.forEach((a) => $contenido.append(pintarArchivo(a)));
+            $contenido.append($hora);
             $fila.append($contenido);
             $cont.append($fila);
         });
@@ -397,7 +516,7 @@
             $el.css('height', 'auto').css('height', Math.min($el[0].scrollHeight, 96) + 'px');
             $contador.text($el.val().length + ' / ' + maxCaracteres());
             // Borró todo: lo que escriba ahora ya no sale de la sugerencia.
-            if (!$el.val()) { sugerenciaSeleccionadaId = null; }
+            if (!$el.val() && !conFactura) { sugerenciaSeleccionadaId = null; }
         });
 
         $('#form-responder-mensajeria').on('submit', function (e) {
@@ -408,17 +527,20 @@
 
             const id = conversacionActualId;
             const texto = $textarea.val();
-            const $boton = $(this).find('button[type="submit"]');
-            $boton.prop('disabled', true);
+            if (enviando.has(id)) { return; }
 
             const datos = { texto: texto };
             if (sugerenciaSeleccionadaId) { datos.sugerencia_id = sugerenciaSeleccionadaId; }
+            if (conFactura) { datos.adjuntar_factura = 1; }
+            enviando.add(id);
+            actualizarCuadro();
 
             $.post(rutas.responder + '/' + id + '/responder', datos)
                 .done(function () {
                     toast('success', 'Respuesta enviada.');
                     delete borradores[id];
                     if (conversacionPintadaId === id) {
+                        conFactura = false;
                         $textarea.val('').css('height', 'auto');
                         $contador.text('0 / ' + maxCaracteres());
                         sugerenciaSeleccionadaId = null;
@@ -429,9 +551,12 @@
                 .fail(function (xhr) {
                     const mensaje = (xhr.responseJSON && xhr.responseJSON.message) || 'No se pudo enviar la respuesta.';
                     toast('error', mensaje);
+                    // Lo escrito queda; lo que se puede mandar pudo haber cambiado.
+                    if (datos.adjuntar_factura && conversacionActualId === id) { abrirConversacion(id); }
                 })
                 .always(function () {
-                    $boton.prop('disabled', false);
+                    enviando.delete(id);
+                    actualizarCuadro();
                 });
         });
     }
@@ -481,9 +606,23 @@
             });
     }
 
+    // Con la pestaña oculta no se pide: de eso se ocupa la tarea del servidor cada 2 minutos. Si falla
+    // no se avisa, porque vuelve a intentar solo.
+    let releyendo = false;
+    function releerEnMercadoLibre() {
+        if (releyendo || document.hidden) { return; }
+        releyendo = true;
+        $.post(rutas.releer, conversacionActualId ? { conversacion: conversacionActualId } : {})
+            .done(function (resp) { if (resp.nuevos) { consultarNovedades(); } })
+            .always(function () { releyendo = false; });
+    }
+
     function iniciarPolling() {
-        consultarNovedades();
+        // Primero el cursor de novedades: lo que traiga la relectura tiene que ser posterior.
+        consultarNovedades().always(releerEnMercadoLibre);
         setInterval(consultarNovedades, POLL_MS);
+        setInterval(releerEnMercadoLibre, RELEER_MS);
+        document.addEventListener('visibilitychange', releerEnMercadoLibre);
     }
 
     // ---- Panel lateral: venta asociada / producto (spec 124) ----

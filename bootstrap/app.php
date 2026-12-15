@@ -65,6 +65,17 @@ return Application::configure(basePath: dirname(__DIR__))
             ->everyMinute()
             ->withoutOverlapping();
 
+        // Lo que el negocio contesta desde Mercado Libre no llega por webhook: se relee lo pendiente.
+        $schedule->command('mensajeria:releer')
+            ->everyTwoMinutes()
+            ->withoutOverlapping(10);
+
+        // spec 127: facturas pedidas por Mercado Libre que se aprobaron después de contestar. Sólo
+        // deja la sugerencia en la bandeja: la envía una persona.
+        $schedule->command('mensajeria:bot-facturas')
+            ->everyFiveMinutes()
+            ->withoutOverlapping();
+
         // spec 116: la revisión de tipos de publicación ya no tiene schedule propio. La dispara
         // `mercadolibre:sincronizar-stock` en cada corrida, frenada por la misma
         // `frecuencia_sync_minutos`, para detectar en minutos —no en un día— los cambios

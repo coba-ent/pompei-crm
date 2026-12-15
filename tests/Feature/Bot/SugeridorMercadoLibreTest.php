@@ -13,7 +13,7 @@ use Tests\TestCase;
 /** Spec 126 (T010): decidir, guardar y nunca enviar. */
 class SugeridorMercadoLibreTest extends TestCase
 {
-    use PreparaBot, RefreshDatabase;
+    use PreparaFactura, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -183,5 +183,71 @@ class SugeridorMercadoLibreTest extends TestCase
 
         $this->assertNull($this->evaluar());
         $this->assertDatabaseCount('ml_sugerencias', 0);
+    }
+
+    // ---- Spec 127: factura adjunta ----
+
+    public function test_con_la_factura_hecha_la_sugiere_adjunta_sin_enviar_nada(): void
+    {
+        $this->prepararBot();
+        $venta = $this->facturar();
+        $this->mensaje('me pasás la factura?');
+
+        $s = $this->evaluar();
+
+        $this->assertSame(['lista', 'automatico', null, [$venta->comprobanteFiscal->id]], [$s->estado, $s->modo, $s->aviso, $s->idsAdjuntos()]);
+        $this->assertSame(config('bot_mensajeria.casos.factura.textos.con_factura'), $s->texto_sugerido);
+        $this->assertSame('abierta', $this->gestionFactura()->estado);
+        $this->assertNadaEnviado();
+    }
+
+    public function test_si_no_corresponde_va_el_texto_de_siempre_con_el_motivo(): void
+    {
+        $this->prepararBot();
+        $this->facturar(letra: 'B');
+        $this->mensaje('necesito factura A');
+
+        $s = $this->evaluar();
+
+        $this->assertSame([config('bot_mensajeria.casos.factura.textos.default'), null], [$s->texto_sugerido, $s->adjuntos]);
+        $this->assertSame('La venta tiene factura B y el comprador pide A.', $s->aviso);
+    }
+
+    public function test_factura_mal_hecha_va_a_una_persona_sin_texto_y_queda_pendiente(): void
+    {
+        $this->prepararBot();
+        $this->facturar();
+        $this->mensaje('la factura está mal, es otro nombre');
+
+        $s = $this->evaluar();
+
+        $this->assertSame(['persona', 'persona', null, null], [$s->estado, $s->modo, $s->texto_sugerido, $s->adjuntos]);
+        $this->assertNotNull($this->gestionFactura());
+    }
+
+    public function test_otro_caso_no_lleva_factura(): void
+    {
+        $this->prepararBot();
+        $this->facturar();
+        $this->mensaje('hola, cuando llega?');
+
+        $this->assertNull($this->evaluar()->adjuntos);
+    }
+
+    public function test_la_vuelve_a_pedir_se_ofrece_solo_si_no_se_le_mando(): void
+    {
+        $this->prepararBot();
+        $this->mensaje('me pasás la factura?', fecha: '2026-12-15 10:00');
+        $this->contestarCon($this->evaluar(), fecha: '2026-12-15 10:05');
+        $venta = $this->facturar();
+        $this->mensaje('y la factura?', fecha: '2026-12-15 14:00');
+
+        $s = $this->evaluar();
+        $this->assertSame([$venta->comprobanteFiscal->id], $s->idsAdjuntos());
+
+        $this->contestarCon($s, fecha: '2026-12-15 14:10');
+        $s->respuesta->update(['adjuntos' => [['comprobante_id' => $venta->comprobanteFiscal->id, 'ml_adjunto_id' => 'x']]]);
+        $this->mensaje('la factura?', fecha: '2026-12-15 14:30');
+        $this->assertNull($this->evaluar()?->adjuntos);
     }
 }

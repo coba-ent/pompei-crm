@@ -55,6 +55,11 @@ return [
     // Casos con texto provisorio, sin confirmar por Pompei (estudio §6, preguntas 2 y 4).
     'textos_provisorios' => ['entrega', 'instalacion'],
 
+    // Spec 127: el comprador dice que la factura está mal (comienzo de palabra, en una frase con "factura").
+    'factura' => [
+        'correccion' => ['mal ', 'incorrect', 'equivoc', 'erronea', 'error', 'correg', 'corrig', 'corrij', 'cambi', 'rehac', 'rehag', 'modific', 'otro nombre', 'otro cuit', 'no es correcta', 'no es la mia', 'anul'],
+    ],
+
     // Pendientes que deja un caso detectado (cada caso los referencia con `gestion`).
     'gestiones' => [
         'factura' => ['etiqueta' => 'Factura pedida', 'icono' => 'fa-file-invoice'],
@@ -99,6 +104,9 @@ return [
             'modo' => 'automatico',
             'textos' => [
                 'default' => 'Hola, ¿cómo estás? Ya solicitamos tu factura. En menos de 48 horas te la dejamos por este medio. ¡Gracias!',
+                // Spec 127: con la factura ya aprobada va adjunta (textos aprobados por el usuario 15/12/2026).
+                'con_factura' => 'Hola, ¿cómo estás? Te enviamos adjunta la factura correspondiente a tu compra de Mercado Libre. ¡Gracias!',
+                'con_facturas' => 'Hola, ¿cómo estás? Te enviamos adjuntas las facturas correspondientes a tu compra de Mercado Libre. ¡Gracias!',
             ],
             'gestion' => 'factura',
             'accion' => 'Marcar en la venta "factura pedida por el comprador", con los datos fiscales que escribió para que una persona los verifique.',

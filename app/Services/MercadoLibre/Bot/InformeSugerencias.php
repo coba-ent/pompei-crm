@@ -15,9 +15,12 @@ class InformeSugerencias
 {
     public const RESULTADOS = ['sin_cambios', 'con_cambios', 'descartada', 'sin_usar', 'pendiente'];
 
+    /** Sufijo de la fila de un caso que se sugirió con la factura adjunta (spec 127, FR-020). */
+    public const CON_FACTURA = '+factura';
+
     /**
      * @return array{casos: array<string, array<string, mixed>>, persona: array<string, int>, sin_accion: int,
-     *               errores: int, a_mano: int, costo_usd: float, total: int, detalle: list<array<string, mixed>>}
+     *               errores: int, a_mano: int, posteriores: array<string, int>, costo_usd: float, total: int, detalle: list<array<string, mixed>>}
      */
     public function armar(CarbonInterface $desde, CarbonInterface $hasta, ?string $caso = null): array
     {
@@ -30,17 +33,26 @@ class InformeSugerencias
 
         $costo = (float) $todas->sum('costo_usd');
         $vigentes = $todas->whereNull('reemplazada_en');
+        // Las trajo una factura aprobada, no un mensaje: no miden si el bot entiende.
+        $posteriores = $vigentes->where('origen', MercadoLibreSugerencia::DE_FACTURA);
+        $vigentes = $vigentes->where('origen', MercadoLibreSugerencia::DE_MENSAJE);
         $delBot = $vigentes->whereNull('pedida_por');
         $listas = $delBot->where('estado', MercadoLibreSugerencia::LISTA);
 
         return [
-            'total' => $vigentes->count(),
-            'casos' => $listas->groupBy('caso')->map(fn (Collection $g) => $this->resumir($g))->sortByDesc('total')->all(),
+            'total' => $vigentes->count() + $posteriores->count(),
+            'casos' => $listas->groupBy(fn ($s) => $s->caso.($s->adjuntos ? self::CON_FACTURA : ''))->map(fn (Collection $g) => $this->resumir($g))->sortByDesc('total')->all(),
             'persona' => $delBot->where('estado', MercadoLibreSugerencia::PERSONA)
                 ->countBy(fn ($s) => $s->caso ?? 'queja')->sortDesc()->all(),
             'sin_accion' => $delBot->where('estado', MercadoLibreSugerencia::SIN_ACCION)->count(),
             'errores' => $delBot->where('estado', MercadoLibreSugerencia::ERROR)->count(),
             'a_mano' => $vigentes->whereNotNull('pedida_por')->count(),
+            'posteriores' => $posteriores->isEmpty() ? [] : ['total' => $posteriores->count()]
+                + $posteriores->countBy(fn ($s) => match (true) {
+                    $s->descartada_en !== null => 'descartadas',
+                    $s->respuesta !== null => 'enviadas',
+                    default => 'sin enviar',
+                })->all(),
             'costo_usd' => $costo,
             'detalle' => $listas->map(fn ($s) => [$s, $this->resultado($s)])
                 ->filter(fn ($par) => in_array($par[1], ['con_cambios', 'descartada', 'sin_usar'], true))

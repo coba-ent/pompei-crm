@@ -47,6 +47,7 @@ use App\Http\Controllers\Seguimientos\SeguimientoController;
 use App\Http\Controllers\Seguimientos\SeguimientoPresupuestoController;
 use App\Http\Controllers\Integraciones\WhatsappWebhookController;
 use App\Http\Controllers\ListaPrecioController;
+use App\Http\Controllers\Mensajeria\AdjuntoController;
 use App\Http\Controllers\Mensajeria\ConversacionController;
 use App\Http\Controllers\Mensajeria\GestionController;
 use App\Http\Controllers\Mensajeria\SugerenciaController;
@@ -126,9 +127,13 @@ Route::middleware('auth')->group(function () {
             Route::get('/', [ConversacionController::class, 'index'])->name('index');
             Route::get('datatable', [ConversacionController::class, 'datatable'])->name('datatable');
             Route::get('actualizaciones', [ConversacionController::class, 'actualizaciones'])->name('actualizaciones');
+            Route::post('releer', [ConversacionController::class, 'releer'])->name('releer');
             Route::get('{conversacion}', [ConversacionController::class, 'show'])->name('show');
             Route::get('{conversacion}/contexto', [ConversacionController::class, 'contexto'])->name('contexto');
             Route::get('{conversacion}/envio', [ConversacionController::class, 'envio'])->name('envio');
+            // Spec 127: la factura que trae la sugerencia y los archivos de los mensajes.
+            Route::get('sugerencias/{sugerencia}/factura/{comprobante}', [SugerenciaController::class, 'factura'])->name('sugerencias.factura');
+            Route::get('mensajes/{mensaje}/adjunto/{indice}', AdjuntoController::class)->whereNumber('indice')->name('mensajes.adjunto');
         });
         Route::middleware('permiso:mensajeria.responder')->group(function () {
             Route::post('{conversacion}/responder', [ConversacionController::class, 'responder'])->name('responder');

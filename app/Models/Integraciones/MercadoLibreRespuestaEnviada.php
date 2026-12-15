@@ -16,12 +16,14 @@ class MercadoLibreRespuestaEnviada extends Model
 
     protected $fillable = [
         'ml_mensaje_id', 'texto_enviado', 'usuario_id', 'enviado_en', 'resultado', 'error_mensaje',
-        'ml_sugerencia_id', 'sugerencia_editada',
+        'ml_sugerencia_id', 'sugerencia_editada', 'posterior', 'adjuntos',
     ];
 
     protected $casts = [
         'enviado_en' => 'datetime',
         'sugerencia_editada' => 'boolean',
+        'posterior' => 'boolean',
+        'adjuntos' => 'array', // [{comprobante_id, ml_adjunto_id}] (spec 127)
     ];
 
     public function mensaje(): BelongsTo

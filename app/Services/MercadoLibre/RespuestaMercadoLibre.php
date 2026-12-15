@@ -17,11 +17,12 @@ class RespuestaMercadoLibre
         public readonly ?int $codigoHttp = null,
         public readonly ?string $mensajeError = null,
         public readonly array $encabezados = [],
+        public readonly ?string $contenido = null, // sólo en descargas (spec 127)
     ) {}
 
-    public static function ok(array $datos, ?int $codigoHttp = 200, array $encabezados = []): self
+    public static function ok(array $datos, ?int $codigoHttp = 200, array $encabezados = [], ?string $contenido = null): self
     {
-        return new self(exito: true, datos: $datos, codigoHttp: $codigoHttp, encabezados: $encabezados);
+        return new self(exito: true, datos: $datos, codigoHttp: $codigoHttp, encabezados: $encabezados, contenido: $contenido);
     }
 
     public static function error(string $mensaje, ?int $codigoHttp = null): self

@@ -6,9 +6,14 @@ use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreCuenta;
 use App\Models\Integraciones\MercadoLibreMensaje;
 use App\Models\Integraciones\MercadoLibreRespuestaEnviada;
+use App\Models\Integraciones\MercadoLibreSugerencia;
+use App\Services\Documentos\GeneradorPdf;
+use App\Services\MercadoLibre\Bot\FacturasDeLaCompra;
+use App\Services\MercadoLibre\Bot\GestionesMercadoLibre;
 use App\Services\MercadoLibre\ClienteMercadoLibre;
 use App\Services\MercadoLibre\RespuestaMercadoLibre;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -24,10 +29,40 @@ class EnvioRespuestaMercadoLibre
     /** Usuario "agente de mensajería" de ML para Argentina (documentación oficial, 30/11/2026). */
     public const AGENTE_MLA = '3037674934';
 
-    public function __construct(private readonly ClienteMercadoLibre $cliente) {}
+    /** Más que el peor caso de subir varias facturas con reintentos. */
+    private const CANDADO_SEGUNDOS = 180;
+
+    public function __construct(
+        private readonly ClienteMercadoLibre $cliente,
+        private readonly FacturasDeLaCompra $facturas,
+        private readonly GeneradorPdf $pdf,
+        private readonly GestionesMercadoLibre $gestiones,
+    ) {}
+
+    /**
+     * @param  bool  $adjuntarFactura  manda las facturas de la sugerencia; cuáles son lo decide siempre el
+     *                                 servidor (spec 127, FR-004)
+     * @return array{ok: bool, status: int, message?: string}
+     */
+    public function enviar(MercadoLibreConversacion $conversacion, string $texto, int $usuarioId, ?int $sugerenciaId = null, bool $adjuntarFactura = false): array
+    {
+        // El índice único frena el segundo registro, pero para entonces el mensaje ya salió dos veces:
+        // el candado se toma antes de hablar con Mercado Libre (FR-012).
+        $candado = Cache::lock("ml:responder:{$conversacion->id}", self::CANDADO_SEGUNDOS);
+
+        if (! $candado->get()) {
+            return ['ok' => false, 'status' => 409, 'message' => 'Ya se está enviando una respuesta en esta conversación.'];
+        }
+
+        try {
+            return $this->enviarConCandado($conversacion, $texto, $usuarioId, $sugerenciaId, $adjuntarFactura);
+        } finally {
+            $candado->release();
+        }
+    }
 
     /** @return array{ok: bool, status: int, message?: string} */
-    public function enviar(MercadoLibreConversacion $conversacion, string $texto, int $usuarioId, ?int $sugerenciaId = null): array
+    private function enviarConCandado(MercadoLibreConversacion $conversacion, string $texto, int $usuarioId, ?int $sugerenciaId, bool $adjuntarFactura): array
     {
         // reorder() es necesario: la relación mensajes() ya trae orderBy('enviado_en') ascendente
         // (spec 032) — encadenar latest() sin reorder() apila un segundo ORDER BY sobre la misma
@@ -39,27 +74,44 @@ class EnvioRespuestaMercadoLibre
             return ['ok' => false, 'status' => 422, 'message' => 'La conversación no tiene ningún mensaje del comprador para responder.'];
         }
 
-        if ($mensaje->respuestaExitosa()->exists()) {
-            return ['ok' => false, 'status' => 422, 'message' => 'Esta conversación ya fue respondida.'];
-        }
-
         // Spec 126 (R7): la sugerencia se audita si es de esta conversación y sigue vigente, aunque
         // no sea del último mensaje ("necesito factura" y media hora después "gracias").
         $sugerencia = $sugerenciaId
             ? $conversacion->sugerencias()->vigentes()->whereNotNull('texto_sugerido')->find($sugerenciaId)
             : null;
 
+        $posterior = (bool) $sugerencia?->esPosterior();
+
+        if ($posterior && ! $adjuntarFactura) {
+            return $this->rechazo('Esta sugerencia sólo sirve para mandar la factura.');
+        }
+
+        // Única excepción a "una respuesta por mensaje": mandar la factura que se prometió (FR-015).
+        if (! $posterior && $mensaje->respuestaExitosa()->exists()) {
+            return $this->rechazo('Esta conversación ya fue respondida.');
+        }
+
+        $adjuntos = [];
+
+        if ($adjuntarFactura) {
+            $subidos = $this->subirFacturas($conversacion, $sugerencia);
+            if (is_string($subidos)) {
+                return $this->rechazo($subidos);
+            }
+            $adjuntos = $subidos;
+        }
+
         $respuestaMl = $conversacion->tipo === 'pregunta'
             ? $this->cliente->enviar('mensajeria_responder_pregunta', 'POST', '/answers', [
                 'question_id' => (int) $mensaje->ml_id,
                 'text' => $texto,
             ])
-            : $this->enviarPostVenta($conversacion, $texto);
+            : $this->enviarPostVenta($conversacion, $texto, array_column($adjuntos, 'ml_adjunto_id'));
 
         $resultado = $respuestaMl->exito ? 'exito' : 'error';
 
         try {
-            DB::transaction(function () use ($mensaje, $texto, $usuarioId, $resultado, $respuestaMl, $conversacion, $sugerencia) {
+            DB::transaction(function () use ($mensaje, $texto, $usuarioId, $resultado, $respuestaMl, $conversacion, $sugerencia, $posterior, $adjuntos) {
                 MercadoLibreRespuestaEnviada::create([
                     'ml_mensaje_id' => $mensaje->id,
                     'texto_enviado' => $texto,
@@ -68,7 +120,14 @@ class EnvioRespuestaMercadoLibre
                     'resultado' => $resultado,
                     'error_mensaje' => $respuestaMl->exito ? null : $respuestaMl->mensajeError,
                     'ml_sugerencia_id' => $sugerencia?->id,
-                    'sugerencia_editada' => $sugerencia ? Str::squish($texto) !== Str::squish((string) $sugerencia->texto_sugerido) : null,
+                    // Sacarle la factura también es cambiarla.
+                    'sugerencia_editada' => $sugerencia
+                        ? Str::squish($texto) !== Str::squish((string) $sugerencia->texto_sugerido) || ($sugerencia->idsAdjuntos() !== [] && ! $adjuntos)
+                        : null,
+                    'posterior' => $posterior,
+                    'adjuntos' => $adjuntos
+                        ? array_map(fn ($a) => ['comprobante_id' => $a['comprobante_id'], 'ml_adjunto_id' => $a['ml_adjunto_id']], $adjuntos)
+                        : null,
                 ]);
 
                 if ($resultado === 'exito') {
@@ -87,9 +146,15 @@ class EnvioRespuestaMercadoLibre
                     MercadoLibreMensaje::firstOrCreate(['ml_id' => $mlIdRespuesta], [
                         'ml_conversacion_id' => $conversacion->id,
                         'origen' => 'negocio',
-                        'texto' => $texto,
+                        // La misma forma con la que se reciben los adjuntos (RecepcionMensajeMercadoLibre).
+                        'texto' => $texto.($adjuntos ? RecepcionMensajeMercadoLibre::LEYENDA_ADJUNTO : ''),
+                        'adjuntos' => $adjuntos ? array_column($adjuntos, 'archivo') : null,
                         'enviado_en' => $enviadoEn,
                     ]);
+
+                    if ($adjuntos) {
+                        $this->gestiones->facturaEnviada($conversacion, $usuarioId);
+                    }
 
                     $conversacion->update(['estado' => 'respondida', 'ultimo_mensaje_en' => $enviadoEn]);
                 }
@@ -107,6 +172,52 @@ class EnvioRespuestaMercadoLibre
         return ['ok' => true, 'status' => 200];
     }
 
+    /** @return array{ok: false, status: int, message: string} */
+    private function rechazo(string $mensaje): array
+    {
+        return ['ok' => false, 'status' => 422, 'message' => $mensaje];
+    }
+
+    /**
+     * Vuelve a comprobar que la factura corresponda (pudo tener una nota de crédito desde que se
+     * sugirió) y la sube. Si falla una, no se manda nada (FR-008, FR-009).
+     *
+     * @return list<array{comprobante_id: int, ml_adjunto_id: string, archivo: array<string, mixed>}>|string motivo del rechazo
+     */
+    private function subirFacturas(MercadoLibreConversacion $conversacion, ?MercadoLibreSugerencia $sugerencia): array|string
+    {
+        if (! $sugerencia || $sugerencia->idsAdjuntos() === []) {
+            return 'La sugerencia con la factura ya no está disponible. Volvé a abrir la conversación.';
+        }
+
+        $r = $this->facturas->para($conversacion);
+
+        if (! $r->ok() || $r->ids() !== $sugerencia->idsAdjuntos()) {
+            return 'No se envió: '.($r->texto ?? 'la factura de la venta cambió.');
+        }
+
+        $sitio = MercadoLibreCuenta::conectada()->value('site_id') ?: 'MLA';
+        $subidas = [];
+
+        foreach ($r->facturas as $factura) {
+            $pdf = $this->pdf->factura($factura->comprobantable);
+            $respuesta = $this->cliente->subirArchivo('mensajeria_subir_adjunto', "/messages/attachments?tag=post_sale&site_id={$sitio}", $pdf->nombreArchivo, $pdf->contenido);
+            $id = (string) ($respuesta->datos['id'] ?? '');
+
+            if ($respuesta->fallo() || $id === '') {
+                return 'No se pudo adjuntar la factura, no se envió nada: '.($respuesta->mensajeError ?? 'Mercado Libre no aceptó el archivo.');
+            }
+
+            $subidas[] = [
+                'comprobante_id' => $factura->id,
+                'ml_adjunto_id' => $id,
+                'archivo' => ['id' => $id, 'nombre' => $pdf->nombreArchivo, 'tipo' => 'application/pdf', 'tamano' => strlen($pdf->contenido), 'peligroso' => false],
+            ];
+        }
+
+        return $subidas;
+    }
+
     /**
      * `POST /messages/packs/{pack_id}/sellers/{seller_id}?tag=post_sale` (confirmado 02/08/2026
      * contra developers.mercadolibre.com.ar/es_ar/mensajeria-post-venta). `pack_id` puede ser el
@@ -117,8 +228,11 @@ class EnvioRespuestaMercadoLibre
      * puede ser NULL si la orden todavía no se sincronizó al CRM, lo que armaba
      * `/messages/packs//sellers/...` → 404 de ML; bug real detectado 02/08/2026).
      */
-    private function enviarPostVenta(MercadoLibreConversacion $conversacion, string $texto): RespuestaMercadoLibre
+    private function enviarPostVenta(MercadoLibreConversacion $conversacion, string $texto, array $adjuntos = []): RespuestaMercadoLibre
     {
+        // Sin adjuntos la clave no se manda: Mercado Libre pide sacarla.
+        $extra = $adjuntos ? ['attachments' => $adjuntos] : [];
+
         $packId = (string) ($conversacion->pack_id_ml ?? '');
         $sellerId = (string) (MercadoLibreCuenta::conectada()->value('ml_user_id') ?? '');
 
@@ -136,13 +250,13 @@ class EnvioRespuestaMercadoLibre
                 'from' => ['user_id' => $sellerId],
                 'to' => ['user_id' => self::AGENTE_MLA],
                 'text' => $texto,
-            ]);
+            ] + $extra);
         }
 
         return $this->cliente->enviar('mensajeria_responder_post_venta', 'POST', "/messages/packs/{$packId}/sellers/{$sellerId}?tag=post_sale", [
             'from' => ['user_id' => $sellerId],
             'to' => ['user_id' => $conversacion->comprador_ml_id],
             'text' => $texto,
-        ]);
+        ] + $extra);
     }
 }

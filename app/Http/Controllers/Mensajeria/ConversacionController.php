@@ -9,8 +9,11 @@ use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreGestion;
 use App\Models\Integraciones\MercadoLibreMensaje;
 use App\Models\Integraciones\MercadoLibreSugerencia;
+use App\Services\MercadoLibre\Bot\FacturasDeLaCompra;
+use App\Services\MercadoLibre\Bot\SugerenciasDeFactura;
 use App\Services\MercadoLibre\Mensajeria\ContextoConversacion;
 use App\Services\MercadoLibre\Mensajeria\EnvioRespuestaMercadoLibre;
+use App\Services\MercadoLibre\Mensajeria\RelectorConversaciones;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -28,6 +31,8 @@ class ConversacionController extends Controller
     public function __construct(
         private readonly EnvioRespuestaMercadoLibre $envio,
         private readonly ContextoConversacion $contexto,
+        private readonly FacturasDeLaCompra $facturas,
+        private readonly SugerenciasDeFactura $posteriores,
     ) {}
 
     public function index()
@@ -42,6 +47,8 @@ class ConversacionController extends Controller
     public function datatable(Request $request): JsonResponse
     {
         $query = MercadoLibreConversacion::query()
+            // Spec 127: la factura prometida ya está lista para enviar.
+            ->when(MercadoLibreBotConfiguracion::actual()->activo, fn ($q) => $q->withExists(['sugerencias as factura_lista' => fn ($s) => $s->vigentes()->where('origen', MercadoLibreSugerencia::DE_FACTURA)]))
             ->with(['publicacionProducto.producto:id,nombre', 'orden:id,ml_order_id', 'gestionesAbiertas'])
             // Spec 126 (FR-018): con algo pendiente de hacer, esté o no contestada.
             ->when($request->boolean('gestion'), fn ($q) => $q->whereHas('gestionesAbiertas'))
@@ -85,17 +92,22 @@ class ConversacionController extends Controller
 
         $bot = (bool) MercadoLibreBotConfiguracion::actual()->activo && $conversacion->tipo === 'post_venta';
 
+        $sugerencias = $bot ? $conversacion->sugerencias()->vigentes()->orderByDesc('id')->get() : collect();
+        // Qué factura corresponde ahora: una sola vez, y sólo si alguna la necesita.
+        $facturas = $sugerencias->contains(fn (MercadoLibreSugerencia $s) => $s->idsAdjuntos() !== [])
+            ? $this->facturas->para($conversacion) : null;
+
         return response()->json(['ok' => true, 'conversacion' => array_merge($conversacion->toArray(), [
-            'sugerencias' => $bot
-                ? $conversacion->sugerencias()->vigentes()->orderByDesc('id')->get()
-                    ->map(fn (MercadoLibreSugerencia $s) => $s->paraPantalla())->all()
-                : [],
+            'mensajes' => $conversacion->mensajes->map(fn (MercadoLibreMensaje $m) => [
+                'archivos' => $m->archivosParaPantalla(),
+            ] + $m->makeHidden('adjuntos')->toArray())->all(),
+            'sugerencias' => $sugerencias->map(fn (MercadoLibreSugerencia $s) => $s->paraPantalla($facturas))->all(),
             // También con el bot apagado: lo pendiente hay que hacerlo igual (FR-026).
             'gestiones' => $conversacion->gestiones()->with('cerradaPor:id,name')
                 ->where(fn ($q) => $q->where('estado', MercadoLibreGestion::ABIERTA)
                     ->orWhere(fn ($w) => $w->where('estado', MercadoLibreGestion::RESUELTA)->where('cerrada_en', '>=', now()->subDays(30))))
                 ->orderBy('estado')->orderByDesc('id')->get()
-                ->map(fn (MercadoLibreGestion $g) => $g->paraPantalla())->all(),
+                ->map(fn (MercadoLibreGestion $g) => $g->paraPantalla() + ['aviso' => $this->posteriores->motivo($g)])->all(),
         ])]);
     }
 
@@ -162,6 +174,15 @@ class ConversacionController extends Controller
         ]);
     }
 
+    /**
+     * Trae lo contestado desde Mercado Libre, que ML no avisa. Va aparte de las novedades para que una
+     * demora de ML no frene la pantalla.
+     */
+    public function releer(Request $request, RelectorConversaciones $relector): JsonResponse
+    {
+        return response()->json(['ok' => true, 'nuevos' => $relector->desdePantalla($request->integer('conversacion') ?: null)]);
+    }
+
     public function responder(EnviarRespuestaMercadoLibreRequest $request, MercadoLibreConversacion $conversacion): JsonResponse
     {
         $resultado = $this->envio->enviar(
@@ -169,6 +190,7 @@ class ConversacionController extends Controller
             $request->validated('texto'),
             $request->user()->id,
             $request->validated('sugerencia_id'),
+            $request->boolean('adjuntar_factura'),
         );
 
         return response()->json($resultado, $resultado['status']);

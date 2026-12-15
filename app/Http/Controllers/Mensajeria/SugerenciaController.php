@@ -4,12 +4,16 @@ namespace App\Http\Controllers\Mensajeria;
 
 use App\Http\Controllers\Controller;
 use App\Jobs\EvaluarTandaMercadoLibre;
+use App\Models\ComprobanteFiscal;
 use App\Models\Integraciones\MercadoLibreBotConfiguracion;
 use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreSugerencia;
+use App\Models\Venta;
+use App\Services\Documentos\GeneradorPdf;
 use App\Services\MercadoLibre\Bot\GestionesMercadoLibre;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
 /** Pedir una sugerencia a mano y descartar una que no corresponde (spec 126, US3). */
@@ -43,6 +47,19 @@ class SugerenciaController extends Controller
         }
 
         return response()->json(['ok' => true], 202);
+    }
+
+    /** La factura que lleva la sugerencia, en el visor (spec 127). Sólo las suyas: no es una puerta a otras ventas. */
+    public function factura(MercadoLibreSugerencia $sugerencia, ComprobanteFiscal $comprobante, GeneradorPdf $pdf): Response
+    {
+        abort_unless(in_array($comprobante->id, $sugerencia->idsAdjuntos(), true) && $comprobante->comprobantable instanceof Venta, 404);
+
+        $factura = $pdf->factura($comprobante->comprobantable);
+
+        return response($factura->contenido, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$factura->nombreArchivo.'"',
+        ]);
     }
 
     /** "No corresponde": cuenta como error del bot y cierra la gestión que esa sugerencia creó. */

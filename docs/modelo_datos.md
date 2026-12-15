@@ -1868,9 +1868,9 @@ esa tabla copió su valor acá.
 >   resuelve por la orden o el pack de ML, porque puede crearse después del mensaje.
 > - `ml_bot_configuracion.instrucciones_tono` queda sin uso.
 
-> **Spec 127 (factura adjunta — especificada, sin implementar)**. Sin tablas nuevas.
+> **Spec 127 (factura adjunta — implementada 15/12/2026)**. Sin tablas nuevas.
 > - `ml_sugerencias`: `origen` (`mensaje`/`factura_posterior`) y `adjuntos` (json, ids de `comprobantes_fiscales`).
-> - `ml_mensajes`: `adjuntos` (json: id en ML, nombre, tipo, tamaño; no el archivo).
+> - `ml_mensajes`: `adjuntos` (json: id en ML, nombre, tipo, tamaño, peligroso; no el archivo).
 > - `ml_respuestas_enviadas`: `posterior` (boolean) y `adjuntos` (json, comprobante e id del anexo en ML). El índice
 >   único de "una respuesta exitosa por mensaje" deja de contar las posteriores.
 

@@ -28,12 +28,13 @@ Servicio único `FacturasDeLaCompra::para(conversacion)`, que devuelve las factu
 - Nota de crédito: `notasCreditoDebito` con `tipo = credito`.
 - Letra: sobre los mensajes del comprador, normalizados (minúsculas, sin acentos), del más nuevo al más viejo, la
   primera que aparezca. `factura|fac|fc` + `tipo` opcional + `a|b|c` entre comillas o no. La **A** suelta sólo
-  cuenta si le sigue fin de texto, puntuación o una de: por, cuit, con, para, y, gracias, a nombre. "factura a
+  no cuenta si le sigue nombre, mi, el, la, un, este, tu, otro… (es preposición). Si nombra dos letras, no coincide. "factura a
   nombre de", "factura a mi mail", "factura a la empresa" no cuentan; "factura A a nombre de" sí.
 - CUIT: 11 dígitos con o sin separadores, con dígito verificador válido (`App\Rules\CuitValido`), para no confundir
   números de orden. Coincide si es el documento del cliente o si sus 8 dígitos del medio son su DNI.
 - Está mal: palabra de corrección (mal, incorrecta, equivocada, corregir, cambiar, rehacer, modificar, error)
-  **en la última tanda** y en una frase con "factura". Sólo vale contra facturas aprobadas **antes** de ese mensaje: la
+  en una frase con "factura", en **cualquier** mensaje del comprador (al implementar se amplió: con sólo la última
+  tanda, un "gracias" posterior volvía a habilitar la factura mala). Sólo vale contra facturas aprobadas **antes** de ese mensaje: la
   corregida sí se puede mandar.
 
 Errar hacia "no coincide" sólo cuesta no adjuntar. Las palabras viven en `config/bot_mensajeria.php`.

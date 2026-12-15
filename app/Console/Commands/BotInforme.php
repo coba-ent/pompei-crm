@@ -44,7 +44,9 @@ class BotInforme extends Command
         }
 
         $r = $informe->armar($desde->startOfDay()->utc(), $hasta->endOfDay()->utc(), $caso);
-        $nombre = fn (?string $c) => $casos[$c]['nombre'] ?? ['queja' => 'Queja seria', 'otro' => 'Otro'][$c] ?? (string) $c;
+        $nombre = fn (?string $c) => str_ends_with((string) $c, InformeSugerencias::CON_FACTURA)
+            ? $casos[substr($c, 0, -strlen(InformeSugerencias::CON_FACTURA))]['nombre'].' (con factura)'
+            : $casos[$c]['nombre'] ?? ['queja' => 'Queja seria', 'otro' => 'Otro'][$c] ?? (string) $c;
 
         $this->info('Bot de ML — sugerencias del '.$desde->format('d/m/Y').' al '.$hasta->format('d/m/Y'));
 
@@ -67,6 +69,10 @@ class BotInforme extends Command
             ? ' ('.implode(', ', array_map(fn ($c, $n) => $nombre($c)." {$n}", array_keys($r['persona']), $r['persona'])).')' : ''));
         $this->line("Sin acción: {$r['sin_accion']} · Errores: {$r['errores']} · Pedidas a mano: {$r['a_mano']} (no cuentan)"
             .' · Costo IA: USD '.number_format($r['costo_usd'], 4, ',', ''));
+
+        if ($p = $r['posteriores']) {
+            $this->line('Facturas aprobadas después del pedido: '.$p['total'].' ('.implode(', ', array_map(fn ($e, $n) => "{$e} {$n}", array_keys(array_slice($p, 1)), array_slice($p, 1))).'). No cuentan para el criterio.');
+        }
 
         $k = config('bot_mensajeria.criterio_automatico');
         $this->line("\"Listo\" = {$k['min_enviadas']} o más enviadas, ".($k['min_sin_cambios'] * 100).' % o más sin cambios y 0 descartadas. Las "sin usar" hay que revisarlas (--detalle).');

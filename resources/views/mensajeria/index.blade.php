@@ -79,6 +79,8 @@
 
                             @can('mensajeria.responder')
                                 <form id="form-responder-mensajeria" class="mensajeria-form-responder">
+                                    {{-- Spec 127: facturas que van a salir con el mensaje. --}}
+                                    <div id="mensajeria-adjuntos-respuesta" class="mensajeria-facturas d-none"></div>
                                     <div class="mensajeria-input-pill">
                                         <textarea id="mensajeria-texto-respuesta" class="form-control" rows="1"
                                             placeholder="Escribí tu respuesta..." maxlength="2000" required></textarea>
@@ -86,7 +88,10 @@
                                             <i class="fas fa-paper-plane"></i>
                                         </button>
                                     </div>
-                                    <small class="mensajeria-contador-caracteres">0 / 2000</small>
+                                    <div class="mensajeria-pie-respuesta">
+                                        <small id="mensajeria-enviando" class="d-none" role="status">Enviando…</small>
+                                        <small class="mensajeria-contador-caracteres">0 / 2000</small>
+                                    </div>
                                 </form>
                             @else
                                 <div class="mensajeria-solo-lectura">
@@ -110,6 +115,19 @@
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
     </div>
     <div class="offcanvas-body" id="mensajeria-contexto-cuerpo"></div>
+</div>
+
+{{-- Spec 127: foto de un mensaje, agrandada. --}}
+<div class="modal fade" id="modal-mensajeria-imagen" tabindex="-1" aria-labelledby="mensajeria-imagen-titulo" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title text-truncate" id="mensajeria-imagen-titulo"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body text-center"><img id="mensajeria-imagen-grande" alt="" class="mensajeria-imagen-grande"></div>
+        </div>
+    </div>
 </div>
 
 <style>
@@ -414,6 +432,28 @@
         font-size: 0.72rem;
     }
 
+    .mensajeria-pie-respuesta { display: flex; justify-content: space-between; gap: 0.75rem; }
+    .mensajeria-pie-respuesta .mensajeria-contador-caracteres { margin-left: auto; }
+    #mensajeria-enviando { color: var(--msj-sug-titulo); font-weight: 600; font-size: 0.78rem; margin-top: 0.25rem; }
+
+    /* Spec 127: factura adjunta y archivos del chat. */
+    .mensajeria-facturas { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0; }
+    #mensajeria-adjuntos-respuesta { margin-top: 0; }
+    .mensajeria-factura { display: inline-flex; align-items: stretch; border: 1px solid #b3261e; border-radius: 0.5rem; overflow: hidden; background: #fff; }
+    .mensajeria-factura button { border: 0; background: transparent; color: #a11a13; font-size: 0.8125rem; font-weight: 600; padding: 0.3rem 0.65rem; }
+    .mensajeria-factura button:hover, .mensajeria-factura button:focus-visible { background: #a11a13; color: #fff; }
+    .mensajeria-factura-quitar { border-left: 1px solid #b3261e !important; }
+    .mensajeria-sugerencia-aviso, .mensajeria-archivo-aviso { margin-top: 0.5rem; padding: 0.4rem 0.65rem; border-radius: 0.4rem; background: #fff0c7; border: 1px solid #f0a500; color: #5c3d00; font-size: 0.8125rem; }
+    .mensajeria-gestion-aviso { margin-top: 0.25rem; font-weight: 600; }
+    .mensajeria-badge-factura { background: #0a6b4f; color: #fff; font-weight: 600; font-size: 0.7rem; }
+    .mensajeria-archivo-imagen { display: block; border: 1px solid var(--msj-borde); border-radius: 0.6rem; padding: 0; margin-top: 0.3rem; overflow: hidden; background: var(--msj-superficie); width: 14rem; max-width: 100%; height: 10rem; cursor: zoom-in; }
+    .mensajeria-archivo-imagen img { width: 100%; height: 100%; object-fit: cover; }
+    .mensajeria-archivo { display: flex; align-items: center; max-width: 100%; margin-top: 0.3rem; padding: 0.5rem 0.75rem; border: 1px solid #6f7f93; border-radius: 0.6rem; background: var(--msj-superficie); color: var(--msj-texto); font-size: 0.8125rem; text-align: left; }
+    .mensajeria-archivo span { word-break: break-word; }
+    .mensajeria-archivo:hover, .mensajeria-archivo:focus-visible { border-color: var(--msj-celeste); box-shadow: 0 0 0 2px rgba(40, 172, 227, 0.3); }
+    .es-negocio .mensajeria-archivo, .es-negocio .mensajeria-archivo-imagen { margin-left: auto; }
+    .mensajeria-imagen-grande { max-width: 100%; max-height: 75vh; }
+
     .mensajeria-solo-lectura {
         flex: 0 0 auto;
         padding: 0.85rem 1.25rem;
@@ -524,12 +564,14 @@
         rutas: {
             datatable: @json(route('mensajeria.datatable')),
             actualizaciones: @json(route('mensajeria.actualizaciones')),
+            releer: @json(route('mensajeria.releer')),
             show: @json(url('mensajeria')),
             responder: @json(url('mensajeria')),
             sugerencia: @json(url('mensajeria')),
             descartar: @json(url('mensajeria/sugerencias')),
             gestiones: @json(url('mensajeria/gestiones')),
         },
+        leyendaAdjunto: @json(trim(\App\Services\MercadoLibre\Mensajeria\RecepcionMensajeMercadoLibre::LEYENDA_ADJUNTO)),
         puedeResponder: @json(auth()->user()->tienePermiso('mensajeria.responder')),
     };
 </script>

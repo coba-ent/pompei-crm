@@ -197,12 +197,13 @@ class RecepcionMensajeMercadoLibre
             $this->completarDatosDeOrden($conversacion);
 
             $texto = is_array($mensaje['text'] ?? null) ? (string) ($mensaje['text']['plain'] ?? '') : (string) ($mensaje['text'] ?? '');
+            $adjuntos = self::adjuntos($mensaje);
             if (! empty($mensaje['message_attachments']) || ! empty($mensaje['attachments'])) {
                 $texto .= self::LEYENDA_ADJUNTO;
             }
             $fecha = $mensaje['message_date']['created'] ?? $mensaje['date_created'] ?? $mensaje['date'] ?? null;
 
-            $creado = $this->crearMensaje($conversacion, $mlId, $esNegocio ? 'negocio' : 'comprador', $texto, $fecha);
+            $creado = $this->crearMensaje($conversacion, $mlId, $esNegocio ? 'negocio' : 'comprador', $texto, $fecha, $adjuntos);
 
             if ($creado) {
                 $creados[] = $creado;
@@ -291,10 +292,42 @@ class RecepcionMensajeMercadoLibre
         return isset($mensaje['resource_id']) ? (string) $mensaje['resource_id'] : null;
     }
 
-    /** Crea el mensaje si no existe; no toca la conversación (el estado se recalcula al final). */
-    private function crearMensaje(MercadoLibreConversacion $conversacion, string $mlId, string $origen, string $texto, ?string $fecha): ?MercadoLibreMensaje
+    /**
+     * Datos de los adjuntos de un mensaje crudo de ML (spec 127, R10): `filename` es el id con el que
+     * se pide el archivo. Sin él no hay nada que mostrar.
+     *
+     * @return list<array<string, mixed>>|null
+     */
+    private static function adjuntos(array $mensaje): ?array
     {
-        if (MercadoLibreMensaje::where('ml_id', $mlId)->exists()) {
+        $crudos = ($mensaje['message_attachments'] ?? null) ?: ($mensaje['attachments'] ?? null);
+        $adjuntos = [];
+
+        foreach (is_array($crudos) ? $crudos : [] as $a) {
+            if (! is_array($a) || empty($a['filename'])) {
+                continue;
+            }
+            $adjuntos[] = [
+                'id' => (string) $a['filename'],
+                'nombre' => mb_substr((string) ($a['original_filename'] ?? $a['filename']), 0, 200),
+                'tipo' => (string) ($a['type'] ?? ''),
+                'tamano' => (int) ($a['size'] ?? 0),
+                'peligroso' => (bool) ($a['potential_security_threat'] ?? false),
+            ];
+        }
+
+        return $adjuntos ?: null;
+    }
+
+    /** Crea el mensaje si no existe; no toca la conversación (el estado se recalcula al final). */
+    private function crearMensaje(MercadoLibreConversacion $conversacion, string $mlId, string $origen, string $texto, ?string $fecha, ?array $adjuntos = null): ?MercadoLibreMensaje
+    {
+        if ($existente = MercadoLibreMensaje::where('ml_id', $mlId)->first()) {
+            // Guardado antes de la spec 127: al reimportar se completan sus adjuntos (FR-028).
+            if ($adjuntos && ! $existente->adjuntos) {
+                $existente->update(['adjuntos' => $adjuntos]);
+            }
+
             return null; // Ya registrado (reintento o re-notificación) — FR-004.
         }
 
@@ -308,6 +341,7 @@ class RecepcionMensajeMercadoLibre
                 'ml_id' => $mlId,
                 'origen' => $origen,
                 'texto' => $texto,
+                'adjuntos' => $adjuntos,
                 'enviado_en' => $fecha ? Carbon::parse($fecha)->utc() : now(),
             ]);
         } catch (QueryException $e) {

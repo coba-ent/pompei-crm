@@ -124,4 +124,17 @@ class ContextoRealTest extends TestCase
         $s->update(['descartada_en' => now()]);
         $this->assertFalse($this->armar()['contexto']->derivada);
     }
+
+    /** Spec 127: la respuesta del bot con factura se guarda con la leyenda del adjunto. */
+    public function test_la_respuesta_del_bot_con_adjunto_no_cuenta_como_de_una_persona(): void
+    {
+        $this->prepararBot();
+        $this->mensaje('necesito factura', fecha: '2026-12-15 14:00');
+        $this->contestarCon($this->evaluar(), fecha: '2026-12-15 14:05');
+        $enviado = MercadoLibreMensaje::where('origen', 'negocio')->sole();
+        $enviado->update(['texto' => $enviado->texto.' [Adjunto: ver en Mercado Libre]']);
+        $this->mensaje('gracias, cuando llega?', fecha: '2026-12-15 14:40');
+
+        $this->assertFalse($this->armar()['contexto']->humanoReciente);
+    }
 }

@@ -102,7 +102,8 @@ class ContextoReal
             ->map(fn ($t) => Str::squish((string) $t))
             ->all();
 
-        return $recientes->contains(fn ($m) => ! in_array(Str::squish((string) $m->texto), $delBot, true));
+        // mensaje() le saca la leyenda del adjunto: una factura mandada desde la sugerencia la lleva.
+        return $recientes->contains(fn ($m) => ! in_array(Str::squish($this->mensaje($m)->texto), $delBot, true));
     }
 
     /** @return list<string> */

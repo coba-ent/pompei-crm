@@ -121,4 +121,22 @@ class BotInformeTest extends TestCase
         $this->artisan('mensajeria:bot-informe', ['--desde' => '2026-12-01', '--hasta' => '2026-12-14'])
             ->expectsOutput('No hay sugerencias en este período.')->assertSuccessful();
     }
+
+    public function test_separa_con_factura_y_las_posteriores_no_cuentan(): void
+    {
+        $this->varias('sin_cambios', 15);
+        $this->sugerencia('con_cambios', ['adjuntos' => [1]]);
+        $this->sugerencia('descartada', ['adjuntos' => [2], 'origen' => 'factura_posterior']);
+        $this->sugerencia('pendiente', ['adjuntos' => [3], 'origen' => 'factura_posterior']);
+
+        $r = $this->informe();
+        $this->assertSame([15, 1], [$r['casos']['factura']['total'], $r['casos']['factura'.InformeSugerencias::CON_FACTURA]['total']]);
+        $this->assertNull($r['casos']['factura']['falta']);
+        $this->assertEquals(['total' => 2, 'descartadas' => 1, 'sin enviar' => 1], $r['posteriores']);
+
+        Artisan::call('mensajeria:bot-informe');
+        $salida = Artisan::output();
+        $this->assertStringContainsString('(con factura)', $salida);
+        $this->assertStringContainsString('Facturas aprobadas después del pedido: 2 (descartadas 1, sin enviar 1)', $salida);
+    }
 }

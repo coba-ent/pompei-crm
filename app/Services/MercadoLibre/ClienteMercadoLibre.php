@@ -31,6 +31,9 @@ class ClienteMercadoLibre
 
     private const MAX_INTENTOS_TRANSITORIOS = 3;
 
+    /** Lecturas que se repiten cada pocos segundos: sólo se registran si fallan. */
+    private const SIN_REGISTRO_SI_SALE_BIEN = ['mensajeria_relectura'];
+
     public function obtener(string $operacion, string $endpoint, array $opciones = []): RespuestaMercadoLibre
     {
         return $this->peticion($operacion, 'GET', $endpoint, $opciones);
@@ -42,9 +45,25 @@ class ClienteMercadoLibre
     }
 
     /**
-     * @param  array  $opciones  Query params (GET) o cuerpo JSON (otros métodos).
+     * Sube un archivo por `multipart/form-data` (spec 127). El contenido nunca llega al historial.
+     * El nombre no puede tener barras (lo rechaza Mercado Libre).
      */
-    public function peticion(string $operacion, string $metodo, string $endpoint, array $opciones = []): RespuestaMercadoLibre
+    public function subirArchivo(string $operacion, string $endpoint, string $nombre, string $contenido, string $tipo = 'application/pdf'): RespuestaMercadoLibre
+    {
+        return $this->peticion($operacion, 'POST', $endpoint, [], ['name' => 'file', 'contents' => $contenido, 'filename' => $nombre, 'headers' => ['Content-Type' => $tipo]]);
+    }
+
+    /** Baja un archivo: el cuerpo viene en `contenido`, no en `datos` (spec 127). */
+    public function descargarArchivo(string $operacion, string $endpoint, array $query = []): RespuestaMercadoLibre
+    {
+        return $this->peticion($operacion, 'GET', $endpoint, $query, descarga: true);
+    }
+
+    /**
+     * @param  array  $opciones  Query params (GET) o cuerpo JSON (otros métodos).
+     * @param  array|null  $archivo  parte multipart a subir en lugar del JSON
+     */
+    public function peticion(string $operacion, string $metodo, string $endpoint, array $opciones = [], ?array $archivo = null, bool $descarga = false): RespuestaMercadoLibre
     {
         // `encabezados` viaja aparte del cuerpo: lo necesita el control de concurrencia
         // de user-products (`x-version`), que va en header y no en el JSON.
@@ -74,7 +93,7 @@ class ClienteMercadoLibre
             return $this->registrarError($operacion, $metodo, $endpoint, $sentido, null, $e->getMessage());
         }
 
-        return $this->ejecutarConReintentos($operacion, $metodo, $endpoint, $sentido, $opciones, $cuenta, renovadoYa: false, encabezados: $encabezados);
+        return $this->ejecutarConReintentos($operacion, $metodo, $endpoint, $sentido, $opciones, $cuenta, renovadoYa: false, encabezados: $encabezados, archivo: $archivo, descarga: $descarga);
     }
 
     private function ejecutarConReintentos(
@@ -86,6 +105,8 @@ class ClienteMercadoLibre
         MercadoLibreCuenta $cuenta,
         bool $renovadoYa,
         array $encabezados = [],
+        ?array $archivo = null,
+        bool $descarga = false,
     ): RespuestaMercadoLibre {
         $intentosTransitorios = 0;
 
@@ -93,11 +114,14 @@ class ClienteMercadoLibre
             $inicio = microtime(true);
 
             try {
-                $respuestaHttp = Http::timeout(30)->connectTimeout(10)
+                $pedido = Http::timeout(30)->connectTimeout(10)
                     ->withToken($cuenta->access_token)
-                    ->withHeaders($encabezados)
-                    ->acceptJson()
-                    ->send($metodo, self::API_BASE.$endpoint, $metodo === 'GET' ? ['query' => $opciones] : ['json' => $opciones]);
+                    ->withHeaders($encabezados);
+                $descarga ? $pedido->accept('*/*') : $pedido->acceptJson();
+
+                $respuestaHttp = $archivo !== null
+                    ? $pedido->asMultipart()->send($metodo, self::API_BASE.$endpoint, ['multipart' => [$archivo]])
+                    : $pedido->send($metodo, self::API_BASE.$endpoint, $metodo === 'GET' ? ['query' => $opciones] : ['json' => $opciones]);
             } catch (ConnectionException $e) {
                 $intentosTransitorios++;
 
@@ -116,7 +140,9 @@ class ClienteMercadoLibre
             if ($respuestaHttp->successful()) {
                 $this->registrarExito($operacion, $metodo, $endpoint, $sentido, $codigo, $duracionMs);
 
-                return RespuestaMercadoLibre::ok($respuestaHttp->json() ?? [], $codigo, $respuestaHttp->headers());
+                return $descarga
+                    ? RespuestaMercadoLibre::ok([], $codigo, $respuestaHttp->headers(), $respuestaHttp->body())
+                    : RespuestaMercadoLibre::ok($respuestaHttp->json() ?? [], $codigo, $respuestaHttp->headers());
             }
 
             if ($codigo === 401 && ! $renovadoYa) {
@@ -126,7 +152,7 @@ class ClienteMercadoLibre
                     return $this->registrarError($operacion, $metodo, $endpoint, $sentido, $codigo, $e->getMessage(), $duracionMs);
                 }
 
-                return $this->ejecutarConReintentos($operacion, $metodo, $endpoint, $sentido, $opciones, $cuenta, renovadoYa: true, encabezados: $encabezados);
+                return $this->ejecutarConReintentos($operacion, $metodo, $endpoint, $sentido, $opciones, $cuenta, renovadoYa: true, encabezados: $encabezados, archivo: $archivo, descarga: $descarga);
             }
 
             if ($codigo === 401) {
@@ -324,7 +350,9 @@ class ClienteMercadoLibre
 
     private function registrarExito(string $operacion, string $metodo, string $endpoint, string $sentido, int $codigo, int $duracionMs): void
     {
-        $this->registrarLog($operacion, $metodo, $endpoint, $sentido, 'exito', $codigo, $duracionMs);
+        if (! in_array($operacion, self::SIN_REGISTRO_SI_SALE_BIEN, true)) {
+            $this->registrarLog($operacion, $metodo, $endpoint, $sentido, 'exito', $codigo, $duracionMs);
+        }
     }
 
     private function registrarError(string $operacion, string $metodo, string $endpoint, string $sentido, ?int $codigo, string $mensaje, ?int $duracionMs = null): RespuestaMercadoLibre

@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-15
 
-**Status**: Lista para implementar
+**Status**: Implementada y publicada (15/12/2026)
 
 **Input**: User description: "si identifica que pidió una factura, automáticamente el mensaje sea: hola, acá
 te enviamos la factura correspondiente a tu compra de Mercado Libre […] y te aparezca en la sugerencia el

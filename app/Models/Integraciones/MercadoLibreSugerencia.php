@@ -3,6 +3,7 @@
 namespace App\Models\Integraciones;
 
 use App\Models\User;
+use App\Services\MercadoLibre\Bot\ResultadoFacturas;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,8 +28,13 @@ class MercadoLibreSugerencia extends Model
 
     protected $table = 'ml_sugerencias';
 
+    public const DE_MENSAJE = 'mensaje';
+
+    /** Nace cuando la factura pedida se aprueba después de haber contestado (spec 127). */
+    public const DE_FACTURA = 'factura_posterior';
+
     protected $fillable = [
-        'ml_conversacion_id', 'ml_mensaje_id', 'texto_sugerido', 'estado', 'error_mensaje', 'generada_en',
+        'ml_conversacion_id', 'ml_mensaje_id', 'origen', 'texto_sugerido', 'adjuntos', 'estado', 'error_mensaje', 'generada_en',
         'modo', 'caso', 'motivo', 'aviso', 'confianza', 'modelo', 'costo_usd', 'deriva', 'pedida_por',
         'reemplazada_en', 'descartada_en', 'descartada_por',
     ];
@@ -40,6 +46,7 @@ class MercadoLibreSugerencia extends Model
         'confianza' => 'float',
         'costo_usd' => 'float',
         'deriva' => 'boolean',
+        'adjuntos' => 'array', // ids de comprobantes_fiscales (spec 127)
     ];
 
     protected static function booted(): void
@@ -64,14 +71,24 @@ class MercadoLibreSugerencia extends Model
         return $this->hasOne(MercadoLibreRespuestaEnviada::class, 'ml_sugerencia_id')->where('resultado', 'exito');
     }
 
-    /** A la vista en la bandeja: sin descartar ni reemplazar y sin respuesta posterior del negocio. */
+    /**
+     * A la vista en la bandeja: sin descartar ni reemplazar y sin respuesta posterior del negocio. La
+     * que trae una factura aprobada después nace ya contestada: vale hasta enviarla o cerrar la gestión.
+     */
     public function scopeVigentes(Builder $query): Builder
     {
         return $query
             ->whereNull('ml_sugerencias.reemplazada_en')
             ->whereNull('ml_sugerencias.descartada_en')
             ->where('ml_sugerencias.estado', '!=', self::SIN_ACCION)
-            ->whereNotExists(fn ($q) => self::respuestaPosterior($q));
+            ->where(fn (Builder $w) => $w
+                ->where(fn (Builder $m) => $m->where('ml_sugerencias.origen', self::DE_MENSAJE)
+                    ->whereNotExists(fn ($q) => self::respuestaPosterior($q)))
+                ->orWhere(fn (Builder $f) => $f->where('ml_sugerencias.origen', self::DE_FACTURA)
+                    ->whereDoesntHave('respuesta')
+                    ->whereExists(fn ($q) => $q->selectRaw('1')->from('ml_gestiones as g')
+                        ->whereColumn('g.ml_conversacion_id', 'ml_sugerencias.ml_conversacion_id')
+                        ->where('g.tipo', 'factura')->where('g.estado', MercadoLibreGestion::ABIERTA))));
     }
 
     /** Subconsulta: mensaje del negocio posterior al mensaje de la sugerencia. */
@@ -93,10 +110,31 @@ class MercadoLibreSugerencia extends Model
             && $this->created_at?->lt(now()->subSeconds((int) config('bot_mensajeria.sugerencia_vencida_segundos', 120)));
     }
 
-    /** Forma que espera la bandeja (contracts/bandeja-bot.md). @return array<string, mixed> */
-    public function paraPantalla(): array
+    public function esPosterior(): bool
+    {
+        return $this->origen === self::DE_FACTURA;
+    }
+
+    /** @return list<int> ids de comprobantes que lleva adjuntos, ordenados */
+    public function idsAdjuntos(): array
+    {
+        $ids = array_map('intval', (array) $this->adjuntos);
+        sort($ids);
+
+        return $ids;
+    }
+
+    /**
+     * Forma que espera la bandeja (contracts/bandeja-bot.md y factura-adjunta.md).
+     *
+     * @param  ResultadoFacturas|null  $facturas  lo que corresponde mandar AHORA: si cambió, no se ofrece
+     * @return array<string, mixed>
+     */
+    public function paraPantalla(?ResultadoFacturas $facturas = null): array
     {
         $vencida = $this->vencida();
+        $lleva = $this->idsAdjuntos();
+        $sigue = $lleva !== [] && $facturas?->ok() && $facturas->ids() === $lleva;
 
         return [
             'id' => $this->id,
@@ -104,7 +142,20 @@ class MercadoLibreSugerencia extends Model
             'estado' => $vencida ? self::ERROR : $this->estado,
             'caso' => $this->caso,
             'caso_nombre' => $this->caso ? config("bot_mensajeria.casos.{$this->caso}.nombre") : null,
+            'origen' => $this->origen ?? self::DE_MENSAJE,
             'texto' => $this->texto_sugerido,
+            'adjuntos' => $sigue ? array_map(fn ($f) => [
+                'id' => $f->id,
+                'etiqueta' => "Factura {$f->tipo_comprobante} {$f->numero}",
+                'url' => route('mensajeria.sugerencias.factura', [$this->id, $f->id], false),
+            ], $facturas->facturas) : [],
+            // Estaba la factura y dejó de corresponder: se explica y la pantalla no deja usarla.
+            'factura_invalida' => $lleva !== [] && ! $sigue,
+            'aviso' => match (true) {
+                $this->estado !== self::LISTA => null,
+                $lleva !== [] && ! $sigue => $facturas?->texto ?? 'La factura de la venta cambió: pedí la sugerencia de nuevo.',
+                default => $this->aviso,
+            },
             'motivo' => $this->estado === self::PERSONA ? $this->aviso : null,
             'error' => $vencida ? 'La sugerencia tardó demasiado.' : $this->error_mensaje,
             'pedida_a_mano' => $this->pedida_por !== null,

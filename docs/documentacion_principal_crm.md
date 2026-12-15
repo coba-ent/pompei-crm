@@ -3639,6 +3639,15 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     aparte (si falla, se avisa en esa sección). Si la orden no tiene venta, los datos de la orden de ML;
     si no está sincronizada, se avisa. En preguntas: producto vinculado (precio, stock, código),
     publicación (link, precio publicado, tipo, logística) y hasta 10 compras anteriores del comprador.
+  - **Contestado desde Mercado Libre (arreglo del 15/12/2026)**: Pompei avisó que una conversación que ya
+    había contestado desde ML seguía Pendiente en el CRM. Causa: en post-venta ML **sólo avisa al que
+    recibe** el mensaje, así que lo que escribe el propio negocio en la app o la web de ML no genera aviso
+    (en las preguntas sí). Ahora el CRM vuelve a leer en ML las conversaciones de venta pendientes: al
+    entrar o actualizar la bandeja, **cada 10 segundos** mientras está a la vista (las de los últimos 7
+    días, hasta 15, más la que esté abierta) y **cada 2 minutos** siempre (`mensajeria:releer`, las de los
+    últimos 30 días, hasta 100). No marca nada como leído en ML. Varias pestañas abiertas comparten la
+    misma tanda (una cada 8 s como máximo), lejos del límite de ML de 500 lecturas por minuto. Estas
+    lecturas no se anotan en el historial de operaciones salvo que fallen.
   - **Contestar**: sigue la respuesta manual (spec 032). En conversaciones mediadas por el agente de ML
     (nueva arquitectura de mensajería) se usa la ruta `/conversations/{type}` y el agente de MLA
     (`3037674934`) como destinatario. La IA queda **oculta** mientras el bot esté apagado.
@@ -3712,20 +3721,27 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
   - Hallazgo del relevamiento: la cuenta ya tiene algo que contesta preguntas solo, en ~4 s, firmando
     "Pompei sanitarios griferias y muebleria de baño." (no identificado). El CRM lo muestra como
     respuesta del negocio; habrá que tenerlo en cuenta si después se agrega respuesta automática.
-- **Spec 127 — factura adjunta en la sugerencia (📝 especificada 15/12/2026, sin implementar)**: cuando el comprador
+- **Spec 127 — factura adjunta en la sugerencia (✅ en producción desde el 15/12/2026)**: cuando el comprador
   pide la factura y ya está hecha, la sugerencia trae el PDF adjunto y el texto "Te enviamos adjunta la factura
   correspondiente a tu compra de Mercado Libre". Mercado Libre acepta PDF de hasta 25 MB en los mensajes
   post-venta. Reglas:
   - **Factura correcta**: aprobada por ARCA, sin notas de crédito, de la letra y el CUIT que pidió el comprador (si
-    los dijo). Con varias ventas en la compra, tienen que estar todas. Si no se cumple, no se adjunta: sale el texto
-    de las 48 horas y se avisa el motivo. Si dice que la factura está mal, lo ve una persona.
+    los dijo; vale lo último que escribió). Con varias ventas en la compra, tienen que estar todas. Si no se cumple, no se adjunta: sale el texto
+    de las 48 horas y se avisa el motivo. Si dice que la factura está mal, lo ve una persona, y
+    no se vuelve a ofrecer hasta que haya una aprobada después de ese reclamo.
   - **Si se aprueba después**: a los pocos minutos aparece sola una segunda sugerencia con la factura, que se puede
-    enviar aunque la conversación ya esté respondida.
+    enviar aunque la conversación ya esté respondida (etiqueta "Factura lista para enviar" en la lista). La crea
+    `mensajeria:bot-facturas`, cada 5 minutos, sin IA. No aparece si ya se mandó un adjunto después del pedido.
+  - Justo antes de enviar se vuelve a comprobar la factura. Si el archivo no se puede subir, no se envía nada; y un
+    candado por conversación evita que salga dos veces.
+  - La gestión abierta explica por qué no hay factura para enviar. El informe (`mensajeria:bot-informe`) separa con y
+    sin factura, y las aprobadas después no cuentan para pasar a automático.
   - La envía siempre una persona. Al enviarla con la factura, la gestión "Factura pedida" se resuelve sola (única
     excepción a "contestar no la cierra").
   - **Fotos y archivos en el chat**: los adjuntos de los mensajes (del comprador y de Pompei) se ven en el chat:
     imágenes en miniatura, PDF en el visor y el resto como descarga. No se guardan en el CRM: se piden a Mercado
-    Libre al verlos.
+    Libre al verlos. Los que Mercado Libre marca como peligrosos no se abren. Para los mensajes anteriores:
+    `mensajeria:importar-historial --dias=60`.
   - No emite ni modifica comprobantes. Detalle en `specs/127-factura-adjunta-ml/`.
 
 ---

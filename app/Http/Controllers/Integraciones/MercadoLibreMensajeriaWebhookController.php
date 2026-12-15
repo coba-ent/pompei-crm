@@ -3,17 +3,12 @@
 namespace App\Http\Controllers\Integraciones;
 
 use App\Http\Controllers\Controller;
-use App\Jobs\EvaluarTandaMercadoLibre;
-use App\Models\Integraciones\MercadoLibreBotConfiguracion;
 use App\Models\Integraciones\MercadoLibreConfiguracion;
-use App\Models\Integraciones\MercadoLibreConversacion;
-use App\Models\Integraciones\MercadoLibreMensaje;
 use App\Models\Integraciones\MercadoLibreOperacionLog;
+use App\Services\MercadoLibre\Bot\EncoladorEvaluaciones;
 use App\Services\MercadoLibre\Mensajeria\RecepcionMensajeMercadoLibre;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
-use Throwable;
 
 /**
  * Recibe notificaciones de Mercado Libre (topics `questions`/`messages`,
@@ -26,7 +21,10 @@ use Throwable;
  */
 class MercadoLibreMensajeriaWebhookController extends Controller
 {
-    public function __construct(private readonly RecepcionMensajeMercadoLibre $recepcion) {}
+    public function __construct(
+        private readonly RecepcionMensajeMercadoLibre $recepcion,
+        private readonly EncoladorEvaluaciones $bot,
+    ) {}
 
     public function recibir(Request $request): JsonResponse
     {
@@ -56,39 +54,8 @@ class MercadoLibreMensajeriaWebhookController extends Controller
             'payload_bloqueado' => json_encode($request->all()),
         ]);
 
-        $mensajesNuevos = $this->recepcion->procesar($request->all());
-
-        try {
-            $this->encolarBot($mensajesNuevos);
-        } catch (Throwable $e) {
-            // El mensaje ya está guardado: una falla del bot no puede hacer fallar la recepción (FR-029).
-            Log::warning('[bot-ml] no se pudo encolar la evaluación', ['error' => class_basename($e)]);
-        }
+        $this->bot->encolar($this->recepcion->procesar($request->all()));
 
         return response()->json(['ok' => true]);
-    }
-
-    /**
-     * Spec 126 (R1): una evaluación por conversación post-venta con mensajes nuevos del comprador,
-     * con demora para que termine de escribir. Las preguntas pre-venta no tienen sugerencias.
-     *
-     * @param  list<MercadoLibreMensaje>  $mensajes
-     */
-    private function encolarBot(array $mensajes): void
-    {
-        $delComprador = collect($mensajes)->where('origen', 'comprador');
-
-        if ($delComprador->isEmpty() || ! MercadoLibreBotConfiguracion::actual()->activo) {
-            return;
-        }
-
-        $postVenta = MercadoLibreConversacion::whereKey($delComprador->pluck('ml_conversacion_id')->unique())
-            ->where('tipo', 'post_venta')->pluck('id')->all();
-
-        $delComprador->whereIn('ml_conversacion_id', $postVenta)
-            ->groupBy('ml_conversacion_id')
-            ->each(fn ($grupo) => EvaluarTandaMercadoLibre::dispatch(
-                $grupo->sortBy([['enviado_en', 'asc'], ['id', 'asc']])->last()->id
-            )->delay(now()->addSeconds((int) config('bot_mensajeria.espera_segundos', 60))));
     }
 }

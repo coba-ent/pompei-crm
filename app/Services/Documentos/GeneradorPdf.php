@@ -49,6 +49,17 @@ class GeneradorPdf
         );
     }
 
+    /** El mismo documento que la Venta, con nombre de factura para el comprador (spec 127). */
+    public function factura(Venta $venta): PdfGenerado
+    {
+        $f = $venta->comprobanteFiscal;
+
+        return new PdfGenerado(
+            $this->documentoVenta($venta)->output(),
+            "Factura-{$f->tipo_comprobante}-".self::paraArchivo((string) $f->numero).'.pdf',
+        );
+    }
+
     public function presupuesto(Presupuesto $presupuesto): PdfGenerado
     {
         return new PdfGenerado(

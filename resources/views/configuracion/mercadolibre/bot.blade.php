@@ -65,7 +65,7 @@
                         @foreach ($caso['textos'] ?? [] as $variante => $texto)
                             <div class="small mt-1">
                                 @if ($variante !== 'default')
-                                    <span class="text-muted">{{ ['cadeteria' => 'Con cadetería propia', 'mercado_envios' => 'Con Mercado Envíos', 'agregado_sin_foto' => 'Se agrega si no mandó foto'][$variante] ?? $variante }}:</span>
+                                    <span class="text-muted">{{ ['cadeteria' => 'Con cadetería propia', 'mercado_envios' => 'Con Mercado Envíos', 'agregado_sin_foto' => 'Se agrega si no mandó foto', 'con_factura' => 'Si la factura ya está hecha (va adjunta)', 'con_facturas' => 'Si son varias facturas'][$variante] ?? $variante }}:</span>
                                 @endif
                                 “{{ str_replace('{estado_envio}', '(estado del envío)', $texto) }}”
                             </div>
