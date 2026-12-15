@@ -19,7 +19,7 @@
                         <div class="mensajeria-bandeja-header">
                             <h6 class="mb-0 fw-semibold">Conversaciones</h6>
                             <div class="input-group input-group-sm mensajeria-buscador">
-                                <span class="input-group-text bg-transparent border-end-0"><i class="fas fa-search"></i></span>
+                                <span class="input-group-text border-end-0"><i class="fas fa-search"></i></span>
                                 <input type="search" id="mensajeria-buscador" class="form-control border-start-0" placeholder="Buscar comprador...">
                             </div>
                             <div class="form-check form-switch mensajeria-filtro-gestion">
@@ -51,11 +51,11 @@
                                 <div class="mensajeria-avatar" id="mensajeria-conversacion-avatar">?</div>
                                 <div class="flex-grow-1 min-w-0">
                                     <h6 class="mb-0 text-truncate" id="mensajeria-conversacion-titulo">—</h6>
-                                    <small class="text-muted text-truncate d-block" id="mensajeria-conversacion-subtitulo"></small>
+                                    <small class="text-truncate d-block mensajeria-subtitulo" id="mensajeria-conversacion-subtitulo"></small>
                                 </div>
                                 <span class="badge mensajeria-badge-estado" id="mensajeria-conversacion-estado"></span>
                                 {{-- Spec 124: despliega la venta asociada (post-venta) o el producto (pregunta). --}}
-                                <button type="button" id="btn-mensajeria-contexto" class="btn btn-outline-primary btn-sm ms-2 text-nowrap">
+                                <button type="button" id="btn-mensajeria-contexto" class="btn btn-primary btn-sm ms-2 text-nowrap">
                                     <i class="fas fa-receipt me-1"></i> Ver venta
                                 </button>
                             </div>
@@ -70,7 +70,7 @@
                             <div id="mensajeria-sugerencia" class="mensajeria-sugerencia d-none">
                                 <div id="mensajeria-sugerencias-lista"></div>
                                 @can('mensajeria.responder')
-                                <button type="button" id="btn-pedir-sugerencia" class="btn btn-sm btn-outline-secondary d-none">
+                                <button type="button" id="btn-pedir-sugerencia" class="btn btn-sm mensajeria-btn-secundario d-none">
                                     <i class="fas fa-robot me-1"></i> Pedir sugerencia
                                 </button>
                                 @endcan
@@ -86,7 +86,7 @@
                                             <i class="fas fa-paper-plane"></i>
                                         </button>
                                     </div>
-                                    <small class="text-muted mensajeria-contador-caracteres">0 / 2000</small>
+                                    <small class="mensajeria-contador-caracteres">0 / 2000</small>
                                 </form>
                             @else
                                 <div class="mensajeria-solo-lectura">
@@ -105,9 +105,9 @@
 
 {{-- Spec 124: panel lateral de lectura con la venta asociada / el producto. --}}
 <div class="offcanvas offcanvas-end mensajeria-contexto" data-bs-scroll="true" data-bs-backdrop="false" tabindex="-1" id="mensajeria-contexto" aria-labelledby="mensajeria-contexto-titulo">
-    <div class="offcanvas-header border-bottom">
+    <div class="offcanvas-header mensajeria-contexto-header">
         <h5 class="offcanvas-title mb-0" id="mensajeria-contexto-titulo">Venta asociada</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
     </div>
     <div class="offcanvas-body" id="mensajeria-contexto-cuerpo"></div>
 </div>
@@ -117,28 +117,55 @@
        los componentes de chat que ya trae el template NexaDash (message-sent/
        message-received/chat-box-area, ver public/css/style.css) en vez de
        reinventarlos; sólo se ajusta el layout propio de la bandeja + panel. */
-    .mensajeria-card { min-height: 75vh; }
+    .mensajeria-card {
+        min-height: 75vh;
+        /* Paleta de la pantalla (15/12/2026): azul marino y celeste de marca, con fondos que separan
+           las zonas. Todo texto da 4,5:1 o más contra su fondo; si se cambia un color, volver a medir. */
+        --msj-navy: #0F1237;
+        --msj-celeste: #28ACE3;
+        --msj-texto: #1c2430;
+        --msj-suave: #4f5b6b;
+        --msj-borde: #cfd8e3;
+        --msj-superficie: #ffffff;
+        --msj-lista: #f6f9fc;
+        --msj-lista-activa: #d3ebf8;
+        --msj-nueva: #fff1c2;
+        --msj-chat: #e4ecf4;
+        --msj-comprador: #ffffff;
+        --msj-negocio: #1d3f78;
+        --msj-sug: #dff2fc;
+        --msj-sug-titulo: #0b4f73;
+        --msj-persona: #fff0c7;
+        --msj-persona-titulo: #6b4700;
+        --msj-gestion: #ffe6d6;
+        border: 1px solid var(--msj-borde);
+    }
 
     /* Spec 124: conversación con novedades sin abrir, y panel lateral de contexto. */
-    .mensajeria-tabla > tbody > tr.mensajeria-fila-nueva > td { background: rgba(255, 193, 7, 0.14); }
+    .mensajeria-tabla > tbody > tr.mensajeria-fila-nueva > td { background: var(--msj-nueva) !important; box-shadow: inset 4px 0 0 #f0a500; }
     .mensajeria-tabla > tbody > tr.mensajeria-fila-nueva .mensajeria-fila-nombre { font-weight: 700; }
     .mensajeria-contexto { width: 480px !important; max-width: 100vw; }
+    .mensajeria-contexto-header { background: #0F1237; border-bottom: 3px solid #28ACE3; }
+    .mensajeria-contexto .alert-warning { background: #fff0c7; border: 1px solid #f0a500; color: #5c3d00; }
+    .mensajeria-contexto .alert-info { background: #dff2fc; border: 1px solid #28ACE3; color: #0b4f73; }
+    .mensajeria-contexto-header .offcanvas-title { color: #fff; }
+    [data-theme-version="dark"] .mensajeria-ctx-dato span, [data-theme-version="dark"] .mensajeria-ctx-item small { color: #adb8c6; }
     .mensajeria-ctx-seccion { margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--bs-border-color, #e6e6e6); }
     .mensajeria-ctx-seccion h6 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--primary); margin-bottom: 0.5rem; }
     .mensajeria-ctx-dato { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.85rem; padding: 0.15rem 0; }
-    .mensajeria-ctx-dato span { color: #6c757d; flex: 0 0 auto; }
+    .mensajeria-ctx-dato span { color: #4f5b6b; flex: 0 0 auto; }
     .mensajeria-ctx-dato strong { font-weight: 500; text-align: right; word-break: break-word; }
     .mensajeria-contexto { box-shadow: -6px 0 24px rgba(0, 0, 0, 0.12); }
     .mensajeria-ctx-item { display: flex; justify-content: space-between; gap: 0.75rem; font-size: 0.83rem; padding: 0.35rem 0; border-bottom: 1px dashed var(--bs-border-color, #e6e6e6); }
     .mensajeria-ctx-item:last-of-type { border-bottom: 0; }
-    .mensajeria-ctx-item small { display: block; color: #6c757d; }
+    .mensajeria-ctx-item small { display: block; color: #4f5b6b; }
     .mensajeria-ctx-item strong { white-space: nowrap; font-weight: 500; }
     .mensajeria-ctx-lista > div { font-size: 0.83rem; padding: 0.2rem 0; }
     .mensajeria-ctx-total { text-align: right; font-weight: 600; font-size: 0.9rem; margin-top: 0.4rem; }
     .mensajeria-ctx-orden + .mensajeria-ctx-orden { border-top: 3px solid var(--rgba-primary-1, #eee); padding-top: 1rem; }
 
     .mensajeria-bandeja {
-        border-right: 1px solid var(--bs-border-color, #e6e6e6);
+        border-right: 1px solid var(--msj-borde);
         display: flex;
         flex-direction: column;
         max-height: 78vh;
@@ -146,9 +173,18 @@
 
     .mensajeria-bandeja-header {
         padding: 1rem 1rem 0.75rem;
-        border-bottom: 1px solid var(--bs-border-color, #e6e6e6);
+        background: var(--msj-navy);
+        color: #fff;
         flex: 0 0 auto;
     }
+    .mensajeria-bandeja-header h6, .mensajeria-bandeja-header .form-check-label { color: #fff; }
+    .mensajeria-bandeja-header .form-check-label { cursor: pointer; }
+    .mensajeria-bandeja-header .form-check-input { border-color: #aebbd0; background-color: #3b426f; cursor: pointer; }
+    .mensajeria-bandeja-header .form-check-input:checked { background-color: var(--msj-celeste); border-color: var(--msj-celeste); }
+    .mensajeria-buscador .input-group-text { background: #fff; color: var(--msj-suave); border-color: #fff; }
+    .mensajeria-buscador .form-control { background: #fff; color: var(--msj-texto); border-color: #fff; }
+    .mensajeria-buscador .form-control::placeholder { color: var(--msj-suave); }
+    .mensajeria-buscador:focus-within { box-shadow: 0 0 0 3px rgba(40, 172, 227, 0.6); border-radius: 0.4rem; }
 
     .mensajeria-buscador { margin-top: 0.6rem; }
 
@@ -156,6 +192,7 @@
         flex: 1 1 auto;
         overflow-y: auto;
         overflow-x: hidden;
+        background: var(--msj-lista);
     }
 
     /* La tabla se estiliza como lista de conversaciones, no como grilla de datos.
@@ -168,18 +205,21 @@
     .mensajeria-tabla > tbody > tr { cursor: pointer; }
     .mensajeria-tabla > tbody > tr > td {
         padding: 0.7rem 1rem;
-        border-bottom: 1px solid var(--bs-border-color-translucent, rgba(0, 0, 0, 0.06));
+        border-bottom: 1px solid var(--msj-borde);
+        background: var(--msj-lista);
+        color: var(--msj-texto);
         vertical-align: middle;
     }
-    .mensajeria-tabla > tbody > tr:hover > td { background: var(--rgba-primary-1); }
-    .mensajeria-tabla > tbody > tr.mensajeria-fila-activa > td { background: var(--rgba-primary-1); }
+    /* !important: style.css del template pone el fondo de toda celda en "transparent !important". */
+    .mensajeria-tabla > tbody > tr:hover > td { background: #e6f1f9 !important; }
+    .mensajeria-tabla > tbody > tr.mensajeria-fila-activa > td { background: var(--msj-lista-activa) !important; box-shadow: inset 4px 0 0 var(--msj-celeste); }
     #tabla-mensajeria_wrapper .dataTables_info,
     #tabla-mensajeria_wrapper .dataTables_paginate {
         padding: 0.65rem 1rem;
     }
     #tabla-mensajeria_wrapper .row:last-child {
         margin: 0;
-        border-top: 1px solid var(--bs-border-color, #e6e6e6);
+        border-top: 1px solid var(--msj-borde);
     }
     #tabla-mensajeria_wrapper .dataTables_filter,
     #tabla-mensajeria_wrapper .dataTables_length { display: none; }
@@ -195,8 +235,8 @@
         width: 2.25rem;
         height: 2.25rem;
         border-radius: 50%;
-        background: var(--rgba-primary-1);
-        color: var(--primary);
+        background: #1d3f78;
+        color: #fff;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -204,6 +244,12 @@
         font-size: 0.85rem;
         text-transform: uppercase;
     }
+    /* Un color por comprador (lo elige mensajeria.js según el nombre), para reconocerlo de un vistazo. */
+    .mensajeria-avatar.tono-1 { background: #0b6b8f; }
+    .mensajeria-avatar.tono-2 { background: #6a3fa0; }
+    .mensajeria-avatar.tono-3 { background: #0a6b4f; }
+    .mensajeria-avatar.tono-4 { background: #a8380f; }
+    .mensajeria-avatar.tono-5 { background: #9c2560; }
     .mensajeria-fila-texto { min-width: 0; flex: 1 1 auto; }
     .mensajeria-fila-nombre {
         font-weight: 600;
@@ -214,7 +260,7 @@
     }
     .mensajeria-fila-preview {
         font-size: 0.78rem;
-        color: #8a929b;
+        color: var(--msj-suave);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -227,12 +273,13 @@
         align-items: flex-end;
         gap: 0.25rem;
     }
-    .mensajeria-fila-fecha { font-size: 0.72rem; color: #8a929b; white-space: nowrap; }
+    .mensajeria-fila-fecha { font-size: 0.72rem; color: var(--msj-suave); white-space: nowrap; }
 
-    .mensajeria-badge-estado { font-weight: 500; font-size: 0.72rem; }
-    .mensajeria-badge-pendiente { background: #fff3cd; color: #8a6a00; }
-    .mensajeria-badge-respondida { background: #d7f5ea; color: #0a7a52; }
-    .mensajeria-badge-cerrada { background: #eceef1; color: #5c636a; }
+    .mensajeria-fila-preview i { color: var(--msj-sug-titulo); }
+    .mensajeria-badge-estado { font-weight: 600; font-size: 0.72rem; }
+    .mensajeria-badge-pendiente { background: #ffd04d; color: #3d2c00; }
+    .mensajeria-badge-respondida { background: #b9ead5; color: #07523a; }
+    .mensajeria-badge-cerrada { background: #d5dce5; color: #3b4654; }
 
     .mensajeria-panel { max-height: 78vh; }
 
@@ -243,10 +290,11 @@
         justify-content: center;
         gap: 0.75rem;
         flex: 1 1 auto;
-        color: #8a929b;
+        background: var(--msj-chat);
+        color: var(--msj-suave);
         padding: 2rem;
     }
-    .mensajeria-vacio i { font-size: 2.25rem; opacity: 0.5; }
+    .mensajeria-vacio i { font-size: 2.75rem; color: var(--msj-celeste); }
 
     .mensajeria-conversacion { min-height: 0; }
 
@@ -255,15 +303,18 @@
         align-items: center;
         gap: 0.75rem;
         padding: 0.9rem 1.25rem;
-        border-bottom: 1px solid var(--bs-border-color, #e6e6e6);
+        background: var(--msj-superficie);
+        border-bottom: 3px solid var(--msj-celeste);
         flex: 0 0 auto;
     }
+    .mensajeria-subtitulo { color: var(--msj-suave); }
     .mensajeria-conversacion-header .mensajeria-avatar { width: 2.5rem; height: 2.5rem; }
 
     .mensajeria-mensajes {
         flex: 1 1 auto;
         overflow-y: auto;
         padding: 1.25rem;
+        background: var(--msj-chat);
         display: flex;
         flex-direction: column;
         gap: 0.2rem;
@@ -290,45 +341,53 @@
         line-height: 1.4;
     }
     .mensajeria-burbuja-fila.es-negocio .mensajeria-burbuja-contenido p {
-        background: var(--primary);
+        background: var(--msj-negocio);
         color: #fff;
         border-radius: 0.9rem 0.9rem 0.15rem 0.9rem;
     }
     .mensajeria-burbuja-fila.es-comprador .mensajeria-burbuja-contenido p {
-        background: #eef0f3;
-        color: #1c2430;
+        background: var(--msj-comprador);
+        color: var(--msj-texto);
+        box-shadow: 0 1px 2px rgba(15, 18, 55, 0.18);
         border-radius: 0.9rem 0.9rem 0.9rem 0.15rem;
     }
 
     .mensajeria-burbuja-hora {
         display: block;
         font-size: 0.7rem;
-        color: #8a929b;
+        color: var(--msj-suave);
         margin-top: 0.2rem;
         padding: 0 0.2rem;
     }
     .mensajeria-burbuja-fila.es-negocio .mensajeria-burbuja-hora { text-align: right; }
 
     .mensajeria-separador-fecha {
-        text-align: center;
+        align-self: center;
+        padding: 0.15rem 0.7rem;
+        border-radius: 1rem;
+        background: #c9d6e4;
         font-size: 0.72rem;
-        color: #8a929b;
+        font-weight: 600;
+        color: #2b3a4d;
         margin: 0.5rem 0 0.75rem;
     }
 
     .mensajeria-form-responder {
         flex: 0 0 auto;
         padding: 0.85rem 1.25rem 1rem;
-        border-top: 1px solid var(--bs-border-color, #e6e6e6);
+        background: var(--msj-superficie);
+        border-top: 1px solid var(--msj-borde);
     }
     .mensajeria-input-pill {
         display: flex;
         align-items: flex-end;
         gap: 0.5rem;
-        background: #F3F0EC;
+        background: #fff;
+        border: 1.5px solid #8494a8;
         border-radius: 1.25rem;
         padding: 0.35rem 0.4rem 0.35rem 0.9rem;
     }
+    .mensajeria-input-pill:focus-within { border-color: var(--msj-celeste); box-shadow: 0 0 0 3px rgba(40, 172, 227, 0.25); }
     .mensajeria-input-pill textarea.form-control {
         border: 0;
         background: transparent;
@@ -351,26 +410,44 @@
         display: block;
         text-align: right;
         margin-top: 0.25rem;
-        font-size: 0.7rem;
+        color: var(--msj-suave);
+        font-size: 0.72rem;
     }
 
     .mensajeria-solo-lectura {
         flex: 0 0 auto;
         padding: 0.85rem 1.25rem;
-        border-top: 1px solid var(--bs-border-color, #e6e6e6);
-        color: #8a929b;
+        border-top: 1px solid var(--msj-borde);
+        color: var(--msj-suave);
         font-size: 0.8125rem;
     }
 
     .mensajeria-sugerencia {
         flex: 0 0 auto;
-        padding: 0.6rem 1.25rem;
-        border-top: 1px solid var(--bs-border-color, #e6e6e6);
+        max-height: 17rem;
+        overflow-y: auto;
+        padding: 0.75rem 1.25rem;
+        background: var(--msj-superficie);
+        border-top: 1px solid var(--msj-borde);
+        color: var(--msj-texto);
         font-size: 0.8125rem;
     }
-    .mensajeria-sugerencia-item + .mensajeria-sugerencia-item { margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px dashed var(--bs-border-color, #e6e6e6); }
-    .mensajeria-sugerencia-caso { font-weight: 600; margin-bottom: 0.3rem; }
-    .mensajeria-sugerencia-acciones { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }
+    .mensajeria-sugerencia-item {
+        padding: 0.7rem 0.85rem;
+        border-radius: 0.6rem;
+        border-left: 4px solid var(--msj-celeste);
+        background: var(--msj-sug);
+    }
+    .mensajeria-sugerencia-item.es-persona, .mensajeria-sugerencia-item.es-error { background: var(--msj-persona); border-left-color: #f0a500; }
+    .mensajeria-sugerencia-item + .mensajeria-sugerencia-item { margin-top: 0.6rem; }
+    .mensajeria-sugerencia-caso { font-weight: 700; margin-bottom: 0.4rem; color: var(--msj-sug-titulo); }
+    .es-persona .mensajeria-sugerencia-caso { color: var(--msj-persona-titulo); }
+    .mensajeria-sugerencia-acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+    /* Acción secundaria sobre fondos de color: los btn-outline del template quedan lavados. */
+    .mensajeria-btn-resolver, .mensajeria-btn-resolver:hover, .mensajeria-btn-resolver:focus-visible { background: #0a6b4f; border-color: #0a6b4f; color: #fff; }
+    .mensajeria-btn-resolver:hover { background: #07523a; }
+    .mensajeria-btn-secundario { background: var(--msj-superficie); border: 1px solid #6f7f93; color: var(--msj-texto); }
+    .mensajeria-btn-secundario:hover, .mensajeria-btn-secundario:focus-visible { background: var(--msj-navy); border-color: var(--msj-navy); color: #fff; }
 
     .mensajeria-filtro-gestion { margin: 0.6rem 0 0; font-size: 0.8125rem; }
     .mensajeria-gestiones {
@@ -378,26 +455,25 @@
         max-height: 11rem;
         overflow-y: auto;
         padding: 0.5rem 1.25rem;
-        border-top: 1px solid var(--bs-border-color, #e6e6e6);
+        background: var(--msj-gestion);
+        border-top: 1px solid #f0b48f;
+        color: var(--msj-texto);
         font-size: 0.8125rem;
     }
     .mensajeria-gestion { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.3rem 0; }
     .mensajeria-gestion-datos { flex: 1 1 auto; min-width: 0; }
-    .mensajeria-gestion-detalle { color: #6c757d; white-space: pre-wrap; word-break: break-word; }
-    .mensajeria-gestion.es-resuelta { opacity: 0.7; }
-    .mensajeria-badge-gestion { background: #fde2d3; color: #9a3d0a; font-weight: 500; font-size: 0.7rem; }
+    .mensajeria-gestion-detalle { color: var(--msj-texto); margin-top: 0.2rem; white-space: pre-wrap; word-break: break-word; }
+    .mensajeria-badge-gestion { background: #b8400c; color: #fff; font-weight: 600; font-size: 0.7rem; }
     .mensajeria-fila-gestiones { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.2rem; }
-    [data-theme-version="dark"] .mensajeria-gestiones { border-color: rgba(255, 255, 255, 0.08); }
-    [data-theme-version="dark"] .mensajeria-gestion-detalle { color: #9aa1ab; }
 
     .mensajeria-sugerencia-texto {
-        background: var(--rgba-primary-1);
-        border-radius: 0.6rem;
+        background: var(--msj-superficie);
+        border: 1px solid rgba(40, 172, 227, 0.45);
+        border-radius: 0.5rem;
         padding: 0.5rem 0.75rem;
-        color: #1c2430;
+        color: var(--msj-texto);
+        line-height: 1.45;
     }
-    [data-theme-version="dark"] .mensajeria-sugerencia-texto { color: #e7e9ec; }
-    [data-theme-version="dark"] .mensajeria-sugerencia { border-color: rgba(255, 255, 255, 0.08); }
 
     @media (prefers-reduced-motion: no-preference) {
         .mensajeria-burbuja-fila { animation: mensajeria-aparecer 0.15s ease-out; }
@@ -407,25 +483,38 @@
         to { opacity: 1; transform: translateY(0); }
     }
 
+    @media (min-width: 992px) {
+        .mensajeria-bandeja, .mensajeria-panel { min-height: 75vh; }
+    }
     @media (max-width: 991.98px) {
         .mensajeria-bandeja, .mensajeria-panel { max-height: none; }
-        .mensajeria-bandeja { border-right: 0; border-bottom: 1px solid var(--bs-border-color, #e6e6e6); }
+        .mensajeria-bandeja { border-right: 0; border-bottom: 1px solid var(--msj-borde); }
     }
 
-    [data-theme-version="dark"] .mensajeria-bandeja,
-    [data-theme-version="dark"] .mensajeria-conversacion-header,
-    [data-theme-version="dark"] .mensajeria-form-responder,
-    [data-theme-version="dark"] .mensajeria-solo-lectura,
-    [data-theme-version="dark"] .mensajeria-bandeja-header,
-    [data-theme-version="dark"] #tabla-mensajeria_wrapper .row:last-child,
-    [data-theme-version="dark"] .mensajeria-tabla > tbody > tr > td {
-        border-color: rgba(255, 255, 255, 0.08);
+    /* Tema oscuro: mismas zonas, con la paleta invertida. */
+    [data-theme-version="dark"] .mensajeria-card {
+        --msj-texto: #e7e9ec;
+        --msj-suave: #adb8c6;
+        --msj-borde: #39425a;
+        --msj-superficie: #1c2338;
+        --msj-lista: #1c2338;
+        --msj-lista-activa: #1f4560;
+        --msj-nueva: #4a3c12;
+        --msj-chat: #131829;
+        --msj-comprador: #2c3550;
+        --msj-sug: #143a50;
+        --msj-sug-titulo: #8fd6f5;
+        --msj-persona: #43360f;
+        --msj-persona-titulo: #ffd97a;
+        --msj-gestion: #4a2916;
     }
-    [data-theme-version="dark"] .mensajeria-input-pill { background: rgba(255, 255, 255, 0.06); }
-    [data-theme-version="dark"] .mensajeria-fila-preview,
-    [data-theme-version="dark"] .mensajeria-fila-fecha,
-    [data-theme-version="dark"] .mensajeria-vacio,
-    [data-theme-version="dark"] .mensajeria-solo-lectura { color: #9aa1ab; }
+    [data-theme-version="dark"] .mensajeria-tabla > tbody > tr:not(.mensajeria-fila-activa):hover > td { background: #26304a !important; }
+    [data-theme-version="dark"] .mensajeria-card .btn-primary { background: #28ACE3; border-color: #28ACE3; color: #0F1237; }
+    [data-theme-version="dark"] .mensajeria-input-pill { background: #131829; }
+    [data-theme-version="dark"] .mensajeria-separador-fecha { background: #313b55; color: #dfe5ee; }
+    [data-theme-version="dark"] .mensajeria-buscador .form-control { color: #1c2430; }
+    [data-theme-version="dark"] .mensajeria-buscador .input-group-text,
+    [data-theme-version="dark"] .mensajeria-buscador .form-control::placeholder { color: #4f5b6b; }
 </style>
 @endsection
 

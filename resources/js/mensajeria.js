@@ -71,6 +71,13 @@
         return (partes[0][0] + (partes[1] ? partes[1][0] : '')).toUpperCase();
     }
 
+    /** Color del avatar: siempre el mismo para el mismo comprador. */
+    function tonoAvatar(nombre) {
+        let suma = 0;
+        for (const letra of String(nombre || '')) { suma += letra.charCodeAt(0); }
+        return 'tono-' + (suma % 6);
+    }
+
     $(function () {
         inicializarListado();
         inicializarBuscador();
@@ -146,10 +153,13 @@
 
         return '' +
             '<div class="mensajeria-fila">' +
-                '<div class="mensajeria-avatar">' + escapeHtml(iniciales(nombre)) + '</div>' +
+                '<div class="mensajeria-avatar ' + tonoAvatar(nombre) + '">' + escapeHtml(iniciales(nombre)) + '</div>' +
                 '<div class="mensajeria-fila-texto">' +
                     '<div class="mensajeria-fila-nombre">' + escapeHtml(nombre) + '</div>' +
-                    '<div class="mensajeria-fila-preview">' + escapeHtml(preview) + '</div>' +
+                    '<div class="mensajeria-fila-preview">' +
+                        (row.tipo === 'pregunta'
+                            ? '<i class="fas fa-question-circle me-1" title="Pregunta"></i>'
+                            : '<i class="fas fa-shopping-bag me-1" title="Post-venta"></i>') + escapeHtml(preview) + '</div>' +
                     ((row.gestiones || []).length
                         ? '<div class="mensajeria-fila-gestiones">' + row.gestiones.map((g) =>
                             '<span class="badge mensajeria-badge-gestion">' + escapeHtml(g.etiqueta) + '</span>').join('') + '</div>'
@@ -199,7 +209,7 @@
 
         const nombre = conversacion.comprador_nickname || conversacion.comprador_ml_id;
 
-        $('#mensajeria-conversacion-avatar').text(iniciales(nombre));
+        $('#mensajeria-conversacion-avatar').attr('class', 'mensajeria-avatar ' + tonoAvatar(nombre)).text(iniciales(nombre));
         $('#mensajeria-conversacion-titulo').text(nombre);
         $('#mensajeria-conversacion-subtitulo').text(referencia || '');
         $('#mensajeria-conversacion-estado')
@@ -261,18 +271,19 @@
                 cuerpo = '<i class="fas fa-spinner fa-spin me-1"></i> Generando sugerencia…';
             } else if (x.estado === 'error') {
                 cuerpo = escapeHtml(x.error || 'No se pudo generar la sugerencia.') +
-                    '<div class="mensajeria-sugerencia-acciones">' + boton('js-reintentar-sugerencia', 'Reintentar', 'btn-outline-secondary') + '</div>';
+                    '<div class="mensajeria-sugerencia-acciones">' + boton('js-reintentar-sugerencia', 'Reintentar', 'mensajeria-btn-secundario') + '</div>';
             } else if (x.estado === 'lista') {
                 cuerpo = caso + '<div class="mensajeria-sugerencia-texto">' + escapeHtml(x.texto) + '</div>' +
                     '<div class="mensajeria-sugerencia-acciones">' +
-                        boton('js-usar-sugerencia', 'Usar sugerencia', 'btn-outline-primary') +
-                        boton('js-descartar-sugerencia', 'No corresponde', 'btn-outline-secondary') + '</div>';
+                        boton('js-usar-sugerencia', '<i class="fas fa-reply me-1"></i> Usar sugerencia', 'btn-primary') +
+                        boton('js-descartar-sugerencia', 'No corresponde', 'mensajeria-btn-secundario') + '</div>';
             } else {
                 cuerpo = caso + '<div><strong>Lo tiene que ver una persona.</strong> ' + escapeHtml(x.motivo || '') + '</div>' +
-                    '<div class="mensajeria-sugerencia-acciones">' + boton('js-descartar-sugerencia', 'No corresponde', 'btn-outline-secondary') + '</div>';
+                    '<div class="mensajeria-sugerencia-acciones">' + boton('js-descartar-sugerencia', 'No corresponde', 'mensajeria-btn-secundario') + '</div>';
             }
 
-            return '<div class="mensajeria-sugerencia-item">' + cuerpo + '</div>';
+            const tono = { persona: ' es-persona', error: ' es-error' }[x.estado] || '';
+            return '<div class="mensajeria-sugerencia-item' + tono + '">' + cuerpo + '</div>';
         }).join(''));
 
         const pedir = pendiente && puede && !sugerenciasActuales.length;
@@ -290,11 +301,11 @@
             return '<div class="mensajeria-gestion' + (abierta ? '' : ' es-resuelta') + '">' +
                 '<div class="mensajeria-gestion-datos">' +
                     '<span class="badge ' + (abierta ? 'mensajeria-badge-gestion' : 'mensajeria-badge-respondida') + '"><i class="fas ' + escapeHtml(g.icono) + ' me-1"></i>' + escapeHtml(g.etiqueta) + '</span> ' +
-                    '<small class="text-muted">' + escapeHtml(pie) + '</small>' +
+                    '<small>' + escapeHtml(pie) + '</small>' +
                     (abierta ? '<div class="mensajeria-gestion-detalle">' + escapeHtml(g.detalle) + '</div>' : '') +
                 '</div>' +
                 (cfg.puedeResponder
-                    ? '<button type="button" class="btn btn-sm text-nowrap ' + (abierta ? 'btn-outline-success' : 'btn-outline-secondary') + ' js-gestion" data-id="' + Number(g.id) + '" data-estado="' + (abierta ? 'resuelta' : 'abierta') + '">' +
+                    ? '<button type="button" class="btn btn-sm text-nowrap ' + (abierta ? 'mensajeria-btn-resolver' : 'mensajeria-btn-secundario') + ' js-gestion" data-id="' + Number(g.id) + '" data-estado="' + (abierta ? 'resuelta' : 'abierta') + '">' +
                         (abierta ? 'Marcar resuelta' : 'Reabrir') + '</button>'
                     : '') +
             '</div>';

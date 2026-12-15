@@ -3702,6 +3702,13 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     lugar del último (spec 124); y el chat queda siempre en el último mensaje aunque aparezcan paneles abajo.
   - Reemplaza las sugerencias de texto libre de la spec 033 (y sus instrucciones de tono). Tope de gasto de
     IA: USD 0,50 por día. Detalle en `specs/126-bot-ml-sugerencias/`.
+  - **Colores y contraste (15/12/2026, pedido del usuario: "está todo muy blanco")**: encabezado de la bandeja
+    en azul marino, fondo del chat celeste grisáceo con las burbujas del comprador en blanco, y un color por
+    zona: celeste = sugerencia del bot, amarillo = lo tiene que ver una persona, naranja = gestión pendiente.
+    Avatar con color fijo por comprador e ícono de pregunta/post-venta en la lista. "Usar sugerencia" es la
+    acción principal. Todos los textos de la pantalla miden 4,5:1 o más (tema claro). De paso se arregló que la
+    conversación abierta y la que tiene novedades **nunca se resaltaban** en la lista (el template pone el
+    fondo de las celdas en `transparent !important`).
   - Hallazgo del relevamiento: la cuenta ya tiene algo que contesta preguntas solo, en ~4 s, firmando
     "Pompei sanitarios griferias y muebleria de baño." (no identificado). El CRM lo muestra como
     respuesta del negocio; habrá que tenerlo en cuenta si después se agrega respuesta automática.
