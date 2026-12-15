@@ -1,0 +1,124 @@
+<?php
+
+namespace Tests\Feature\Bot;
+
+use App\Models\Integraciones\MercadoLibreConversacion;
+use App\Models\Integraciones\MercadoLibreMensaje;
+use App\Models\Integraciones\MercadoLibreRespuestaEnviada;
+use App\Models\Integraciones\MercadoLibreSugerencia;
+use App\Services\MercadoLibre\Bot\InformeSugerencias;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
+use Tests\TestCase;
+
+/** Spec 126 (T030): medir las sugerencias con mensajes reales. */
+class BotInformeTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private int $n = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow('2026-12-15 15:00:00');
+    }
+
+    private function sugerencia(string $resultado, array $extra = []): MercadoLibreSugerencia
+    {
+        $n = ++$this->n;
+        $c = MercadoLibreConversacion::create(['tipo' => 'post_venta', 'comprador_ml_id' => (string) $n, 'pack_id_ml' => (string) $n, 'estado' => 'pendiente']);
+        $m = MercadoLibreMensaje::create(['ml_conversacion_id' => $c->id, 'ml_id' => "c{$n}", 'origen' => 'comprador', 'texto' => "TEXTO-COMPRADOR-{$n}", 'enviado_en' => now()]);
+        $s = MercadoLibreSugerencia::create($extra + [
+            'ml_mensaje_id' => $m->id, 'estado' => 'lista', 'modo' => 'automatico', 'caso' => 'factura', 'texto_sugerido' => 'TEXTO-BOT', 'costo_usd' => 0.001,
+            'descartada_en' => $resultado === 'descartada' ? now() : null,
+        ]);
+
+        if (in_array($resultado, ['sin_cambios', 'con_cambios', 'sin_usar'], true)) {
+            MercadoLibreMensaje::create(['ml_conversacion_id' => $c->id, 'ml_id' => "n{$n}", 'origen' => 'negocio', 'texto' => "TEXTO-NEGOCIO-{$n}", 'enviado_en' => now()->addMinute()]);
+        }
+        if (in_array($resultado, ['sin_cambios', 'con_cambios'], true)) {
+            MercadoLibreRespuestaEnviada::create([
+                'ml_mensaje_id' => $m->id, 'texto_enviado' => "TEXTO-NEGOCIO-{$n}", 'usuario_id' => auth()->id(), 'enviado_en' => now(), 'resultado' => 'exito',
+                'ml_sugerencia_id' => $s->id, 'sugerencia_editada' => $resultado === 'con_cambios',
+            ]);
+        }
+
+        return $s;
+    }
+
+    private function varias(string $resultado, int $cuantas): void
+    {
+        for ($i = 0; $i < $cuantas; $i++) {
+            $this->sugerencia($resultado);
+        }
+    }
+
+    private function informe(): array
+    {
+        return app(InformeSugerencias::class)->armar(now()->subDay(), now()->addDay());
+    }
+
+    public function test_cada_resultado_y_lo_que_no_cuenta(): void
+    {
+        foreach (InformeSugerencias::RESULTADOS as $r) {
+            $this->sugerencia($r);
+        }
+        $this->sugerencia('sin_cambios', ['reemplazada_en' => now()]);
+        $this->sugerencia('sin_cambios', ['pedida_por' => auth()->id()]);
+        $this->sugerencia('pendiente', ['estado' => 'persona', 'modo' => 'persona', 'caso' => null]);
+        $this->sugerencia('pendiente', ['estado' => 'sin_accion', 'modo' => 'no_contesta', 'caso' => null]);
+        $this->sugerencia('pendiente', ['estado' => 'error', 'modo' => null, 'caso' => null]);
+
+        $r = $this->informe();
+
+        $this->assertSame(array_fill_keys(InformeSugerencias::RESULTADOS, 1), array_intersect_key($r['casos']['factura'], array_flip(InformeSugerencias::RESULTADOS)));
+        $this->assertSame([['queja' => 1], 1, 1, 1], [$r['persona'], $r['sin_accion'], $r['errores'], $r['a_mano']]);
+        $this->assertEqualsWithDelta(0.010, $r['costo_usd'], 0.00001); // todas se pagaron
+    }
+
+    public function test_criterio_en_el_borde(): void
+    {
+        $this->varias('sin_cambios', 14);
+        $this->varias('sin_usar', 5);
+        $this->assertSame('faltan envíos', $this->informe()['casos']['factura']['falta']);
+
+        $this->varias('sin_cambios', 1); // 15 de 15
+        $this->assertNull($this->informe()['casos']['factura']['falta']);
+
+        $this->varias('con_cambios', 1); // 15 de 16 = 93,75 %
+        $this->assertSame('muchas con cambios', $this->informe()['casos']['factura']['falta']);
+
+        $this->varias('sin_cambios', 4); // 19 de 20 = 95 %
+        $this->assertNull($this->informe()['casos']['factura']['falta']);
+
+        $this->varias('descartada', 1);
+        $this->assertSame('1 descartada', $this->informe()['casos']['factura']['falta']);
+    }
+
+    public function test_sin_detalle_no_muestra_textos_y_con_detalle_si(): void
+    {
+        $this->varias('con_cambios', 1);
+
+        Artisan::call('mensajeria:bot-informe');
+        $this->assertStringNotContainsString('TEXTO-', Artisan::output());
+
+        Artisan::call('mensajeria:bot-informe', ['--detalle' => true]);
+        $salida = Artisan::output();
+        foreach (['TEXTO-COMPRADOR-1', 'TEXTO-BOT', 'TEXTO-NEGOCIO-1'] as $t) {
+            $this->assertStringContainsString($t, $salida);
+        }
+    }
+
+    public function test_periodo_vacio_fecha_y_caso_invalidos(): void
+    {
+        $this->artisan('mensajeria:bot-informe')->expectsOutput('No hay sugerencias en este período.')->assertSuccessful();
+        $this->artisan('mensajeria:bot-informe', ['--desde' => '2026-13-40'])->expectsOutput('Las fechas van como AAAA-MM-DD.')->assertFailed();
+        $this->artisan('mensajeria:bot-informe', ['--caso' => 'inventado'])->assertFailed();
+
+        $this->varias('pendiente', 1);
+        $this->artisan('mensajeria:bot-informe', ['--desde' => '2026-12-01', '--hasta' => '2026-12-14'])
+            ->expectsOutput('No hay sugerencias en este período.')->assertSuccessful();
+    }
+}

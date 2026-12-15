@@ -6,7 +6,6 @@ use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreCuenta;
 use App\Models\Integraciones\MercadoLibreMensaje;
 use App\Models\Integraciones\MercadoLibreRespuestaEnviada;
-use App\Models\Integraciones\MercadoLibreSugerencia;
 use App\Services\MercadoLibre\ClienteMercadoLibre;
 use App\Services\MercadoLibre\RespuestaMercadoLibre;
 use Illuminate\Database\QueryException;
@@ -44,14 +43,11 @@ class EnvioRespuestaMercadoLibre
             return ['ok' => false, 'status' => 422, 'message' => 'Esta conversación ya fue respondida.'];
         }
 
-        // Spec 033, US3 (FR-010): sólo se audita la sugerencia si corresponde al mismo mensaje
-        // que efectivamente se está respondiendo — si llegó un mensaje nuevo del comprador entre
-        // que se generó la sugerencia y se confirmó el envío, no se la asocia (gap detectado al
-        // revisar el código real de este método, research.md R4).
-        $sugerencia = $sugerenciaId ? MercadoLibreSugerencia::find($sugerenciaId) : null;
-        if ($sugerencia && $sugerencia->ml_mensaje_id !== $mensaje->id) {
-            $sugerencia = null;
-        }
+        // Spec 126 (R7): la sugerencia se audita si es de esta conversación y sigue vigente, aunque
+        // no sea del último mensaje ("necesito factura" y media hora después "gracias").
+        $sugerencia = $sugerenciaId
+            ? $conversacion->sugerencias()->vigentes()->whereNotNull('texto_sugerido')->find($sugerenciaId)
+            : null;
 
         $respuestaMl = $conversacion->tipo === 'pregunta'
             ? $this->cliente->enviar('mensajeria_responder_pregunta', 'POST', '/answers', [
@@ -72,7 +68,7 @@ class EnvioRespuestaMercadoLibre
                     'resultado' => $resultado,
                     'error_mensaje' => $respuestaMl->exito ? null : $respuestaMl->mensajeError,
                     'ml_sugerencia_id' => $sugerencia?->id,
-                    'sugerencia_editada' => $sugerencia ? $texto !== $sugerencia->texto_sugerido : null,
+                    'sugerencia_editada' => $sugerencia ? Str::squish($texto) !== Str::squish((string) $sugerencia->texto_sugerido) : null,
                 ]);
 
                 if ($resultado === 'exito') {

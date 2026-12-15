@@ -27,13 +27,9 @@ use App\Observers\TiendanubeVarianteProductoObserver;
 use App\Observers\VentaAuditoriaObserver;
 use App\Observers\VentaObserver;
 use App\Services\AuditoriaService;
-use App\Services\MercadoLibre\Bot\GeneradorDeSugerencias;
-use App\Services\MercadoLibre\Bot\GeneradorDeSugerenciasOpenAI;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
-use OpenAI;
-use OpenAI\Contracts\ClientContract;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -42,8 +38,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->bind(ClientContract::class, fn () => OpenAI::client((string) config('services.openai.api_key')));
-        $this->app->bind(GeneradorDeSugerencias::class, GeneradorDeSugerenciasOpenAI::class);
         // Spec 125: clasificador del bot (OpenRouter u otra API compatible con OpenAI).
         $this->app->bind(\App\Services\MercadoLibre\Bot\ClasificadorIa::class, \App\Services\MercadoLibre\Bot\ClasificadorIaCompatibleOpenAi::class);
 

@@ -22,6 +22,10 @@
                                 <span class="input-group-text bg-transparent border-end-0"><i class="fas fa-search"></i></span>
                                 <input type="search" id="mensajeria-buscador" class="form-control border-start-0" placeholder="Buscar comprador...">
                             </div>
+                            <div class="form-check form-switch mensajeria-filtro-gestion">
+                                <input class="form-check-input" type="checkbox" role="switch" id="mensajeria-filtro-gestion">
+                                <label class="form-check-label" for="mensajeria-filtro-gestion">Con gestión pendiente</label>
+                            </div>
                         </div>
                         <div class="mensajeria-lista-wrapper">
                             <table id="tabla-mensajeria" class="table mensajeria-tabla" style="width:100%">
@@ -58,28 +62,18 @@
 
                             <div id="mensajeria-mensajes" class="mensajeria-mensajes"></div>
 
-                            {{-- Spec 124 (FR-006): sugerencias de IA ocultas mientras el bot esté apagado. --}}
+                            {{-- Spec 126: pendientes del negocio (factura pedida, cambio…). Se ven aunque el bot esté apagado. --}}
+                            <div id="mensajeria-gestiones" class="mensajeria-gestiones d-none"></div>
+
+                            {{-- Spec 126: sugerencias del bot, sólo con el bot encendido. Nunca se envían solas. --}}
                             @if ($botActivo)
                             <div id="mensajeria-sugerencia" class="mensajeria-sugerencia d-none">
-                                <div id="mensajeria-sugerencia-generando" class="mensajeria-sugerencia-estado d-none">
-                                    <i class="fas fa-spinner fa-spin me-1"></i> Generando sugerencia con IA...
-                                </div>
-                                <div id="mensajeria-sugerencia-error" class="mensajeria-sugerencia-estado d-none">
-                                    <span id="mensajeria-sugerencia-error-texto"></span>
-                                    <button type="button" id="btn-reintentar-sugerencia" class="btn btn-sm btn-outline-secondary ms-2">Reintentar</button>
-                                </div>
-                                <div id="mensajeria-sugerencia-lista" class="mensajeria-sugerencia-estado d-none">
-                                    <div class="mensajeria-sugerencia-texto">
-                                        <i class="fas fa-robot me-1"></i>
-                                        <span id="mensajeria-sugerencia-texto"></span>
-                                    </div>
-                                    <button type="button" id="btn-usar-sugerencia" class="btn btn-sm btn-outline-primary mt-1">Usar sugerencia</button>
-                                </div>
-                                <div id="mensajeria-sugerencia-pedir" class="mensajeria-sugerencia-estado d-none">
-                                    <button type="button" id="btn-pedir-sugerencia" class="btn btn-sm btn-outline-secondary">
-                                        <i class="fas fa-robot me-1"></i> Pedir sugerencia de respuesta
-                                    </button>
-                                </div>
+                                <div id="mensajeria-sugerencias-lista"></div>
+                                @can('mensajeria.responder')
+                                <button type="button" id="btn-pedir-sugerencia" class="btn btn-sm btn-outline-secondary d-none">
+                                    <i class="fas fa-robot me-1"></i> Pedir sugerencia
+                                </button>
+                                @endcan
                             </div>
                             @endif
 
@@ -374,6 +368,28 @@
         border-top: 1px solid var(--bs-border-color, #e6e6e6);
         font-size: 0.8125rem;
     }
+    .mensajeria-sugerencia-item + .mensajeria-sugerencia-item { margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px dashed var(--bs-border-color, #e6e6e6); }
+    .mensajeria-sugerencia-caso { font-weight: 600; margin-bottom: 0.3rem; }
+    .mensajeria-sugerencia-acciones { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }
+
+    .mensajeria-filtro-gestion { margin: 0.6rem 0 0; font-size: 0.8125rem; }
+    .mensajeria-gestiones {
+        flex: 0 0 auto;
+        max-height: 11rem;
+        overflow-y: auto;
+        padding: 0.5rem 1.25rem;
+        border-top: 1px solid var(--bs-border-color, #e6e6e6);
+        font-size: 0.8125rem;
+    }
+    .mensajeria-gestion { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.3rem 0; }
+    .mensajeria-gestion-datos { flex: 1 1 auto; min-width: 0; }
+    .mensajeria-gestion-detalle { color: #6c757d; white-space: pre-wrap; word-break: break-word; }
+    .mensajeria-gestion.es-resuelta { opacity: 0.7; }
+    .mensajeria-badge-gestion { background: #fde2d3; color: #9a3d0a; font-weight: 500; font-size: 0.7rem; }
+    .mensajeria-fila-gestiones { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.2rem; }
+    [data-theme-version="dark"] .mensajeria-gestiones { border-color: rgba(255, 255, 255, 0.08); }
+    [data-theme-version="dark"] .mensajeria-gestion-detalle { color: #9aa1ab; }
+
     .mensajeria-sugerencia-texto {
         background: var(--rgba-primary-1);
         border-radius: 0.6rem;
@@ -422,6 +438,8 @@
             show: @json(url('mensajeria')),
             responder: @json(url('mensajeria')),
             sugerencia: @json(url('mensajeria')),
+            descartar: @json(url('mensajeria/sugerencias')),
+            gestiones: @json(url('mensajeria/gestiones')),
         },
         puedeResponder: @json(auth()->user()->tienePermiso('mensajeria.responder')),
     };

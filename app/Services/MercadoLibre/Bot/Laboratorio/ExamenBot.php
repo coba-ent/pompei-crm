@@ -2,6 +2,7 @@
 
 namespace App\Services\MercadoLibre\Bot\Laboratorio;
 
+use App\Services\MercadoLibre\Bot\ArmadorDeTandas;
 use App\Services\MercadoLibre\Bot\ContextoTanda;
 use App\Services\MercadoLibre\Bot\Decision;
 use App\Services\MercadoLibre\Bot\MotorDecision;

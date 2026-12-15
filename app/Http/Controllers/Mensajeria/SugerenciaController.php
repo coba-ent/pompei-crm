@@ -3,31 +3,66 @@
 namespace App\Http\Controllers\Mensajeria;
 
 use App\Http\Controllers\Controller;
-use App\Jobs\GenerarSugerenciaMercadoLibre;
+use App\Jobs\EvaluarTandaMercadoLibre;
+use App\Models\Integraciones\MercadoLibreBotConfiguracion;
 use App\Models\Integraciones\MercadoLibreConversacion;
-use App\Models\Integraciones\MercadoLibreMensaje;
+use App\Models\Integraciones\MercadoLibreSugerencia;
+use App\Services\MercadoLibre\Bot\GestionesMercadoLibre;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
-/**
- * Generación de sugerencias bajo demanda (spec 033, US2, FR-006) — usado
- * cuando el switch está apagado, o para repedir una sugerencia con error.
- */
+/** Pedir una sugerencia a mano y descartar una que no corresponde (spec 126, US3). */
 class SugerenciaController extends Controller
 {
-    public function store(MercadoLibreConversacion $conversacion): JsonResponse
+    public function store(Request $request, MercadoLibreConversacion $conversacion): JsonResponse
     {
-        // reorder() necesario — ver comentario en EnvioRespuestaMercadoLibre::enviar() (mismo bug).
-        $mensaje = $conversacion->mensajes()->where('origen', 'comprador')->reorder('enviado_en', 'desc')->first();
-
-        if (! $mensaje instanceof MercadoLibreMensaje) {
-            return response()->json([
-                'ok' => false,
-                'message' => 'La conversación no tiene ningún mensaje del comprador para sugerir una respuesta.',
-            ], 422);
+        if (! MercadoLibreBotConfiguracion::actual()->activo) {
+            return $this->rechazo('El bot está apagado.');
         }
 
-        GenerarSugerenciaMercadoLibre::dispatch($mensaje);
+        if ($conversacion->tipo !== 'post_venta') {
+            return $this->rechazo('El bot no sugiere respuestas para las preguntas de antes de comprar.');
+        }
 
-        return response()->json(['ok' => true, 'estado' => 'generando'], 202);
+        $ultimo = $conversacion->mensajes()->reorder('enviado_en', 'desc')->orderByDesc('id')->first();
+
+        if ($ultimo?->origen !== 'comprador') {
+            return $this->rechazo('No hay ningún mensaje del comprador sin contestar.');
+        }
+
+        $generando = $conversacion->sugerencias()->vigentes()
+            ->where('estado', MercadoLibreSugerencia::GENERANDO)->get()
+            ->contains(fn (MercadoLibreSugerencia $s) => ! $s->vencida());
+
+        if (! $generando) {
+            $sugerencia = $conversacion->sugerencias()->create([
+                'ml_mensaje_id' => $ultimo->id, 'estado' => MercadoLibreSugerencia::GENERANDO, 'pedida_por' => $request->user()->id,
+            ]);
+            EvaluarTandaMercadoLibre::dispatch($ultimo->id, $sugerencia->id);
+        }
+
+        return response()->json(['ok' => true], 202);
+    }
+
+    /** "No corresponde": cuenta como error del bot y cierra la gestión que esa sugerencia creó. */
+    public function descartar(Request $request, MercadoLibreSugerencia $sugerencia, GestionesMercadoLibre $gestiones): JsonResponse
+    {
+        if (! MercadoLibreSugerencia::vigentes()->whereKey($sugerencia->id)->exists()) {
+            return $this->rechazo('La sugerencia ya no está vigente.');
+        }
+
+        DB::transaction(function () use ($request, $sugerencia, $gestiones) {
+            $sugerencia->update(['descartada_en' => now(), 'descartada_por' => $request->user()->id]);
+            $gestiones->descartarDe($sugerencia, $request->user()->id);
+            $sugerencia->conversacion->touch();
+        });
+
+        return response()->json(['ok' => true]);
+    }
+
+    private function rechazo(string $mensaje): JsonResponse
+    {
+        return response()->json(['ok' => false, 'message' => $mensaje], 422);
     }
 }

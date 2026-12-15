@@ -156,7 +156,8 @@ promete algo que nadie ve. A definir en la spec.
    con claude-haiku-5.5 **sobre etiquetas corregidas**; con las originales 91,7–92,4 % y 1 grave.
    El usuario aprobó las 6 etiquetas cambiadas (15/12/2026), así que el paso 3 queda cerrado.
 4. **Producción en modo sugerencia** (una persona aprieta enviar), midiendo aciertos con casos reales.
-   📋 especificado 15/12/2026 — `specs/126-bot-ml-sugerencias/`; sin implementar.
+   ✅ implementado en local 15/12/2026 (spec 126, `specs/126-bot-ml-sugerencias/`), sin desplegar ni
+   encender. Se mide con `php artisan mensajeria:bot-informe`.
 5. **Automático caso por caso**, empezando por los que siempre acierta — antes, identificar y apagar
    el contestador automático que ya tiene la cuenta.
 

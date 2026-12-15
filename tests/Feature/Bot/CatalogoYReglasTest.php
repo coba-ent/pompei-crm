@@ -34,6 +34,34 @@ class CatalogoYReglasTest extends TestCase
         new CatalogoCasos(['x' => ['modo' => 'sugerencia', 'textos' => ['default' => 'Mirá https://ejemplo.com']]]);
     }
 
+    /** Spec 126 (FR-013): se valida el texto ya armado, con el agregado y el estado de envío. */
+    public function test_rechaza_textos_que_armados_superan_los_350_caracteres(): void
+    {
+        new CatalogoCasos(['x' => ['modo' => 'automatico', 'textos' => ['default' => str_repeat('a', 350)]]]);
+
+        foreach ([
+            ['default' => str_repeat('a', 300), 'agregado_sin_foto' => str_repeat('b', 50)],
+            ['default' => str_repeat('a', 335).'{estado_envio}'],
+        ] as $textos) {
+            try {
+                new CatalogoCasos(['x' => ['modo' => 'automatico', 'textos' => $textos]]);
+                $this->fail('Tenía que rechazar el texto.');
+            } catch (InvalidArgumentException $e) {
+                $this->assertStringContainsString('supera el largo', $e->getMessage());
+            }
+        }
+    }
+
+    public function test_gestion_de_cada_caso_y_rechazo_de_una_inexistente(): void
+    {
+        $c = new CatalogoCasos();
+        $this->assertSame(['factura', 'entrega', 'cambio', 'embalaje', null, null], array_map(
+            fn ($caso) => $c->gestion($caso), ['factura', 'entrega', 'danado', 'embalaje', 'cuando_llega', 'otro']));
+
+        $this->expectException(InvalidArgumentException::class);
+        new CatalogoCasos(['x' => ['modo' => 'persona', 'gestion' => 'inventada']]);
+    }
+
     public function test_variantes_de_texto_segun_contexto(): void
     {
         $c = new CatalogoCasos();

@@ -1,0 +1,172 @@
+<?php
+
+namespace App\Services\MercadoLibre\Bot;
+
+use App\Models\Integraciones\MercadoLibreConversacion;
+use App\Models\Integraciones\MercadoLibreSugerencia;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * Decide la última tanda de una conversación y guarda el resultado como sugerencia (spec 126).
+ * NUNCA envía nada: el envío es siempre de una persona, por EnvioRespuestaMercadoLibre.
+ */
+class SugeridorMercadoLibre
+{
+    public function __construct(
+        private readonly ContextoReal $contextoReal,
+        private readonly MotorDecision $motor,
+        private readonly GestionesMercadoLibre $gestiones,
+    ) {}
+
+    /** @param MercadoLibreSugerencia|null $pedida fila "generando" creada al pedirla a mano */
+    public function evaluar(MercadoLibreConversacion $conversacion, ?MercadoLibreSugerencia $pedida = null): ?MercadoLibreSugerencia
+    {
+        $ultimo = $conversacion->mensajes()->reorder('enviado_en', 'desc')->orderByDesc('id')->first();
+
+        if ($conversacion->tipo !== 'post_venta' || $ultimo?->origen !== 'comprador') {
+            return $this->sinNada($conversacion, $pedida);
+        }
+
+        $sugerencia = $pedida ?? MercadoLibreSugerencia::create([
+            'ml_conversacion_id' => $conversacion->id, 'ml_mensaje_id' => $ultimo->id,
+            'estado' => MercadoLibreSugerencia::GENERANDO,
+        ]);
+
+        try {
+            if ($this->topeDelDiaAlcanzado()) {
+                return $this->fallo($sugerencia, 'Se alcanzó el tope de gasto de IA de hoy. Contestá a mano.');
+            }
+
+            $datos = $this->contextoReal->armar($conversacion, $pedida !== null);
+
+            if ($datos === null) { // el negocio contestó mientras tanto
+                return $this->sinNada($conversacion, $sugerencia);
+            }
+
+            return $this->guardar($conversacion, $sugerencia, $this->motor->decidir($datos['tanda'], $datos['contexto']), $datos);
+        } catch (Throwable $e) {
+            // Sólo la clase: el mensaje de una excepción puede traer el texto del comprador (FR-030).
+            Log::warning('[bot-ml] no se pudo generar una sugerencia', ['sugerencia' => $sugerencia->id, 'error' => class_basename($e)]);
+
+            return $this->fallo($sugerencia, 'No se pudo generar la sugerencia.');
+        }
+    }
+
+    public function fallo(MercadoLibreSugerencia $sugerencia, string $mensaje, array $datos = []): MercadoLibreSugerencia
+    {
+        $sugerencia->update(['estado' => MercadoLibreSugerencia::ERROR, 'error_mensaje' => $mensaje, 'generada_en' => now()] + $datos);
+
+        // Un intento fallido anterior del mismo mensaje ya no aporta nada.
+        MercadoLibreSugerencia::where('ml_mensaje_id', $sugerencia->ml_mensaje_id)->whereKeyNot($sugerencia->id)
+            ->where('estado', MercadoLibreSugerencia::ERROR)->whereNull('reemplazada_en')->update(['reemplazada_en' => now()]);
+
+        $sugerencia->conversacion?->touch();
+
+        return $sugerencia;
+    }
+
+    private function sinNada(MercadoLibreConversacion $conversacion, ?MercadoLibreSugerencia $sugerencia): null
+    {
+        if ($sugerencia) {
+            $sugerencia->delete();
+            $conversacion->touch();
+        }
+
+        return null;
+    }
+
+    private function guardar(MercadoLibreConversacion $conversacion, MercadoLibreSugerencia $sugerencia, Decision $d, array $datos): MercadoLibreSugerencia
+    {
+        $comunes = [
+            'ml_mensaje_id' => end($datos['mensaje_ids']),
+            'modo' => $d->modo, 'caso' => $d->casoDetectado, 'motivo' => $d->motivo, 'confianza' => $d->confianza,
+            'modelo' => $d->modelo, 'costo_usd' => $d->costoUsd, 'deriva' => $d->deriva,
+        ];
+
+        if ($d->error !== null) {
+            return $this->fallo($sugerencia, 'No se pudo generar la sugerencia: la IA no respondió bien.', $comunes);
+        }
+
+        return DB::transaction(function () use ($conversacion, $sugerencia, $d, $datos, $comunes) {
+            // Decisiones anteriores sobre parte de esta misma tanda (R2). Las descartadas no se tocan:
+            // son errores del bot marcados por una persona y el informe las tiene que contar (FR-023).
+            $reemplazadas = MercadoLibreSugerencia::where('ml_conversacion_id', $conversacion->id)
+                ->whereKeyNot($sugerencia->id)->whereNull('reemplazada_en')->whereNull('descartada_en')
+                ->whereIn('ml_mensaje_id', $datos['mensaje_ids'])->pluck('id')->all();
+            MercadoLibreSugerencia::whereKey($reemplazadas)->update(['reemplazada_en' => now()]);
+
+            [$estado, $texto, $aviso] = $this->paraPantalla($d, $datos['estado_envio'], $sugerencia->pedida_por !== null);
+
+            $sugerencia->update([
+                'estado' => $estado, 'texto_sugerido' => $texto, 'aviso' => $aviso, 'generada_en' => now(),
+                'modo' => $d->atiende() && $texto === null ? Decision::PERSONA : $d->modo,
+            ] + $comunes);
+
+            if ($tipo = $this->gestionDe($d)) {
+                $detalle = trim($datos['tanda']->texto().($datos['tanda']->tieneAdjunto() ? "\n(mandó adjuntos)" : ''));
+                $this->gestiones->abrir($sugerencia, $tipo, $detalle, $reemplazadas);
+            }
+
+            $conversacion->touch();
+
+            return $sugerencia;
+        });
+    }
+
+    /** @return array{0: string, 1: ?string, 2: ?string} estado, texto y aviso */
+    private function paraPantalla(Decision $d, ?string $estadoEnvio, bool $aMano): array
+    {
+        if ($d->atiende()) {
+            $texto = $estadoEnvio !== null ? str_replace('{estado_envio}', $estadoEnvio, (string) $d->texto) : (string) $d->texto;
+
+            // Una plantilla sin completar no puede llegar a la pantalla (R4).
+            return str_contains($texto, '{')
+                ? [MercadoLibreSugerencia::PERSONA, null, 'El envío figura entregado o con un problema, o no se pudo consultar en Mercado Libre.']
+                : [MercadoLibreSugerencia::LISTA, $texto, null];
+        }
+
+        if ($d->modo === Decision::PERSONA) {
+            return [MercadoLibreSugerencia::PERSONA, null, $this->avisoPersona($d)];
+        }
+
+        // Cierre, sólo foto o persona reciente: no se muestra, salvo que la hayan pedido a mano.
+        return $aMano
+            ? [MercadoLibreSugerencia::PERSONA, null, $d->modo === Decision::ESPERAR
+                ? 'Sólo mandó adjuntos: hay que mirarlos en Mercado Libre.'
+                : 'Parece un mensaje de cierre, no hace falta contestar.']
+            : [MercadoLibreSugerencia::SIN_ACCION, null, null];
+    }
+
+    private function avisoPersona(Decision $d): string
+    {
+        return match (true) {
+            $d->casoDetectado === null => 'Tiene palabras de queja seria o reclamo.',
+            $d->faltaContexto && $d->casoDetectado === 'entrega' => 'No se pudo saber si va por cadetería o Mercado Envíos.',
+            $d->faltaContexto => 'No hay un texto aprobado para este producto.',
+            $d->casoDetectado === 'otro' => 'No es ninguno de los casos que el bot conoce.',
+            $this->motor->catalogo()->modo($d->casoDetectado) === 'persona' => 'Este caso lo contesta siempre una persona.',
+            default => 'El bot no está seguro de que sea este caso.',
+        };
+    }
+
+    /**
+     * El pedido del comprador existe aunque no haya texto para sugerir (falta el envío) o ya se
+     * le haya contestado ese caso. Con confianza baja no: el caso no es seguro (FR-015).
+     */
+    private function gestionDe(Decision $d): ?string
+    {
+        $seguro = $d->atiende() || $d->faltaContexto || $d->modo === Decision::NO_INTERVIENE;
+
+        return $seguro && $d->casoDetectado ? $this->motor->catalogo()->gestion($d->casoDetectado) : null;
+    }
+
+    private function topeDelDiaAlcanzado(): bool
+    {
+        $inicio = now()->setTimezone(config('app.display_timezone'))->startOfDay()->utc();
+
+        return (float) MercadoLibreSugerencia::where('created_at', '>=', $inicio)->sum('costo_usd')
+            >= (float) config('bot_mensajeria.ia.tope_usd_por_dia', 0.5);
+    }
+}

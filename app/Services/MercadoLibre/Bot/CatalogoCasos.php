@@ -15,6 +15,9 @@ class CatalogoCasos
 
     private const REQUIERE = ['envio_conocido', 'botiquin'];
 
+    /** Estado de envío más largo que puede ocupar el lugar de {estado_envio}. */
+    private const ESTADO_ENVIO_MAS_LARGO = 'listo para despachar';
+
     /** @var array<string, array> */
     private array $casos;
 
@@ -48,6 +51,12 @@ class CatalogoCasos
     public function esAltoRiesgo(string $codigo): bool
     {
         return (bool) ($this->casos[$codigo]['alto_riesgo'] ?? false);
+    }
+
+    /** Tipo de gestión que deja abierta este caso (spec 126), o null. */
+    public function gestion(?string $codigo): ?string
+    {
+        return $this->casos[$codigo]['gestion'] ?? null;
     }
 
     /** Casos que el bot contesta o sugiere (los que cuentan para el puntaje). @return list<string> */
@@ -108,7 +117,18 @@ class CatalogoCasos
                 && array_diff(array_keys($caso['textos']), ['cadeteria', 'mercado_envios']) !== []) {
                 throw new InvalidArgumentException("Caso {$codigo}: las variantes de envío son 'cadeteria' y 'mercado_envios'.");
             }
+            if (isset($caso['gestion']) && ! array_key_exists($caso['gestion'], (array) config('bot_mensajeria.gestiones', []))) {
+                throw new InvalidArgumentException("Caso {$codigo}: 'gestion' inválida.");
+            }
             foreach ($caso['textos'] ?? [] as $variante => $texto) {
+                $armado = str_replace('{estado_envio}', self::ESTADO_ENVIO_MAS_LARGO, (string) $texto);
+                if ($variante === 'default' && isset($caso['textos']['agregado_sin_foto'])) {
+                    $armado .= ' '.$caso['textos']['agregado_sin_foto'];
+                }
+                if (mb_strlen($armado) > (int) config('bot_mensajeria.max_caracteres', 350)) {
+                    throw new InvalidArgumentException("Caso {$codigo} ({$variante}): el texto supera el largo que acepta Mercado Libre.");
+                }
+
                 if (self::tieneContacto((string) $texto)) {
                     throw new InvalidArgumentException("Caso {$codigo} ({$variante}): el texto no puede tener teléfonos, mails ni links.");
                 }

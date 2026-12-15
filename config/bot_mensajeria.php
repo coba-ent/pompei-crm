@@ -27,6 +27,8 @@ return [
         // Los casos en modo sugerencia los revisa una persona antes de enviar: aceptan menos confianza.
         'umbral_sugerencia' => (float) env('BOT_IA_UMBRAL_SUGERENCIA', 0.7),
         'tope_usd_por_corrida' => (float) env('BOT_IA_TOPE_USD', 2),
+        // Spec 126: gasto máximo por día en producción (protección contra bucles).
+        'tope_usd_por_dia' => (float) env('BOT_IA_TOPE_USD_DIA', 0.5),
         'timeout_segundos' => 30,
         // Mensajes previos de la conversación que se le pasan a la IA como contexto.
         'mensajes_previos' => 12,
@@ -37,6 +39,29 @@ return [
 
     // Si una persona contestó en la conversación dentro de esta ventana, el bot no interviene.
     'ventana_humano_horas' => 24,
+
+    // Spec 126: segundos sin mensajes nuevos antes de decidir (que termine de escribir).
+    'espera_segundos' => 60,
+
+    // Largo máximo que acepta Mercado Libre en la mensajería post-venta.
+    'max_caracteres' => 350,
+
+    // Una sugerencia que sigue "generando" después de esto se muestra como error.
+    'sugerencia_vencida_segundos' => 120,
+
+    // Cuándo un caso se considera listo para contestarse solo (recomendación del informe).
+    'criterio_automatico' => ['min_enviadas' => 15, 'min_sin_cambios' => 0.95],
+
+    // Casos con texto provisorio, sin confirmar por Pompei (estudio §6, preguntas 2 y 4).
+    'textos_provisorios' => ['entrega', 'instalacion'],
+
+    // Pendientes que deja un caso detectado (cada caso los referencia con `gestion`).
+    'gestiones' => [
+        'factura' => ['etiqueta' => 'Factura pedida', 'icono' => 'fa-file-invoice'],
+        'cambio' => ['etiqueta' => 'Cambio pendiente', 'icono' => 'fa-rotate'],
+        'entrega' => ['etiqueta' => 'Indicación de entrega', 'icono' => 'fa-truck'],
+        'embalaje' => ['etiqueta' => 'Embalaje extra', 'icono' => 'fa-box'],
+    ],
 
     'laboratorio' => [
         // Carpeta local FUERA del repo con historial.jsonl, etiquetas.json, contexto.json y reportes/.
@@ -75,6 +100,7 @@ return [
             'textos' => [
                 'default' => 'Hola, ¿cómo estás? Ya solicitamos tu factura. En menos de 48 horas te la dejamos por este medio. ¡Gracias!',
             ],
+            'gestion' => 'factura',
             'accion' => 'Marcar en la venta "factura pedida por el comprador", con los datos fiscales que escribió para que una persona los verifique.',
         ],
         'entrega' => [
@@ -86,6 +112,7 @@ return [
                 'cadeteria' => '¡Genial! Tomamos tus indicaciones, ya fueron comunicadas a cadetería. ¡Gracias!',
                 'mercado_envios' => '¡Gracias por avisarnos! El envío lo gestiona Mercado Envíos: si no pueden entregarlo, vuelven a pasar al día siguiente.',
             ],
+            'gestion' => 'entrega',
             'accion' => 'Guardar la indicación de entrega en la venta, visible para quien despacha.',
         ],
         'danado' => [
@@ -96,6 +123,7 @@ return [
                 'default' => 'Lamentamos mucho que el producto haya llegado así. Para avanzar, indicanos en qué dirección y localidad lo recibiste, y dentro de las 24 horas nos comunicamos nuevamente.',
                 'agregado_sin_foto' => 'Si podés, envianos también una foto del producto y del embalaje.',
             ],
+            'gestion' => 'cambio',
             'accion' => 'Marcar la venta como "pendiente de cambio".',
         ],
         'cuando_llega' => [
@@ -103,7 +131,7 @@ return [
             'descripcion' => 'El comprador pregunta cuándo o a qué hora llega su pedido, si ya fue despachado, si está todo bien con el envío, o avisa que no llegó o que no vino el repartidor. Ej.: "a qué hora llega?", "me llega hoy?", "la entrega es mañana, ¿es así?", "no llegó el envío, lo necesito hoy", "estoy esperando y no llegó, necesito que llegue antes de las 21", "¿alguna novedad de lo mío?", "qué pasa con mi producto?". Si el comprador reclama que no llegó, esto tiene prioridad sobre las indicaciones de horario que agregue.',
             'modo' => 'sugerencia',
             'textos' => [
-                // Plantilla: el estado real del envío se integra en el paso 4 (FR-001b).
+                // Plantilla: SugeridorMercadoLibre completa {estado_envio} con el dato de ML (spec 126).
                 'default' => 'Hola, ¿cómo estás? Tu pedido figura: {estado_envio}. ¡Gracias por tu compra!',
             ],
             'accion' => null,
@@ -125,6 +153,7 @@ return [
             'textos' => [
                 'default' => '¡Sí! Lo despachamos con embalaje extra. ¡Gracias por avisarnos!',
             ],
+            'gestion' => 'embalaje',
             'accion' => 'Nota en la venta para despacho: embalaje extra.',
         ],
         'equivocado' => [

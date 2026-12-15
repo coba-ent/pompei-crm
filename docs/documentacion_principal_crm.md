@@ -3679,7 +3679,7 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
   tablas nuevas. Resultado: 95,5–96,2 % y 0 graves con 6 etiquetas corregidas (91,7–92,4 % y 1 grave con
   las originales; el usuario aprobó las correcciones el 15/12/2026). Ver `docs/bot_mensajeria_ml/laboratorio.md` y
   `specs/125-laboratorio-bot-ml/`.
-- **Spec 126 — sugerencias en producción (📋 especificada 15/12/2026, sin implementar)**: paso 4 del plan.
+- **Spec 126 — sugerencias en producción (implementada en local 15/12/2026, sin desplegar; el bot sale apagado)**: paso 4 del plan.
   Un minuto después del último mensaje post-venta del comprador, el bot muestra en la conversación el caso
   reconocido y el texto fijo aprobado; **una persona lo revisa y aprieta enviar, el bot nunca envía solo**.
   Reglas nuevas:
@@ -3694,6 +3694,12 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
   - **"No corresponde"** descarta la sugerencia y su gestión, y cuenta como error del bot.
   - **Criterio para pasar un caso a automático (paso 5)**: ≥ 15 enviadas desde la sugerencia, ≥ 95 % sin
     cambios y 0 descartadas, según `mensajeria:bot-informe`. Lo decide el usuario, caso por caso.
+  - El cuadro de respuesta admite 350 caracteres en post-venta y 2000 en preguntas (lo que acepta Mercado
+    Libre), y guarda lo escrito por conversación: al pasar a otro comprador no se arrastra el texto.
+  - Encender el bot exige la clave de la IA en el servidor (`OPENROUTER_API_KEY`). Al apagarlo desaparecen
+    las sugerencias; las gestiones abiertas siguen a la vista.
+  - **Arreglos de la bandeja hechos de paso**: la lista mostraba el **primer** mensaje de cada conversación en
+    lugar del último (spec 124); y el chat queda siempre en el último mensaje aunque aparezcan paneles abajo.
   - Reemplaza las sugerencias de texto libre de la spec 033 (y sus instrucciones de tono). Tope de gasto de
     IA: USD 0,50 por día. Detalle en `specs/126-bot-ml-sugerencias/`.
   - Hallazgo del relevamiento: la cuenta ya tiene algo que contesta preguntas solo, en ~4 s, firmando

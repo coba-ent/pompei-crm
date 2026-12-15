@@ -48,6 +48,7 @@ use App\Http\Controllers\Seguimientos\SeguimientoPresupuestoController;
 use App\Http\Controllers\Integraciones\WhatsappWebhookController;
 use App\Http\Controllers\ListaPrecioController;
 use App\Http\Controllers\Mensajeria\ConversacionController;
+use App\Http\Controllers\Mensajeria\GestionController;
 use App\Http\Controllers\Mensajeria\SugerenciaController;
 use App\Http\Controllers\MiPerfilController;
 use App\Http\Controllers\Monitoreo\MonitoreoController;
@@ -128,10 +129,13 @@ Route::middleware('auth')->group(function () {
             Route::get('{conversacion}', [ConversacionController::class, 'show'])->name('show');
             Route::get('{conversacion}/contexto', [ConversacionController::class, 'contexto'])->name('contexto');
             Route::get('{conversacion}/envio', [ConversacionController::class, 'envio'])->name('envio');
-            Route::post('{conversacion}/sugerencia', [SugerenciaController::class, 'store'])->name('sugerencia');
         });
         Route::middleware('permiso:mensajeria.responder')->group(function () {
             Route::post('{conversacion}/responder', [ConversacionController::class, 'responder'])->name('responder');
+            // Bot en modo sugerencia (spec 126).
+            Route::post('{conversacion}/sugerencia', [SugerenciaController::class, 'store'])->name('sugerencia');
+            Route::post('sugerencias/{sugerencia}/descartar', [SugerenciaController::class, 'descartar'])->name('sugerencias.descartar');
+            Route::patch('gestiones/{gestion}', [GestionController::class, 'update'])->name('gestiones.update');
         });
     });
 

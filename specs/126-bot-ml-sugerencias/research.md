@@ -93,7 +93,7 @@ migración marca las filas viejas de `ml_sugerencias` como reemplazadas: no se v
 ## R9 — Fallas, costo y privacidad
 
 - Error de IA o de ML → sugerencia `error` con mensaje entendible y "Reintentar". El trabajo tiene 1 intento y
-  90 s de límite; `failed()` marca el error. Una fila `generando` de más de 2 minutos se muestra como error.
+  80 s de límite (menos que los 90 s de `retry_after` de la cola, para que no lo tome otro worker); `failed()` marca el error. Una fila `generando` de más de 2 minutos se muestra como error.
 - Tope diario: suma de `costo_usd` del día (hora argentina) contra `ia.tope_usd_por_dia`. Protege de bucles;
   el uso esperado es menor a USD 0,01 por día.
 - `motivo` de la IA puede citar al comprador: se guarda en la base, nunca en logs ni en el informe agregado.

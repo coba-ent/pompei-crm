@@ -26,7 +26,9 @@ class EnviarRespuestaMercadoLibreRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'texto' => ['required', 'string', 'max:2000'],
+            // Mercado Libre acepta 350 caracteres en post-venta y 2000 en preguntas (spec 126).
+            'texto' => ['required', 'string', 'max:'.($this->route('conversacion')?->tipo === 'post_venta'
+                ? (int) config('bot_mensajeria.max_caracteres', 350) : 2000)],
             'sugerencia_id' => ['nullable', 'integer', 'exists:ml_sugerencias,id'],
         ];
     }

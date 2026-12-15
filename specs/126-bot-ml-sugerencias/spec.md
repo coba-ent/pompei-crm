@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-15
 
-**Status**: Draft
+**Status**: Implementada en local (15/12/2026), sin desplegar
 
 **Input**: User description: "sí, de acuerdo, arrancá con la spec de sugerencias" — paso 4 del plan del
 bot (`docs/bot_mensajeria_ml/decisiones-pendientes.md` §"Plan del bot — 14/12/2026"): el bot reconoce el

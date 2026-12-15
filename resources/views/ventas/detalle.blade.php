@@ -84,6 +84,22 @@
             </div>
         @endif
 
+        {{-- Spec 126: lo que pidió el comprador por mensaje y falta hacer. Es un aviso, no cambia la venta. --}}
+        @foreach ($gestionesMl as $gestion)
+            <div class="alert alert-info d-flex align-items-start gap-2 mb-3 js-gestion-ml">
+                <i class="fas {{ $gestion->icono() }} mt-1"></i>
+                <div class="flex-grow-1" style="min-width: 0;">
+                    <strong>{{ $gestion->etiqueta() }}</strong>
+                    <small class="ms-1">mensaje de Mercado Libre del {{ $gestion->created_at?->local()->format('d/m/Y H:i') }}</small>
+                    <div class="small" style="white-space: pre-wrap; word-break: break-word;">{{ $gestion->detalle }}</div>
+                </div>
+                @can('mensajeria.responder')
+                    <button type="button" class="btn btn-sm btn-outline-success text-nowrap js-resolver-gestion-ml"
+                            data-url="{{ route('mensajeria.gestiones.update', $gestion) }}">Marcar resuelta</button>
+                @endcan
+            </div>
+        @endforeach
+
         {{-- Barra de ecuación (informe §3.8) --}}
         <div class="card mb-3">
             <div class="card-body">

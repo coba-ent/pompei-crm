@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Mensajeria\EnviarRespuestaMercadoLibreRequest;
 use App\Models\Integraciones\MercadoLibreBotConfiguracion;
 use App\Models\Integraciones\MercadoLibreConversacion;
+use App\Models\Integraciones\MercadoLibreGestion;
 use App\Models\Integraciones\MercadoLibreMensaje;
 use App\Models\Integraciones\MercadoLibreSugerencia;
 use App\Services\MercadoLibre\Mensajeria\ContextoConversacion;
@@ -41,7 +42,9 @@ class ConversacionController extends Controller
     public function datatable(Request $request): JsonResponse
     {
         $query = MercadoLibreConversacion::query()
-            ->with(['publicacionProducto.producto:id,nombre', 'orden:id,ml_order_id'])
+            ->with(['publicacionProducto.producto:id,nombre', 'orden:id,ml_order_id', 'gestionesAbiertas'])
+            // Spec 126 (FR-018): con algo pendiente de hacer, esté o no contestada.
+            ->when($request->boolean('gestion'), fn ($q) => $q->whereHas('gestionesAbiertas'))
             ->orderByDesc('ultimo_mensaje_en');
 
         return DataTables::eloquent($query)
@@ -58,10 +61,14 @@ class ConversacionController extends Controller
                 return $c->pack_id_ml ? 'Pack '.$c->pack_id_ml.' (sin sincronizar)' : '—';
             })
             ->addColumn('ultimo_mensaje', function (MercadoLibreConversacion $c) {
-                $ultimo = $c->mensajes()->latest('enviado_en')->first();
+                // reorder(): la relación ya ordena ascendente; con latest() salía el más viejo.
+                $ultimo = $c->mensajes()->reorder('enviado_en', 'desc')->orderByDesc('id')->first();
 
                 return $ultimo ? \Illuminate\Support\Str::limit($ultimo->texto, 80) : '';
             })
+            ->addColumn('gestiones', fn (MercadoLibreConversacion $c) => $c->gestionesAbiertas
+                ->map(fn (MercadoLibreGestion $g) => ['tipo' => $g->tipo, 'etiqueta' => $g->etiqueta()])->values()->all())
+            ->removeColumn('gestiones_abiertas')
             ->editColumn('ultimo_mensaje_en', fn (MercadoLibreConversacion $c) => $c->ultimo_mensaje_en?->local()->format('d/m/Y H:i'))
             ->filterColumn('comprador', function ($query, $palabra) {
                 $query->where(function ($q) use ($palabra) {
@@ -76,7 +83,20 @@ class ConversacionController extends Controller
     {
         $conversacion->load(['mensajes', 'publicacionProducto.producto:id,nombre', 'orden:id,ml_order_id']);
 
-        return response()->json(['ok' => true, 'conversacion' => $conversacion]);
+        $bot = (bool) MercadoLibreBotConfiguracion::actual()->activo && $conversacion->tipo === 'post_venta';
+
+        return response()->json(['ok' => true, 'conversacion' => array_merge($conversacion->toArray(), [
+            'sugerencias' => $bot
+                ? $conversacion->sugerencias()->vigentes()->orderByDesc('id')->get()
+                    ->map(fn (MercadoLibreSugerencia $s) => $s->paraPantalla())->all()
+                : [],
+            // También con el bot apagado: lo pendiente hay que hacerlo igual (FR-026).
+            'gestiones' => $conversacion->gestiones()->with('cerradaPor:id,name')
+                ->where(fn ($q) => $q->where('estado', MercadoLibreGestion::ABIERTA)
+                    ->orWhere(fn ($w) => $w->where('estado', MercadoLibreGestion::RESUELTA)->where('cerrada_en', '>=', now()->subDays(30))))
+                ->orderBy('estado')->orderByDesc('id')->get()
+                ->map(fn (MercadoLibreGestion $g) => $g->paraPantalla())->all(),
+        ])]);
     }
 
     /** Panel lateral: venta asociada (post-venta) o producto (pregunta) — spec 124. */
@@ -96,6 +116,7 @@ class ConversacionController extends Controller
      * que el CRM guardó o cambió el registro (`created_at`/`updated_at`), NO la fecha del mensaje en
      * ML — un mensaje que llega al CRM unos segundos después de su fecha en ML se perdía con el cursor
      * anterior por `enviado_en`. Se solapan 2 s y el cliente deduplica por `id`.
+     * Spec 126: un cambio de sugerencia o gestión toca la conversación, así que llega por acá.
      */
     public function actualizaciones(Request $request): JsonResponse
     {
@@ -109,13 +130,13 @@ class ConversacionController extends Controller
         $desde = $request->input('desde');
 
         if (! $desde) {
-            return response()->json($base + ['conversaciones' => [], 'mensajes' => [], 'sugerencias' => []]);
+            return response()->json($base + ['conversaciones' => [], 'mensajes' => []]);
         }
 
         try {
             $corte = Carbon::parse($desde)->utc()->subSeconds(self::SOLAPAMIENTO_SEGUNDOS);
         } catch (\Throwable) {
-            return response()->json($base + ['conversaciones' => [], 'mensajes' => [], 'sugerencias' => []]);
+            return response()->json($base + ['conversaciones' => [], 'mensajes' => []]);
         }
 
         $conversaciones = MercadoLibreConversacion::query()
@@ -135,16 +156,9 @@ class ConversacionController extends Controller
             ->orderBy('id')
             ->get(['id', 'ml_conversacion_id', 'origen', 'texto', 'enviado_en']);
 
-        // Spec 033, US2 (R5 de research.md): mismo mecanismo de polling para el estado de sugerencia.
-        $sugerencias = MercadoLibreSugerencia::query()
-            ->where('updated_at', '>', $corte)
-            ->orderBy('updated_at')
-            ->get(['id', 'ml_mensaje_id', 'estado', 'texto_sugerido', 'error_mensaje']);
-
         return response()->json($base + [
             'conversaciones' => $conversaciones,
             'mensajes' => $mensajes,
-            'sugerencias' => $sugerencias,
         ]);
     }
 

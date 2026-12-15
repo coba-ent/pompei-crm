@@ -6,6 +6,9 @@
  * Spec 124: tiempo real (consulta de novedades cada 5 s, sin recargar: lista, chat abierto,
  * toast, fila resaltada y pendientes en el título de la pestaña) y panel lateral con la
  * venta asociada (post-venta) o el producto (pregunta).
+ *
+ * Spec 126: sugerencias del bot (una persona las envía) y gestiones pendientes; las dos vienen
+ * con la conversación y se refrescan con la misma consulta de novedades.
  */
 (function () {
     'use strict';
@@ -37,7 +40,8 @@
     $.ajaxSetup({ headers: { 'X-CSRF-TOKEN': CSRF } });
 
     const POLL_MS = 5000;
-    const MAX_CARACTERES = 2000;
+    // Lo que acepta Mercado Libre: 350 en post-venta, 2000 en preguntas (spec 126).
+    const maxCaracteres = () => (conversacionActualTipo === 'post_venta' ? 350 : 2000);
     let tabla = null;
     let conversacionActualId = null;
     let conversacionActualTipo = null;
@@ -48,11 +52,13 @@
     const conversacionesNuevas = new Set();
     const tituloBase = document.title;
 
-    // Spec 033, US2/US3: sugerencias de IA por mensaje (ml_mensaje_id -> {id, estado,
-    // texto_sugerido, error_mensaje}), alimentado por el mismo polling de actualizaciones.
-    const sugerenciasPorMensaje = {};
-    let ultimoMensajeCompradorId = null;
+    // Spec 126: sugerencias vigentes de la conversación abierta (vienen con ella), cuál se usó y
+    // qué texto quedó a medio escribir en cada conversación: si se cambia de chat, el borrador no
+    // se puede mandar a otro comprador.
+    let sugerenciasActuales = [];
     let sugerenciaSeleccionadaId = null;
+    let conversacionPintadaId = null;
+    const borradores = {};
 
     function escapeHtml(texto) {
         return $('<div>').text(texto == null ? '' : String(texto)).html();
@@ -88,7 +94,10 @@
                 processing: 'Cargando...',
             },
             order: [[2, 'desc']],
-            ajax: { url: rutas.datatable },
+            ajax: {
+                url: rutas.datatable,
+                data: function (d) { if ($('#mensajeria-filtro-gestion').is(':checked')) { d.gestion = 1; } },
+            },
             columns: [
                 { data: null, name: 'comprador', orderable: false, searchable: true, render: (data, type, row) => renderFilaConversacion(row) },
                 { data: 'estado', name: 'estado', orderable: false, searchable: false, visible: false },
@@ -119,6 +128,9 @@
 
     function inicializarBuscador() {
         let temporizador = null;
+        $('#mensajeria-filtro-gestion').prop('checked', false).on('change', function () {
+            if (tabla) { tabla.draw(); }
+        });
         $('#mensajeria-buscador').on('input', function () {
             const valor = $(this).val();
             clearTimeout(temporizador);
@@ -138,6 +150,10 @@
                 '<div class="mensajeria-fila-texto">' +
                     '<div class="mensajeria-fila-nombre">' + escapeHtml(nombre) + '</div>' +
                     '<div class="mensajeria-fila-preview">' + escapeHtml(preview) + '</div>' +
+                    ((row.gestiones || []).length
+                        ? '<div class="mensajeria-fila-gestiones">' + row.gestiones.map((g) =>
+                            '<span class="badge mensajeria-badge-gestion">' + escapeHtml(g.etiqueta) + '</span>').join('') + '</div>'
+                        : '') +
                 '</div>' +
                 '<div class="mensajeria-fila-meta">' +
                     '<span class="badge ' + claseBadgeEstado(row.estado) + ' mensajeria-badge-estado">' + etiquetaEstado(row.estado) + '</span>' +
@@ -157,7 +173,8 @@
         conversacionActualId = id;
 
         $.get(rutas.show + '/' + id).done(function (resp) {
-            if (!resp.ok) { return; }
+            // Si mientras tanto se abrió otra conversación, esta respuesta ya no va.
+            if (!resp.ok || id !== conversacionActualId) { return; }
             renderizarConversacion(resp.conversacion);
         }).fail(function () {
             toast('error', 'No se pudo cargar la conversación.');
@@ -195,69 +212,135 @@
         $('#mensajeria-texto-respuesta').prop('disabled', yaRespondida);
         $('#form-responder-mensajeria button[type="submit"]').prop('disabled', yaRespondida);
 
-        const mensajesComprador = (conversacion.mensajes || []).filter((m) => m.origen === 'comprador');
-        ultimoMensajeCompradorId = mensajesComprador.length ? mensajesComprador[mensajesComprador.length - 1].id : null;
-        sugerenciaSeleccionadaId = null;
-        actualizarPanelSugerencia();
+        cambiarBorrador(conversacion.id);
+
+        sugerenciasActuales = conversacion.sugerencias || [];
+        // Repintar la misma conversación no puede perder cuál sugerencia se está por enviar.
+        if (!sugerenciasActuales.some((x) => x.id === sugerenciaSeleccionadaId && x.estado === 'lista')) {
+            sugerenciaSeleccionadaId = null;
+        }
+        pintarSugerencias(conversacion);
+        pintarGestiones(conversacion.gestiones || []);
+
+        // Al final: los paneles de arriba del cuadro achican el chat y taparían el último mensaje.
+        const $chat = $('#mensajeria-mensajes');
+        $chat.scrollTop($chat[0] ? $chat[0].scrollHeight : 0);
     }
 
-    function actualizarPanelSugerencia() {
+    /** Al pasar a otra conversación guarda lo escrito en la anterior y trae lo de ésta. */
+    function cambiarBorrador(id) {
+        const $textarea = $('#mensajeria-texto-respuesta');
+        if (conversacionPintadaId !== id) {
+            if (conversacionPintadaId !== null) {
+                borradores[conversacionPintadaId] = { texto: $textarea.val() || '', sugerencia: sugerenciaSeleccionadaId };
+            }
+            const b = borradores[id] || { texto: '', sugerencia: null };
+            $textarea.val(b.texto);
+            sugerenciaSeleccionadaId = b.sugerencia;
+            conversacionPintadaId = id;
+        }
+        $textarea.attr('maxlength', maxCaracteres()).trigger('input');
+    }
+
+    // ---- Bot: sugerencias y gestiones (spec 126) ----
+
+    function pintarSugerencias(conversacion) {
         const $panel = $('#mensajeria-sugerencia');
-        const estados = ['generando', 'error', 'lista', 'pedir'];
-        estados.forEach((e) => $('#mensajeria-sugerencia-' + e).addClass('d-none'));
+        if (!$panel.length) { return; }
 
-        const sugerencia = ultimoMensajeCompradorId != null ? sugerenciasPorMensaje[ultimoMensajeCompradorId] : null;
+        const pendiente = conversacion.tipo === 'post_venta' && conversacion.estado === 'pendiente';
+        const puede = cfg.puedeResponder;
 
-        if (!ultimoMensajeCompradorId) {
-            $panel.addClass('d-none');
-            return;
-        }
-        $panel.removeClass('d-none');
+        $('#mensajeria-sugerencias-lista').html(sugerenciasActuales.map(function (x) {
+            const boton = (clase, texto, estilo) => (puede
+                ? '<button type="button" class="btn btn-sm ' + estilo + ' ' + clase + '" data-id="' + Number(x.id) + '">' + texto + '</button>' : '');
+            const caso = '<div class="mensajeria-sugerencia-caso"><i class="fas fa-robot me-1"></i> ' + escapeHtml(x.caso_nombre || 'Mensaje del comprador') + '</div>';
+            let cuerpo;
 
-        if (!sugerencia) {
-            $('#mensajeria-sugerencia-pedir').removeClass('d-none');
-            return;
-        }
+            if (x.estado === 'generando') {
+                cuerpo = '<i class="fas fa-spinner fa-spin me-1"></i> Generando sugerencia…';
+            } else if (x.estado === 'error') {
+                cuerpo = escapeHtml(x.error || 'No se pudo generar la sugerencia.') +
+                    '<div class="mensajeria-sugerencia-acciones">' + boton('js-reintentar-sugerencia', 'Reintentar', 'btn-outline-secondary') + '</div>';
+            } else if (x.estado === 'lista') {
+                cuerpo = caso + '<div class="mensajeria-sugerencia-texto">' + escapeHtml(x.texto) + '</div>' +
+                    '<div class="mensajeria-sugerencia-acciones">' +
+                        boton('js-usar-sugerencia', 'Usar sugerencia', 'btn-outline-primary') +
+                        boton('js-descartar-sugerencia', 'No corresponde', 'btn-outline-secondary') + '</div>';
+            } else {
+                cuerpo = caso + '<div><strong>Lo tiene que ver una persona.</strong> ' + escapeHtml(x.motivo || '') + '</div>' +
+                    '<div class="mensajeria-sugerencia-acciones">' + boton('js-descartar-sugerencia', 'No corresponde', 'btn-outline-secondary') + '</div>';
+            }
 
-        if (sugerencia.estado === 'generando') {
-            $('#mensajeria-sugerencia-generando').removeClass('d-none');
-        } else if (sugerencia.estado === 'error') {
-            $('#mensajeria-sugerencia-error-texto').text(sugerencia.error_mensaje || 'No se pudo generar la sugerencia.');
-            $('#mensajeria-sugerencia-error').removeClass('d-none');
-        } else if (sugerencia.estado === 'lista') {
-            $('#mensajeria-sugerencia-texto').text(sugerencia.texto_sugerido || '');
-            $('#mensajeria-sugerencia-lista').removeClass('d-none');
-        } else {
-            $('#mensajeria-sugerencia-pedir').removeClass('d-none');
-        }
+            return '<div class="mensajeria-sugerencia-item">' + cuerpo + '</div>';
+        }).join(''));
+
+        const pedir = pendiente && puede && !sugerenciasActuales.length;
+        $('#btn-pedir-sugerencia').toggleClass('d-none', !pedir);
+        $panel.toggleClass('d-none', !sugerenciasActuales.length && !pedir);
     }
 
-    function pedirSugerencia() {
-        if (!conversacionActualId) { return; }
+    function pintarGestiones(gestiones) {
+        $('#mensajeria-gestiones').toggleClass('d-none', !gestiones.length).html(gestiones.map(function (g) {
+            const abierta = g.estado === 'abierta';
+            const pie = abierta
+                ? 'Desde el ' + formatearDia(g.creada_en) + ' ' + formatearHora(g.creada_en)
+                : 'Resuelta el ' + formatearDia(g.cerrada_en) + (g.cerrada_por ? ' por ' + g.cerrada_por : '');
 
-        $.post(rutas.sugerencia + '/' + conversacionActualId + '/sugerencia')
-            .done(function () {
-                if (ultimoMensajeCompradorId) {
-                    sugerenciasPorMensaje[ultimoMensajeCompradorId] = { estado: 'generando' };
-                }
-                actualizarPanelSugerencia();
-            })
-            .fail(function (xhr) {
-                const mensaje = (xhr.responseJSON && xhr.responseJSON.message) || 'No se pudo pedir la sugerencia.';
-                toast('error', mensaje);
-            });
+            return '<div class="mensajeria-gestion' + (abierta ? '' : ' es-resuelta') + '">' +
+                '<div class="mensajeria-gestion-datos">' +
+                    '<span class="badge ' + (abierta ? 'mensajeria-badge-gestion' : 'mensajeria-badge-respondida') + '"><i class="fas ' + escapeHtml(g.icono) + ' me-1"></i>' + escapeHtml(g.etiqueta) + '</span> ' +
+                    '<small class="text-muted">' + escapeHtml(pie) + '</small>' +
+                    (abierta ? '<div class="mensajeria-gestion-detalle">' + escapeHtml(g.detalle) + '</div>' : '') +
+                '</div>' +
+                (cfg.puedeResponder
+                    ? '<button type="button" class="btn btn-sm text-nowrap ' + (abierta ? 'btn-outline-success' : 'btn-outline-secondary') + ' js-gestion" data-id="' + Number(g.id) + '" data-estado="' + (abierta ? 'resuelta' : 'abierta') + '">' +
+                        (abierta ? 'Marcar resuelta' : 'Reabrir') + '</button>'
+                    : '') +
+            '</div>';
+        }).join(''));
+    }
+
+    /** Pedido AJAX de una acción del bot: deshabilita el botón, avisa y repinta la conversación. */
+    function accionBot($boton, opciones, exito, fallo) {
+        const id = conversacionActualId;
+        $boton.prop('disabled', true);
+
+        $.ajax(opciones).done(function () {
+            if (exito) { toast('success', exito); }
+            if (id === conversacionActualId) { abrirConversacion(id); }
+            if (tabla) { tabla.ajax.reload(null, false); }
+        }).fail(function (xhr) {
+            toast('error', (xhr.responseJSON && xhr.responseJSON.message) || fallo);
+        }).always(function () {
+            $boton.prop('disabled', false);
+        });
     }
 
     function inicializarSugerencia() {
-        $('#btn-pedir-sugerencia, #btn-reintentar-sugerencia').on('click', pedirSugerencia);
+        const pedir = function () {
+            if (!conversacionActualId) { return; }
+            accionBot($(this), { url: rutas.sugerencia + '/' + conversacionActualId + '/sugerencia', method: 'POST' }, null, 'No se pudo pedir la sugerencia.');
+        };
+        $('#btn-pedir-sugerencia').on('click', pedir);
 
-        $('#btn-usar-sugerencia').on('click', function () {
-            const sugerencia = ultimoMensajeCompradorId != null ? sugerenciasPorMensaje[ultimoMensajeCompradorId] : null;
-            if (!sugerencia || sugerencia.estado !== 'lista') { return; }
+        $('#mensajeria-sugerencias-lista')
+            .on('click', '.js-reintentar-sugerencia', pedir)
+            .on('click', '.js-usar-sugerencia', function () {
+                const sugerencia = sugerenciasActuales.find((x) => x.id === Number($(this).data('id')));
+                if (!sugerencia || sugerencia.estado !== 'lista') { return; }
+                sugerenciaSeleccionadaId = sugerencia.id;
+                $('#mensajeria-texto-respuesta').val(sugerencia.texto || '').trigger('input').focus();
+            })
+            .on('click', '.js-descartar-sugerencia', function () {
+                accionBot($(this), { url: rutas.descartar + '/' + $(this).data('id') + '/descartar', method: 'POST' },
+                    'Sugerencia descartada.', 'No se pudo descartar la sugerencia.');
+            });
 
-            sugerenciaSeleccionadaId = sugerencia.id;
-            const $textarea = $('#mensajeria-texto-respuesta');
-            $textarea.val(sugerencia.texto_sugerido || '').trigger('input').focus();
+        $('#mensajeria-gestiones').on('click', '.js-gestion', function () {
+            const estado = $(this).data('estado');
+            accionBot($(this), { url: rutas.gestiones + '/' + $(this).data('id'), method: 'PATCH', data: { estado: estado } },
+                estado === 'resuelta' ? 'Gestión resuelta.' : 'Gestión reabierta.', 'No se pudo cambiar la gestión.');
         });
     }
 
@@ -283,8 +366,6 @@
             $fila.append($contenido);
             $cont.append($fila);
         });
-
-        $cont.scrollTop($cont[0] ? $cont[0].scrollHeight : 0);
     }
 
     function formatearDia(iso) {
@@ -303,14 +384,18 @@
         $textarea.on('input', function () {
             const $el = $(this);
             $el.css('height', 'auto').css('height', Math.min($el[0].scrollHeight, 96) + 'px');
-            $contador.text($el.val().length + ' / ' + MAX_CARACTERES);
+            $contador.text($el.val().length + ' / ' + maxCaracteres());
+            // Borró todo: lo que escriba ahora ya no sale de la sugerencia.
+            if (!$el.val()) { sugerenciaSeleccionadaId = null; }
         });
 
         $('#form-responder-mensajeria').on('submit', function (e) {
             e.preventDefault();
 
-            if (!conversacionActualId) { return; }
+            // Con otra conversación cargando, el texto a la vista todavía es de la anterior.
+            if (!conversacionActualId || conversacionPintadaId !== conversacionActualId) { return; }
 
+            const id = conversacionActualId;
             const texto = $textarea.val();
             const $boton = $(this).find('button[type="submit"]');
             $boton.prop('disabled', true);
@@ -318,13 +403,16 @@
             const datos = { texto: texto };
             if (sugerenciaSeleccionadaId) { datos.sugerencia_id = sugerenciaSeleccionadaId; }
 
-            $.post(rutas.responder + '/' + conversacionActualId + '/responder', datos)
+            $.post(rutas.responder + '/' + id + '/responder', datos)
                 .done(function () {
                     toast('success', 'Respuesta enviada.');
-                    $textarea.val('').css('height', 'auto');
-                    $contador.text('0 / ' + MAX_CARACTERES);
-                    sugerenciaSeleccionadaId = null;
-                    abrirConversacion(conversacionActualId);
+                    delete borradores[id];
+                    if (conversacionPintadaId === id) {
+                        $textarea.val('').css('height', 'auto');
+                        $contador.text('0 / ' + maxCaracteres());
+                        sugerenciaSeleccionadaId = null;
+                    }
+                    if (conversacionActualId === id) { abrirConversacion(id); }
                     if (tabla) { tabla.ajax.reload(null, false); }
                 })
                 .fail(function (xhr) {
@@ -368,13 +456,6 @@
                 const huboCambios = (resp.conversaciones && resp.conversaciones.length) || nuevos.length;
                 if (huboCambios && tabla) {
                     tabla.ajax.reload(null, false);
-                }
-
-                (resp.sugerencias || []).forEach(function (s) {
-                    sugerenciasPorMensaje[s.ml_mensaje_id] = s;
-                });
-                if ((resp.sugerencias || []).length) {
-                    actualizarPanelSugerencia();
                 }
 
                 // Conversación abierta: se vuelve a pedir y se repinta el chat; el texto que se

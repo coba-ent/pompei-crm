@@ -1857,10 +1857,10 @@ esa tabla copió su valor acá.
 > **Spec 125 (laboratorio del bot)**: sin cambios de esquema. El catálogo de casos, las reglas y los
 > umbrales del bot viven en `config/bot_mensajeria.php`, no en la base.
 
-> **Spec 126 (sugerencias en producción — 📋 especificada 15/12/2026, sin implementar)**. Detalle en
+> **Spec 126 (sugerencias en producción — implementada en local 15/12/2026, sin desplegar)**. Detalle en
 > `specs/126-bot-ml-sugerencias/data-model.md`.
 > - `ml_sugerencias` pasa a guardar una fila por **decisión del bot** sobre una tanda: suma
->   `ml_conversacion_id`, `modo`, `caso`, `motivo`, `confianza`, `modelo`, `costo_usd`, `deriva`,
+>   `ml_conversacion_id`, `modo`, `caso`, `motivo` (interno), `aviso` (lo que lee la persona), `confianza`, `modelo`, `costo_usd`, `deriva`,
 >   `pedida_por`, `reemplazada_en`, `descartada_en`, `descartada_por`; `estado` suma `persona` y `sin_accion`.
 > - Tabla nueva **`ml_gestiones`**: `ml_conversacion_id`, `ml_sugerencia_id` (nullable), `tipo`
 >   (`factura`/`cambio`/`entrega`/`embalaje`), `detalle`, `estado` (`abierta`/`resuelta`/`descartada`),

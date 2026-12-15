@@ -146,6 +146,9 @@ class ContextoConversacion
                 'estado' => self::ESTADOS_ENVIO[$estado] ?? ($estado !== '' ? $estado : null),
                 'subestado' => isset($d['substatus']) && $d['substatus'] ? str_replace('_', ' ', (string) $d['substatus']) : null,
                 'seguimiento' => $d['tracking_number'] ?? null,
+                // Valores crudos de ML, para el bot (spec 126).
+                'estado_ml' => $estado !== '' ? $estado : null,
+                'logistica_ml' => $d['logistic_type'] ?? null,
                 'logistica' => MercadoLibrePublicacionProducto::ETIQUETAS_LOGISTICA[$d['logistic_type'] ?? ''] ?? ($d['logistic_type'] ?? null),
                 'fecha_entregado' => $d['status_history']['date_delivered'] ?? null,
             ];

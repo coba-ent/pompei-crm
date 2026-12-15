@@ -1,0 +1,187 @@
+<?php
+
+namespace Tests\Feature\Bot;
+
+use App\Models\Integraciones\MercadoLibreGestion;
+use App\Models\Integraciones\MercadoLibreSugerencia;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Tests\TestCase;
+
+/** Spec 126 (T010): decidir, guardar y nunca enviar. */
+class SugeridorMercadoLibreTest extends TestCase
+{
+    use PreparaBot, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow('2026-12-15 15:00:00');
+    }
+
+    private function vigentes(): array
+    {
+        return $this->conversacion->sugerencias()->vigentes()->orderBy('id')->pluck('caso')->all();
+    }
+
+    public function test_factura_queda_lista_con_el_texto_aprobado_y_no_se_envia_nada(): void
+    {
+        $this->prepararBot();
+        $this->mensaje('necesito factura A');
+
+        $s = $this->evaluar();
+
+        $this->assertSame(['lista', 'factura', 'automatico'], [$s->estado, $s->caso, $s->modo]);
+        $this->assertSame(config('bot_mensajeria.casos.factura.textos.default'), $s->texto_sugerido);
+        $this->assertSame(0.001, $s->costo_usd);
+        $this->assertSame('modelo/prueba', $s->modelo);
+        $this->assertNadaEnviado();
+        $this->assertDatabaseCount('ml_respuestas_enviadas', 0);
+        $this->assertSame('pendiente', $this->conversacion->fresh()->estado);
+    }
+
+    public static function cuandoLlega(): array
+    {
+        return [
+            'en camino' => [[['self_service', 'shipped']], 'lista'],
+            'entregado' => [[['self_service', 'delivered']], 'persona'],
+            'no entregado' => [[['self_service', 'not_delivered']], 'persona'],
+            'estados distintos' => [[['self_service', 'shipped'], ['self_service', 'pending']], 'persona'],
+            'ML no responde' => [[null], 'persona'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('cuandoLlega')]
+    public function test_cuando_llega_usa_el_estado_real_o_va_a_una_persona(array $envios, string $estado): void
+    {
+        $this->prepararBot($envios);
+        $this->mensaje('hola, cuando llega?');
+
+        $s = $this->evaluar();
+
+        $this->assertSame($estado, $s->estado);
+        if ($estado === 'lista') {
+            $this->assertStringContainsString('figura: en camino', $s->texto_sugerido);
+            $this->assertStringNotContainsString('{', $s->texto_sugerido);
+        } else {
+            $this->assertNull($s->texto_sugerido);
+            $this->assertSame('persona', $s->modo);
+            $this->assertNotNull($s->aviso);
+        }
+    }
+
+    public function test_casos_para_una_persona_sin_texto_y_con_aviso(): void
+    {
+        $this->prepararBot();
+        $this->mensaje('voy a hacer la denuncia');
+        $s = $this->evaluar();
+        $this->assertSame(['persona', null, true], [$s->estado, $s->texto_sugerido, $s->deriva]);
+        $this->assertStringContainsString('queja', $s->aviso);
+        $this->assertSame(0.0, $s->costo_usd); // lo decidió una regla
+
+        $s->update(['descartada_en' => now()]);
+        $this->mensaje('quizas necesite algo', 'comprador', '2026-12-15 16:00');
+        $this->assertStringContainsString('no está seguro', $this->evaluar()->aviso);
+    }
+
+    public function test_cierre_no_se_muestra_y_deja_vigente_la_factura_sin_contestar(): void
+    {
+        $this->prepararBot();
+        $this->mensaje('necesito factura', 'comprador', '2026-12-15 10:00');
+        $this->evaluar();
+        $this->mensaje('gracias', 'comprador', '2026-12-15 10:40');
+
+        $this->assertSame('sin_accion', $this->evaluar()->estado);
+        $this->assertSame(['factura'], $this->vigentes());
+
+        $this->mensaje('Ahí te la mando', 'negocio', '2026-12-15 11:00');
+        $this->assertSame([], $this->vigentes());
+    }
+
+    public function test_otra_decision_sobre_la_misma_tanda_reemplaza_la_anterior_sin_duplicar_la_gestion(): void
+    {
+        $this->prepararBot();
+        $this->mensaje('necesito factura', 'comprador', '2026-12-15 10:00');
+        $primera = $this->evaluar();
+        $this->mensaje('CUIT 30-1', 'comprador', '2026-12-15 10:03');
+        $segunda = $this->evaluar();
+
+        $this->assertNotNull($primera->fresh()->reemplazada_en);
+        $this->assertSame(['factura'], $this->vigentes());
+        $g = MercadoLibreGestion::sole();
+        $this->assertSame("necesito factura\nCUIT 30-1", $g->detalle);
+        $this->assertSame($segunda->id, $g->ml_sugerencia_id);
+    }
+
+    public function test_dos_pedidos_en_tandas_distintas_quedan_los_dos(): void
+    {
+        $this->prepararBot();
+        $this->mensaje('necesito factura', 'comprador', '2026-12-15 10:00');
+        $this->evaluar();
+        $this->mensaje('llegó roto', 'comprador', '2026-12-15 11:00');
+        $this->evaluar();
+
+        $this->assertSame(['factura', 'danado'], $this->vigentes());
+        $this->assertSame(['factura', 'cambio'], MercadoLibreGestion::orderBy('id')->pluck('tipo')->all());
+    }
+
+    public function test_falla_de_la_ia_queda_como_error_y_no_borra_lo_anterior(): void
+    {
+        $this->prepararBot();
+        $this->mensaje('necesito factura', 'comprador', '2026-12-15 10:00');
+        $this->evaluar();
+        $this->iaConContenido('cualquier cosa');
+        $this->simularEnvios([['self_service', 'shipped']]);
+        $this->mensaje('es urgente', 'comprador', '2026-12-15 10:03');
+
+        $s = $this->evaluar();
+
+        $this->assertSame('error', $s->estado);
+        $this->assertStringContainsString('No se pudo generar', $s->error_mensaje);
+        $this->assertSame(['factura', null], $this->vigentes());
+
+        $this->evaluar(); // un reintento fallido no acumula errores a la vista
+        $this->assertSame(['factura', null], $this->vigentes());
+    }
+
+    public function test_tope_de_gasto_del_dia(): void
+    {
+        $this->prepararBot();
+        $m = $this->mensaje('necesito factura');
+        $vieja = MercadoLibreSugerencia::create(['ml_mensaje_id' => $m->id, 'estado' => 'lista', 'costo_usd' => 0.5, 'reemplazada_en' => now()]);
+
+        $s = $this->evaluar();
+        $this->assertSame('error', $s->estado);
+        $this->assertStringContainsString('tope de gasto', $s->error_mensaje);
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), 'ia.test'));
+
+        // 02:59 UTC del 15 todavía es el 14 en Argentina.
+        $vieja->forceFill(['created_at' => '2026-12-15 02:59:00'])->save();
+        $this->assertSame('lista', $this->evaluar()->estado);
+    }
+
+    public function test_los_logs_no_tienen_el_texto_del_comprador_ni_la_clave(): void
+    {
+        $this->prepararBot();
+        config(['bot_mensajeria.ia.api_key' => '']); // el motor lanza una excepción
+        $this->mensaje('necesito factura, CUIT 30-71234567-9');
+        Log::spy();
+
+        $this->assertSame('error', $this->evaluar()->estado);
+
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn ($m, $c) => ! str_contains($m.json_encode($c), '71234567')
+            && ! str_contains($m.json_encode($c), 'clave-de-prueba'));
+    }
+
+    public function test_las_preguntas_no_tienen_sugerencias(): void
+    {
+        $this->prepararBot();
+        $this->conversacion->update(['tipo' => 'pregunta']);
+        $this->mensaje('necesito factura');
+
+        $this->assertNull($this->evaluar());
+        $this->assertDatabaseCount('ml_sugerencias', 0);
+    }
+}

@@ -33,6 +33,7 @@ no correspondía).
 | 7 | gpt-4o-mini | 95,5 % | 2 | 0,021 | ídem |
 | 8–9 | claude-haiku-5.5 | 95,5 % · 94,7 % | 0 · 0 | 0,042 c/u | repetición, para ver si es estable |
 | **10–12** | **claude-haiku-5.5** | **96,2 % · 96,2 % · 95,5 %** | **0 · 0 · 0** | 0,042 c/u | umbral 0,7 para los casos que sólo se sugieren (0,8 en los automáticos) |
+| 13–15 | claude-haiku-5.5 | 94,7 % · 95,5 % · 95,5 % | 0 · 0 · 0 | 0,043 c/u | control después de la spec 126, sin cambios en lo que decide |
 
 Cada corrida tarda 4–5 minutos. El gasto total de la calibración fue de unos USD 0,44.
 
@@ -65,5 +66,8 @@ indicación de entrega, la respuesta automática del bot cuenta como error grave
 1. **El bot se afinó con las mismas 132 conversaciones con las que se lo examina**, así que la nota es
    optimista para mensajes nuevos. La medida real sale del paso 4 (sugerencias en producción), contando
    cuántas sugerencias se mandan sin cambios.
-2. El margen sobre el 95 % es de 1 o 2 conversaciones, y la misma configuración varía en 1 entre corridas.
+2. El margen sobre el 95 % es de 1 o 2 conversaciones, y la misma configuración varía entre 125 y 127 aciertos
+   (94,7 % a 96,2 %) entre corridas, así que a veces queda apenas debajo del criterio. Lo que cambia son
+   conversaciones dudosas, con confianza entre 0,6 y 0,8; al fallar pasan a una persona. Errores graves: 0
+   en todas.
 3. Las etiquetas son por conversación, no por mensaje.

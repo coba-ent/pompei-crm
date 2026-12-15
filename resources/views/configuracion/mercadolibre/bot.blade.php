@@ -8,39 +8,70 @@
             <div class="col-12">
                 <h4 class="mb-0 text-primary fw-bold">Bot de Mercado Libre</h4>
                 <p class="text-muted mb-0">
-                    Configurá el tono/instrucciones que sigue la IA al redactar sugerencias de respuesta
-                    para la bandeja de Mensajería.
+                    Reconoce lo que pide el comprador después de la compra y propone el texto aprobado.
                 </p>
             </div>
         </div>
 
         <div class="alert alert-info small">
-            Con el bot apagado, igual se puede pedir una sugerencia bajo demanda desde la Mensajería.
+            <strong>El bot no envía nada solo:</strong> una persona revisa cada sugerencia en Mensajería y aprieta
+            enviar. Apagarlo no afecta la bandeja ni las gestiones que ya estaban pendientes.
         </div>
 
-        <div class="card">
-            <div class="card-header">
-                <h6 class="mb-0 fw-bold">Encendido y tono</h6>
+        @if ($faltaClave)
+            <div class="alert alert-warning small">
+                Falta cargar la clave de la IA en el servidor: hasta entonces no se puede encender.
             </div>
+        @endif
+
+        <div class="card">
             <div class="card-body">
                 <form id="form-bot-mercadolibre">
                     {{-- Spec 119: el encendido del bot vive acá (antes, en Funciones Avanzadas). --}}
                     <div class="form-check form-switch mb-3">
                         <input class="form-check-input" type="checkbox" role="switch" id="bot-activo"
-                            {{ $configuracion->activo ? 'checked' : '' }}>
+                            {{ $configuracion->activo ? 'checked' : '' }} @disabled($faltaClave && ! $configuracion->activo)>
                         <label class="form-check-label fw-bold" for="bot-activo">Bot activo</label>
-                        <div><small class="text-muted">Genera automáticamente una sugerencia de respuesta para cada mensaje nuevo de un comprador.</small></div>
-                    </div>
-                    <div class="mb-3">
-                        <label for="instrucciones-tono" class="form-label">Instrucciones para la IA</label>
-                        <textarea id="instrucciones-tono" name="instrucciones_tono" class="form-control" rows="6"
-                            maxlength="2000" placeholder="Ej.: Tono cordial pero directo, tratar de usted al comprador, evitar emojis...">{{ $configuracion->instrucciones_tono }}</textarea>
-                        <small class="text-muted">Si se deja vacío, el bot usa un tono neutro por defecto.</small>
+                        <div><small class="text-muted">Sugiere una respuesta para cada mensaje nuevo, un minuto después de que el comprador termina de escribir.</small></div>
                     </div>
                     <button type="submit" class="btn btn-primary">
-                        <i class="fas fa-save me-1"></i> Guardar configuración
+                        <i class="fas fa-save me-1"></i> Guardar
                     </button>
                 </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0 fw-bold">Qué hace en cada caso</h6>
+            </div>
+            <div class="card-body">
+                @foreach ($casos as $codigo => $caso)
+                    <div class="mb-3 pb-3 {{ $loop->last ? '' : 'border-bottom' }}">
+                        <div class="fw-semibold">
+                            {{ $caso['nombre'] }}
+                            @if ($caso['modo'] === 'persona')
+                                <span class="badge bg-secondary ms-1">Lo ve una persona</span>
+                            @else
+                                <span class="badge bg-success ms-1">Sugiere un texto</span>
+                            @endif
+                            @isset($caso['gestion'])
+                                <span class="badge bg-info text-dark ms-1">Deja pendiente: {{ config("bot_mensajeria.gestiones.{$caso['gestion']}.etiqueta") }}</span>
+                            @endisset
+                            @if (in_array($codigo, config('bot_mensajeria.textos_provisorios', []), true))
+                                <span class="badge bg-warning text-dark ms-1">Texto a confirmar</span>
+                            @endif
+                        </div>
+                        @foreach ($caso['textos'] ?? [] as $variante => $texto)
+                            <div class="small mt-1">
+                                @if ($variante !== 'default')
+                                    <span class="text-muted">{{ ['cadeteria' => 'Con cadetería propia', 'mercado_envios' => 'Con Mercado Envíos', 'agregado_sin_foto' => 'Se agrega si no mandó foto'][$variante] ?? $variante }}:</span>
+                                @endif
+                                “{{ str_replace('{estado_envio}', '(estado del envío)', $texto) }}”
+                            </div>
+                        @endforeach
+                    </div>
+                @endforeach
             </div>
         </div>
 
@@ -84,10 +115,7 @@
                 url: window.BotMercadoLibreConfig.rutas.guardar,
                 method: 'PUT',
                 // `activo` como 1/0: Laravel no acepta "true"/"false" como boolean en form-urlencoded.
-                data: {
-                    instrucciones_tono: $('#instrucciones-tono').val(),
-                    activo: $('#bot-activo').is(':checked') ? 1 : 0,
-                },
+                data: { activo: $('#bot-activo').is(':checked') ? 1 : 0 },
             }).done(function (resp) {
                 toast('success', resp.mensaje || 'Configuración guardada.');
             }).fail(function (xhr) {

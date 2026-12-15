@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Bot;
 
-use App\Services\MercadoLibre\Bot\Laboratorio\ArmadorDeTandas;
+use App\Services\MercadoLibre\Bot\ArmadorDeTandas;
 use App\Services\MercadoLibre\Bot\Laboratorio\DatosExamen;
 use App\Services\MercadoLibre\Bot\Laboratorio\ExamenBot;
 use App\Services\MercadoLibre\Bot\MensajeTanda;

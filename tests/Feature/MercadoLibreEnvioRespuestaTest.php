@@ -171,28 +171,69 @@ class MercadoLibreEnvioRespuestaTest extends TestCase
      * internamente (último mensaje del comprador), no lo recibe el caller. Si la sugerencia
      * enviada pertenece a un mensaje distinto (llegó uno nuevo mientras tanto), no se la audita.
      */
-    public function test_envio_con_sugerencia_de_otro_mensaje_no_la_audita(): void
+    /** Spec 126 (R7): "necesito factura" y después "gracias": se contesta con la sugerencia del primero. */
+    public function test_envio_con_sugerencia_de_un_mensaje_anterior_de_la_conversacion_la_audita(): void
     {
         Http::fake(['api.mercadolibre.com/answers' => Http::response(['id' => 1, 'status' => 'ANSWERED'], 200)]);
 
-        $otroMensaje = MercadoLibreMensaje::create([
+        $ultimo = MercadoLibreMensaje::create([
             'ml_conversacion_id' => $this->conversacion->id, 'ml_id' => 'otro-mensaje',
-            'origen' => 'comprador', 'texto' => 'Otra pregunta distinta', 'enviado_en' => now()->addMinute(),
+            'origen' => 'comprador', 'texto' => 'Gracias', 'enviado_en' => now()->addMinute(),
         ]);
-        $sugerenciaDeOtroMensaje = MercadoLibreSugerencia::create([
-            'ml_mensaje_id' => $this->mensaje->id, 'texto_sugerido' => 'Sí, tenemos stock.',
-            'estado' => 'lista', 'generada_en' => now(),
-        ]);
+        $sugerencia = $this->sugerencia($this->mensaje);
 
-        // El último mensaje del comprador ahora es $otroMensaje — enviar() lo resuelve
-        // internamente, por eso responde a ese, aunque la sugerencia sea de $this->mensaje.
-        $respuesta = $this->postJson("/mensajeria/{$this->conversacion->id}/responder", [
-            'texto' => 'Sí, tenemos stock.', 'sugerencia_id' => $sugerenciaDeOtroMensaje->id,
-        ]);
+        // Los espacios y saltos de línea de más no cuentan como edición.
+        $this->postJson("/mensajeria/{$this->conversacion->id}/responder", [
+            'texto' => " Sí,  tenemos stock.\n", 'sugerencia_id' => $sugerencia->id,
+        ])->assertOk();
 
-        $respuesta->assertOk()->assertJson(['ok' => true]);
         $this->assertDatabaseHas('ml_respuestas_enviadas', [
-            'ml_mensaje_id' => $otroMensaje->id, 'ml_sugerencia_id' => null, 'sugerencia_editada' => null,
+            'ml_mensaje_id' => $ultimo->id, 'ml_sugerencia_id' => $sugerencia->id, 'sugerencia_editada' => false,
+        ]);
+    }
+
+    public function test_envio_con_sugerencia_de_otra_conversacion_o_descartada_no_la_audita(): void
+    {
+        Http::fake(['api.mercadolibre.com/answers' => Http::response(['id' => 1, 'status' => 'ANSWERED'], 200)]);
+
+        $otra = MercadoLibreConversacion::create([
+            'tipo' => 'pregunta', 'comprador_ml_id' => '988', 'publicacion_id_ml' => 'MLA222', 'estado' => 'pendiente',
+        ]);
+        $mensajeAjeno = MercadoLibreMensaje::create([
+            'ml_conversacion_id' => $otra->id, 'ml_id' => 'ajeno', 'origen' => 'comprador', 'texto' => 'Hola', 'enviado_en' => now(),
+        ]);
+        $descartada = $this->sugerencia($mensajeAjeno);
+        $descartada->update(['descartada_en' => now()]);
+
+        foreach ([[$this->conversacion, $this->mensaje, $this->sugerencia($mensajeAjeno)], [$otra, $mensajeAjeno, $descartada]] as [$c, $m, $s]) {
+            $this->postJson("/mensajeria/{$c->id}/responder", ['texto' => 'Sí, tenemos stock.', 'sugerencia_id' => $s->id])->assertOk();
+            $this->assertDatabaseHas('ml_respuestas_enviadas', [
+                'ml_mensaje_id' => $m->id, 'ml_sugerencia_id' => null, 'sugerencia_editada' => null,
+            ]);
+        }
+    }
+
+    /** Mercado Libre acepta 350 caracteres en post-venta y 2000 en preguntas (spec 126, FR-009). */
+    public function test_largo_maximo_segun_el_tipo_de_conversacion(): void
+    {
+        Http::fake(['api.mercadolibre.com/*' => Http::response(['id' => 1], 200)]);
+        $postVenta = MercadoLibreConversacion::create([
+            'tipo' => 'post_venta', 'comprador_ml_id' => '988', 'pack_id_ml' => '555', 'estado' => 'pendiente',
+        ]);
+        MercadoLibreMensaje::create([
+            'ml_conversacion_id' => $postVenta->id, 'ml_id' => 'pv', 'origen' => 'comprador', 'texto' => 'Hola', 'enviado_en' => now(),
+        ]);
+
+        $this->postJson("/mensajeria/{$postVenta->id}/responder", ['texto' => str_repeat('a', 351)])
+            ->assertStatus(422)->assertJsonValidationErrors('texto');
+        $this->postJson("/mensajeria/{$postVenta->id}/responder", ['texto' => str_repeat('a', 350)])->assertOk();
+        $this->postJson("/mensajeria/{$this->conversacion->id}/responder", ['texto' => str_repeat('a', 351)])->assertOk();
+    }
+
+    private function sugerencia(MercadoLibreMensaje $mensaje): MercadoLibreSugerencia
+    {
+        return MercadoLibreSugerencia::create([
+            'ml_mensaje_id' => $mensaje->id, 'texto_sugerido' => 'Sí, tenemos stock.', 'estado' => 'lista', 'generada_en' => now(),
         ]);
     }
 }

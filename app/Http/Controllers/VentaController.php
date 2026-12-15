@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\MercadoLibre\Bot\GestionesMercadoLibre;
 use App\Services\Planificaciones\CrearPlanificacion;
 use App\Enums\MercadoLibre\EstadoConversion;
 use App\Enums\MercadoLibre\MotivoRequiereAtencion;
@@ -340,6 +341,7 @@ class VentaController extends Controller
     private function tablaListado(Request $request): EloquentDataTable
     {
         $query = $this->queryFiltrada($request);
+        $gestiones = null; // spec 126: gestiones de mensajería abiertas, leídas una sola vez por pedido
 
         return DataTables::eloquent($query)
             ->addColumn('acciones', fn (Venta $v) => view('ventas._row_actions', ['venta' => $v])->render())
@@ -355,7 +357,8 @@ class VentaController extends Controller
                 default => 'Venta',
             })
             ->addColumn('cliente', fn (Venta $v) => optional($v->cliente)->nombre)
-            ->editColumn('id', function (Venta $v) {
+            ->editColumn('id', function (Venta $v) use (&$gestiones) {
+                $gestiones ??= app(GestionesMercadoLibre::class)->abiertasPorVenta();
                 $html = (string) $v->id;
 
                 // spec 063 (T015, FR-008): indicador de aviso pendiente (cancelación/reembolso
@@ -375,6 +378,14 @@ class VentaController extends Controller
                     $html .= ' <span class="badge bg-warning text-dark" data-bs-toggle="tooltip"'
                         .' title="'.e($titulo).'" aria-label="'.e($titulo).'">'
                         .'<i class="fas fa-triangle-exclamation"></i></span>';
+                }
+
+                // Spec 126 (FR-017): algo que pidió el comprador por mensaje y falta hacer.
+                foreach ($gestiones[$v->id] ?? [] as $gestion) {
+                    $titulo = $gestion->etiqueta().' (mensaje de Mercado Libre)';
+                    $html .= ' <span class="badge bg-info text-dark" data-bs-toggle="tooltip"'
+                        .' title="'.e($titulo).'" aria-label="'.e($titulo).'">'
+                        .'<i class="fas '.e($gestion->icono()).'"></i></span>';
                 }
 
                 return $html;
@@ -697,8 +708,9 @@ class VentaController extends Controller
             ->values();
 
         $descuentoMl = $this->descuentoMercadoLibre($venta);
+        $gestionesMl = $venta->mlOrden ? (app(GestionesMercadoLibre::class)->abiertasPorVenta()[$venta->id] ?? collect()) : collect();
 
-        return view('ventas.detalle', compact('CurrentPage', 'venta', 'cuentas', 'depositos', 'depositosDescontados', 'descuentoMl'));
+        return view('ventas.detalle', compact('CurrentPage', 'venta', 'cuentas', 'depositos', 'depositosDescontados', 'descuentoMl', 'gestionesMl'));
     }
 
     /**

@@ -834,10 +834,25 @@
         bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-resultado-arca')).show();
     }
 
+    // Spec 126: gestión pedida por mensaje de Mercado Libre, resuelta desde el detalle de la venta.
+    $(document).on('click', '.js-resolver-gestion-ml', function () {
+        const $boton = $(this).prop('disabled', true);
+        $.ajax({ url: $boton.data('url'), method: 'PATCH', data: { estado: 'resuelta' } })
+            .done(function () {
+                $boton.closest('.js-gestion-ml').remove();
+                toast('success', 'Gestión resuelta.');
+            })
+            .fail(function (xhr) {
+                $boton.prop('disabled', false);
+                toast('error', (xhr.responseJSON && xhr.responseJSON.message) || 'No se pudo cambiar la gestión.');
+            });
+    });
+
     function inicializarArca(alEnviar) {
         if (!document.getElementById('modal-confirmar-arca')) { return; }
 
         let $btnArcaPendiente = null;
+
         $(document).on('click', '.js-enviar-arca', function (e) {
             e.preventDefault();
             const $btn = $(this);

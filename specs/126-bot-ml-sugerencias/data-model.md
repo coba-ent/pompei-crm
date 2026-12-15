@@ -10,12 +10,13 @@ Una fila por decisión del bot sobre una tanda. `ml_mensaje_id` es el último me
 | `modo` | string(20) nullable | `automatico`/`sugerencia`/`persona`/`no_contesta`/`esperar`/`no_interviene` (el de la Decisión); vacío en filas de la spec 033 |
 | `caso` | string(40) nullable | código del catálogo u `otro` |
 | `motivo` | text nullable | regla o explicación de la IA |
+| `aviso` | string(255) nullable | explicación corta para la pantalla cuando la ve una persona (`motivo` puede citar al comprador o ser técnico) |
 | `confianza` | decimal(4,3) nullable | |
 | `modelo` | string(80) nullable | |
 | `costo_usd` | decimal(10,6) default 0 | |
 | `deriva` | boolean default false | la conversación queda derivada a una persona |
 | `pedida_por` | FK nullable → `users` | vacío = la generó el bot solo |
-| `reemplazada_en` | timestamp nullable | una decisión posterior cubre la misma tanda |
+| `reemplazada_en` | timestamp nullable | una decisión posterior cubre la misma tanda; nunca en una descartada, para que el error se siga contando |
 | `descartada_en` / `descartada_por` | timestamp / FK `users`, nullable | "No corresponde" |
 
 `estado` (existente, string 20): `generando` → `lista` (hay texto) · `persona` (la ve una persona) ·

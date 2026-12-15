@@ -1,9 +1,6 @@
 <?php
 
-namespace App\Services\MercadoLibre\Bot\Laboratorio;
-
-use App\Services\MercadoLibre\Bot\MensajeTanda;
-use App\Services\MercadoLibre\Bot\Tanda;
+namespace App\Services\MercadoLibre\Bot;
 
 /**
  * Parte una conversación en tandas "como en vivo" (spec 125, research R5):

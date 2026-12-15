@@ -40,6 +40,23 @@ class MercadoLibreConversacion extends Model
         return $this->hasMany(MercadoLibreMensaje::class, 'ml_conversacion_id')->orderBy('enviado_en');
     }
 
+    /** Decisiones del bot sobre esta conversación (spec 126). */
+    public function sugerencias(): HasMany
+    {
+        return $this->hasMany(MercadoLibreSugerencia::class, 'ml_conversacion_id');
+    }
+
+    /** Pendientes del negocio nacidos de esta conversación (spec 126). */
+    public function gestiones(): HasMany
+    {
+        return $this->hasMany(MercadoLibreGestion::class, 'ml_conversacion_id');
+    }
+
+    public function gestionesAbiertas(): HasMany
+    {
+        return $this->gestiones()->where('estado', MercadoLibreGestion::ABIERTA);
+    }
+
     /**
      * Órdenes del CRM de esta conversación de post-venta (spec 124, R5): en un carrito el `pack_id`
      * del mensaje no coincide con ningún `ml_order_id`, por eso se busca también por `ml_pack_id`.
