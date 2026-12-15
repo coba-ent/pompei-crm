@@ -34,6 +34,9 @@ notificaciones).
 
 ## LLM a usar — CERRADO (default de la spec)
 
+> **14/12/2026**: reconfirmado OpenAI para el bot (paso 3 en adelante). Se mantiene la regla de la
+> interfaz/adapter: el proveedor se elige al final y puede cambiar si Pompei elige otro.
+
 - **Proveedor default: OpenAI (GPT)** — GPT-4o-mini como modelo por defecto (barato, apto para
   redacción conversacional en español; el humano revisa cada sugerencia antes de enviar, así que no
   hace falta el modelo más caro). GPT-4o queda como alternativa si la calidad de 4o-mini no alcanza.
@@ -163,5 +166,10 @@ poder extraerlo si algún día hace falta (varios negocios, volumen alto).
 
 **Respuestas de Pompei (14/12/2026)**: factura en menos de 48 h ✅, pedir foto si el dañado no la trae ✅,
 bot activo las 24 h ✅. Las preguntas 2, 4 y 5 del estudio siguen abiertas, con valor provisorio sólo para
-modo sugerencia (ver `estudio-historial.md` §6). **Pendiente antes del paso 3**: elegir proveedor de IA
-(la clave de OpenAI no está cargada).
+modo sugerencia (ver `estudio-historial.md` §6). **Proveedor de IA — reconfirmado 14/12/2026**: OpenAI, con la clave que ya tiene el proyecto (está
+cargada en el `.env` de producción y copiada al `.env` local el 14/12/2026). **Pero OpenAI la
+rechaza** ("Incorrect API key provided", probado en local y en producción el 14/12/2026): está vencida o
+revocada. Hace falta una clave nueva antes de usar la IA; mientras el bot esté apagado no afecta nada). El usuario prevé que Pompei pague esa misma
+clave, pero el diseño queda flexible: todo llamado a la IA pasa por una interfaz (como
+`GeneradorDeSugerencias` de la spec 033) para poder cambiar de proveedor sin tocar el resto. Ver
+§"LLM a usar".
