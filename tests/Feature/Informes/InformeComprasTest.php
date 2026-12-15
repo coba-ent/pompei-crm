@@ -262,6 +262,28 @@ class InformeComprasTest extends TestCase
         $this->assertSame(200.0, $combinado['total_compras_creadas']);
     }
 
+    /** El total de notas sumaba sólo las de compras del mismo período, pero la tabla las muestra todas. */
+    public function test_una_nota_suma_en_su_mes_aunque_la_compra_sea_de_otro(): void
+    {
+        $compra = $this->compra([['cantidad' => 1, 'precio' => 1000]], ['fecha_emision' => '2026-07-20']);
+
+        foreach (['credito' => 120, 'debito' => 20] as $tipo => $monto) {
+            NotaCreditoDebito::factory()->create([
+                'venta_id' => null, 'compra_id' => $compra->id, 'tipo' => $tipo,
+                'monto' => $monto, 'fecha_emision' => '2026-08-05',
+            ]);
+        }
+
+        $agosto = $this->informe()->kpis($this->request());
+        $this->assertSame(0.0, $agosto['total_compras_creadas']);
+        $this->assertSame(120.0, $agosto['total_nota_credito']);
+        $this->assertSame(20.0, $agosto['total_nota_debito']);
+        $this->assertSame(-100.0, $agosto['total_compras']);
+
+        $julio = $this->informe()->kpis($this->request(['fecha_desde' => '2026-07-01', 'fecha_hasta' => '2026-07-31']));
+        $this->assertSame(1000.0, $julio['total_compras'], 'La nota cuenta en su mes, no en el de la compra.');
+    }
+
     /** Filtrar por producto traía igual todas las notas de crédito/débito del período. */
     public function test_los_filtros_de_producto_tambien_alcanzan_a_las_notas(): void
     {

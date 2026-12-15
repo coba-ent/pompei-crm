@@ -425,24 +425,17 @@ class ComprasInformeQuery
             ->selectRaw('COUNT(*) as cantidad, COALESCE(SUM(compras.total), 0) as total')
             ->first();
 
-        $rango = $this->rango($request);
-
-        $notas = DB::table('notas_credito_debito')
-            ->join('compras', 'compras.id', '=', 'notas_credito_debito.compra_id')
-            ->whereNull('notas_credito_debito.deleted_at')
-            ->whereNull('compras.deleted_at')
-            ->whereIn('notas_credito_debito.compra_id', $idsCompras)
-            ->whereDate('notas_credito_debito.fecha_emision', '>=', $rango['desde'])
-            ->whereDate('notas_credito_debito.fecha_emision', '<=', $rango['hasta'])
+        // Las notas salen de la misma consulta que la tabla, así que el total coincide siempre con
+        // lo que se ve. Antes se sumaban sólo las de compras emitidas en el mismo período: una NC
+        // de noviembre sobre una compra de octubre aparecía en la tabla y faltaba en el total.
+        // Cada nota es una única fila ya con signo: negativa la de crédito, positiva la de débito.
+        $notas = DB::query()
+            ->fromSub($this->queryNotas($request), 'n')
             ->selectRaw(
-                "COALESCE(SUM(CASE WHEN notas_credito_debito.tipo = 'debito' THEN notas_credito_debito.monto ELSE 0 END), 0) as nd, ".
-                "COALESCE(SUM(CASE WHEN notas_credito_debito.tipo = 'credito' THEN notas_credito_debito.monto ELSE 0 END), 0) as nc"
-            );
-
-        // Los mismos filtros de ítem que el detalle: si no, el total de notas contaría notas
-        // que la tabla no muestra.
-        $this->aplicarFiltrosItemNota($notas, $request);
-        $notas = $notas->first();
+                "COALESCE(SUM(CASE WHEN n.operacion = 'nota_debito' THEN n.total_compra ELSE 0 END), 0) as nd, ".
+                "COALESCE(SUM(CASE WHEN n.operacion = 'nota_credito' THEN -n.total_compra ELSE 0 END), 0) as nc"
+            )
+            ->first();
 
         // Cantidad de Prod./Serv. es la **suma de cantidades**, no el conteo de líneas: 10
         // unidades en una sola línea son 10, no 1. Un ítem con cantidad negativa (bonificación

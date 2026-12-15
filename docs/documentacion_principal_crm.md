@@ -3934,6 +3934,12 @@ cálculo del cruce al servidor antes que subir el tope.
   > puede atribuir a un producto y queda afuera, igual que en el Informe de Ventas; por texto puede
   > entrar por su descripción.
 
+  > **Corregido el 15/12/2026 — notas de compras de otro mes**: los KPIs Total Nota de Crédito y
+  > Total Nota de Débito (y por lo tanto Total Compras y Compra Promedio) sólo sumaban las notas cuya
+  > compra era del mismo período, aunque la tabla las mostraba todas. Ahora salen de la misma consulta
+  > que la tabla: cada nota cuenta en **su** fecha de emisión, sea de cuando sea la compra, igual que
+  > en el Informe de Ventas. Un mes sin compras y con notas de crédito puede dar Total Compras negativo.
+
   > **Brecha detectada por la spec 076 (24/08/2026, CHK036/T045) — sin cerrar**: el párrafo de
   > arriba ("repetido por fila, no sumable") es **exactamente** la misma afirmación que tenía esta
   > sección para el Informe de Ventas antes de que la spec 076 la corrigiera (§ Informe de Ventas,
