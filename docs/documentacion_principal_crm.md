@@ -3759,6 +3759,13 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     sin factura, y las aprobadas después no cuentan para pasar a automático.
   - La envía siempre una persona. Al enviarla con la factura, la gestión "Factura pedida" se resuelve sola (única
     excepción a "contestar no la cierra").
+  - **También se adjunta a mano** (16/12/2026, pedido del usuario): si la venta de la conversación está facturada, arriba
+    del cuadro de respuesta aparece "Factura disponible" con el botón **Adjuntar**, esté o no la sugerencia, la haya
+    pedido o no, y con el bot apagado. Se puede ver antes y sale con el mensaje que escriba la persona (si el cuadro
+    está vacío, propone el texto de la factura). No se puede adjuntar ningún otro archivo.
+    - Lo que frena al bot (otra letra u otro CUIT, nota de crédito, otra venta sin facturar) acá se avisa y decide la persona.
+    - En una conversación ya respondida se puede mandar una sola vez. Si el comprador vuelve a escribir, se puede repetir,
+      y dice "Factura ya enviada".
   - **Fotos y archivos en el chat**: los adjuntos de los mensajes (del comprador y de Pompei) se ven en el chat:
     imágenes en miniatura, PDF en el visor y el resto como descarga. No se guardan en el CRM: se piden a Mercado
     Libre al verlos. Los que Mercado Libre marca como peligrosos no se abren. Para los mensajes anteriores:

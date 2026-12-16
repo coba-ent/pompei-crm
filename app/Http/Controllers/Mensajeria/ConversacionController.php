@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Mensajeria;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Mensajeria\CambiarEstadoConversacionRequest;
 use App\Http\Requests\Mensajeria\EnviarRespuestaMercadoLibreRequest;
+use App\Models\ComprobanteFiscal;
 use App\Models\Integraciones\MercadoLibreBotConfiguracion;
 use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreGestion;
 use App\Models\Integraciones\MercadoLibreMensaje;
 use App\Models\Integraciones\MercadoLibreSugerencia;
+use App\Services\Documentos\GeneradorPdf;
 use App\Services\MercadoLibre\Bot\FacturasDeLaCompra;
 use App\Services\MercadoLibre\Bot\GestionesMercadoLibre;
 use App\Services\MercadoLibre\Bot\SugerenciasDeFactura;
@@ -19,6 +21,7 @@ use App\Services\MercadoLibre\Mensajeria\FiltrosBandeja;
 use App\Services\MercadoLibre\Mensajeria\RelectorConversaciones;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
@@ -107,6 +110,7 @@ class ConversacionController extends Controller
             'ultimo_mensaje_id' => $conversacion->ultimoMensaje()?->id,
             'resuelta_por' => $conversacion->resueltaPor?->name,
             'sugerencias' => $sugerencias->map(fn (MercadoLibreSugerencia $s) => $s->paraPantalla($facturas))->all(),
+            'factura' => $this->facturaParaAdjuntar($conversacion),
             'sugerencias_contestadas' => $bot ? $conversacion->sugerencias()->yaContestadas()
                 ->with(['mensaje:id,texto', 'respuesta'])->orderByDesc('id')->limit(5)->get()
                 ->map(fn (MercadoLibreSugerencia $s) => $s->paraConsulta())->all() : [],
@@ -122,6 +126,46 @@ class ConversacionController extends Controller
                         && $conversacion->resuelta_en?->equalTo($g->cerrada_en),
                 ])->all(),
         ])]);
+    }
+
+    /**
+     * La factura que se puede adjuntar a mano, con o sin bot. Ya contestada, se ofrece mientras no se
+     * haya mandado; si el comprador vuelve a escribir, se puede mandar otra vez.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function facturaParaAdjuntar(MercadoLibreConversacion $conversacion): ?array
+    {
+        ['facturas' => $facturas, 'aviso' => $aviso] = $this->facturas->paraAdjuntar($conversacion);
+        $yaEnviada = $facturas && ! array_diff(array_column($facturas, 'id'), $this->facturas->enviadas($conversacion));
+
+        if (! $facturas || $conversacion->estado === 'cerrada' || ($yaEnviada && $conversacion->estado === 'respondida')) {
+            return null;
+        }
+
+        return [
+            'adjuntos' => array_map(fn (ComprobanteFiscal $f) => [
+                'id' => $f->id,
+                'etiqueta' => "Factura {$f->tipo_comprobante} {$f->numero}",
+                'url' => route('mensajeria.factura', [$conversacion->id, $f->id], false),
+            ], $facturas),
+            'texto' => config('bot_mensajeria.casos.factura.textos.'.(count($facturas) > 1 ? 'con_facturas' : 'con_factura')),
+            'aviso' => $aviso,
+            'ya_enviada' => $yaEnviada,
+        ];
+    }
+
+    /** La factura en el visor. Sólo las de esta compra: no es una puerta a otras ventas. */
+    public function factura(MercadoLibreConversacion $conversacion, ComprobanteFiscal $comprobante, GeneradorPdf $pdf): Response
+    {
+        abort_unless(in_array($comprobante->id, array_column($this->facturas->paraAdjuntar($conversacion)['facturas'], 'id'), true), 404);
+
+        $factura = $pdf->factura($comprobante->comprobantable);
+
+        return response($factura->contenido, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$factura->nombreArchivo.'"',
+        ]);
     }
 
     /** Panel lateral: venta asociada (post-venta) o producto (pregunta) — spec 124. */

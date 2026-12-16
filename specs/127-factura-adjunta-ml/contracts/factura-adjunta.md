@@ -24,12 +24,16 @@ PDF `inline`, para el visor compartido. `404` si ese comprobante no es uno de lo
 ## `POST /mensajeria/{conversacion}/responder` — `mensajeria.responder`
 
 Suma `adjuntar_factura` (boolean, default false). No se aceptan ids de comprobantes: el servidor usa los de la
-sugerencia.
+sugerencia o, si no viene una que traiga factura, los de las ventas de la compra (adjuntada a mano, 16/12/2026).
+La conversación trae `factura: {adjuntos, texto, aviso, ya_enviada} | null`, y se ve en
+`GET /mensajeria/{conversacion}/factura/{comprobante}` (`404` si no es de esa compra).
 
 | Situación | Respuesta |
 |---|---|
 | `adjuntar_factura` con sugerencia vigente que lleva factura | sube, envía, registra y cierra la gestión |
-| `adjuntar_factura` sin sugerencia, de otra conversación, no vigente o sin adjuntos | `422`, no envía |
+| `adjuntar_factura` con una sugerencia de otra conversación o no vigente | `422`, no envía |
+| `adjuntar_factura` sin sugerencia, o con una que no trae factura | manda la de la venta; `422` si no hay ninguna aprobada |
+| lo mismo, ya respondida y con la factura ya mandada | `422`, "La factura ya se le mandó al comprador." |
 | la factura dejó de ser correcta | `422` con el motivo, no envía |
 | falló una subida | `422`, "No se pudo adjuntar la factura: …", no envía |
 | otro envío en curso en la conversación | `409`, "Ya se está enviando una respuesta." |

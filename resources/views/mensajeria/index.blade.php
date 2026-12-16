@@ -136,6 +136,8 @@
 
                             @can('mensajeria.responder')
                                 <form id="form-responder-mensajeria" class="mensajeria-form-responder">
+                                    {{-- La venta está facturada: se puede adjuntar sin depender de la sugerencia. --}}
+                                    <div id="mensajeria-factura-disponible" class="mensajeria-factura-disponible d-none"></div>
                                     {{-- Spec 127: facturas que van a salir con el mensaje. --}}
                                     <div id="mensajeria-adjuntos-respuesta" class="mensajeria-facturas d-none"></div>
                                     <div class="mensajeria-input-pill">
@@ -548,6 +550,9 @@
     /* Spec 127: factura adjunta y archivos del chat. */
     .mensajeria-facturas { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0; }
     #mensajeria-adjuntos-respuesta { margin-top: 0; }
+    .mensajeria-factura-disponible { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; margin-bottom: 0.5rem; color: var(--msj-texto); font-size: 0.8125rem; }
+    .mensajeria-factura-disponible .mensajeria-facturas { margin: 0; }
+    .mensajeria-factura-disponible .mensajeria-sugerencia-aviso { flex: 1 1 100%; margin-top: 0; }
     .mensajeria-factura { display: inline-flex; align-items: stretch; border: 1px solid #b3261e; border-radius: 0.5rem; overflow: hidden; background: #fff; }
     .mensajeria-factura button { border: 0; background: transparent; color: #a11a13; font-size: 0.8125rem; font-weight: 600; padding: 0.3rem 0.65rem; }
     .mensajeria-factura button:hover, .mensajeria-factura button:focus-visible { background: #a11a13; color: #fff; }

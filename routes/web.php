@@ -134,6 +134,7 @@ Route::middleware('auth')->group(function () {
             Route::get('{conversacion}', [ConversacionController::class, 'show'])->name('show');
             Route::get('{conversacion}/contexto', [ConversacionController::class, 'contexto'])->name('contexto');
             Route::get('{conversacion}/envio', [ConversacionController::class, 'envio'])->name('envio');
+            Route::get('{conversacion}/factura/{comprobante}', [ConversacionController::class, 'factura'])->whereNumber('conversacion')->name('factura');
             // Spec 127: la factura que trae la sugerencia y los archivos de los mensajes.
             Route::get('sugerencias/{sugerencia}/factura/{comprobante}', [SugerenciaController::class, 'factura'])->name('sugerencias.factura');
             Route::get('mensajes/{mensaje}/adjunto/{indice}', AdjuntoController::class)->whereNumber('indice')->name('mensajes.adjunto');

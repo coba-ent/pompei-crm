@@ -71,6 +71,9 @@
     let sugerenciaSeleccionadaId = null;
     // Spec 127: la respuesta que se está por enviar lleva las facturas de la sugerencia elegida.
     let conFactura = false;
+    // La factura de la venta, para adjuntarla a mano aunque no la traiga una sugerencia.
+    let facturaDisponible = null;
+    let facturaAMano = false;
     let conversacionRespondida = false;
     let conversacionPendiente = false;
     let gestionesAbiertas = [];
@@ -426,11 +429,16 @@
         cambiarBorrador(conversacion.id);
 
         sugerenciasActuales = conversacion.sugerencias || [];
+        facturaDisponible = conversacion.factura || null;
+        if (facturaAMano && !facturaDisponible) {
+            facturaAMano = conFactura = false;
+            if (!enviando.has(conversacion.id)) { toast('warning', 'La factura que ibas a enviar ya no está disponible.'); }
+        }
         // Repintar la misma conversación no puede perder cuál sugerencia se está por enviar.
         if (!sugerenciasActuales.some((x) => x.id === sugerenciaSeleccionadaId && x.estado === 'lista' && !x.factura_invalida)) {
-            const llevabaFactura = conFactura;
+            const llevabaFactura = conFactura && !facturaAMano;
             sugerenciaSeleccionadaId = null;
-            conFactura = false;
+            conFactura = facturaAMano;
             // La factura que iba a mandar dejó de corresponder: el texto que la anuncia no puede quedar.
             if (llevabaFactura && !enviando.has(conversacion.id)) {
                 $('#mensajeria-texto-respuesta').val('').trigger('input');
@@ -462,8 +470,8 @@
         const x = sugerenciaSeleccionada();
         const saliendo = enviando.has(conversacionActualId);
         // Con la conversación ya respondida sólo se puede mandar la factura prometida.
-        const bloqueado = saliendo || (conversacionRespondida && !(esPosterior(x) && conFactura));
-        const facturas = x && conFactura ? (x.adjuntos || []) : [];
+        const bloqueado = saliendo || (conversacionRespondida && !((esPosterior(x) || facturaAMano) && conFactura));
+        const facturas = !conFactura ? [] : (facturaAMano ? (facturaDisponible || {}).adjuntos : (x || {}).adjuntos) || [];
 
         $('#mensajeria-texto-respuesta').prop('disabled', bloqueado);
         $('#form-responder-mensajeria button[type="submit"]').prop('disabled', bloqueado)
@@ -471,8 +479,20 @@
         // Se quita todo junto: el servidor manda todas las facturas de la compra o ninguna.
         $('#mensajeria-adjuntos-respuesta').toggleClass('d-none', !facturas.length)
             .html(facturas.map((a, i) => chipFactura(a, !saliendo && i === facturas.length - 1)).join(''));
+        pintarFacturaDisponible(!!facturaDisponible && !conFactura && !saliendo);
         $('#mensajeria-enviando').toggleClass('d-none', !saliendo)
             .text(facturas.length ? 'Enviando el mensaje con la factura…' : 'Enviando…');
+    }
+
+    function pintarFacturaDisponible(mostrar) {
+        const f = facturaDisponible;
+        const varias = mostrar && f.adjuntos.length > 1;
+        $('#mensajeria-factura-disponible').toggleClass('d-none', !mostrar).html(!mostrar ? '' :
+            '<strong>' + (f.ya_enviada ? 'Factura ya enviada' : (varias ? 'Facturas disponibles' : 'Factura disponible')) + '</strong>' +
+            '<div class="mensajeria-facturas">' + f.adjuntos.map((a) => chipFactura(a, false)).join('') + '</div>' +
+            '<button type="button" class="btn btn-sm mensajeria-btn-secundario js-adjuntar-factura"><i class="fas fa-paperclip me-1"></i>' +
+                (f.ya_enviada ? 'Adjuntar de nuevo' : 'Adjuntar') + '</button>' +
+            (f.aviso ? '<div class="mensajeria-sugerencia-aviso"><i class="fas fa-exclamation-triangle me-1"></i>' + escapeHtml(f.aviso) + '</div>' : ''));
     }
 
     /** Al pasar a otra conversación guarda lo escrito en la anterior y trae lo de ésta. */
@@ -480,12 +500,13 @@
         const $textarea = $('#mensajeria-texto-respuesta');
         if (conversacionPintadaId !== id) {
             if (conversacionPintadaId !== null) {
-                borradores[conversacionPintadaId] = { texto: $textarea.val() || '', sugerencia: sugerenciaSeleccionadaId, factura: conFactura };
+                borradores[conversacionPintadaId] = { texto: $textarea.val() || '', sugerencia: sugerenciaSeleccionadaId, factura: conFactura, aMano: facturaAMano };
             }
-            const b = borradores[id] || { texto: '', sugerencia: null, factura: false };
+            const b = borradores[id] || { texto: '', sugerencia: null, factura: false, aMano: false };
             $textarea.val(b.texto);
             sugerenciaSeleccionadaId = b.sugerencia;
             conFactura = b.factura;
+            facturaAMano = b.aMano;
             conversacionPintadaId = id;
         }
         $textarea.attr('maxlength', maxCaracteres()).trigger('input');
@@ -689,7 +710,8 @@
                 const sugerencia = sugerenciasActuales.find((x) => x.id === Number($(this).data('id')));
                 if (!sugerencia || sugerencia.estado !== 'lista' || sugerencia.factura_invalida || enviando.has(conversacionActualId)) { return; }
                 sugerenciaSeleccionadaId = sugerencia.id;
-                conFactura = (sugerencia.adjuntos || []).length > 0;
+                facturaAMano = facturaAMano && !(sugerencia.adjuntos || []).length;
+                conFactura = facturaAMano || (sugerencia.adjuntos || []).length > 0;
                 actualizarCuadro();
                 $('#mensajeria-texto-respuesta').val(sugerencia.texto || '').trigger('input').focus();
             })
@@ -700,11 +722,22 @@
 
         $('#mensajeria-conversacion').on('click', '.js-ver-factura', function () {
             verPdf($(this).data('url'), $(this).data('titulo'));
+        }).on('click', '.js-adjuntar-factura', function () {
+            // Con otra conversación cargando, la factura a la vista todavía es de la anterior.
+            if (!facturaDisponible || conversacionPintadaId !== conversacionActualId || enviando.has(conversacionActualId)) { return; }
+            // La de la sugerencia elegida, si la trae (se la había quitado); si no, la de la venta.
+            facturaAMano = !((sugerenciaSeleccionada() || {}).adjuntos || []).length;
+            conFactura = true;
+            actualizarCuadro();
+            const $texto = $('#mensajeria-texto-respuesta');
+            if (!$texto.val().trim()) { $texto.val(facturaDisponible.texto || ''); }
+            $texto.trigger('input').focus();
         }).on('click', '.js-quitar-factura', function () {
-            const posterior = esPosterior(sugerenciaSeleccionada());
-            conFactura = false;
+            // Ya contestada, sin la factura no hay nada para mandar; y el texto que se puso solo se va con ella.
+            const posterior = esPosterior(sugerenciaSeleccionada()) || (facturaAMano && (conversacionRespondida
+                || $('#mensajeria-texto-respuesta').val() === (facturaDisponible || {}).texto));
+            conFactura = facturaAMano = false;
             if (posterior) {
-                // Sin la factura no queda nada para mandar: al comprador ya se le contestó.
                 sugerenciaSeleccionadaId = null;
                 $('#mensajeria-texto-respuesta').val('').trigger('input');
             } else {
@@ -833,7 +866,7 @@
                     toast('success', 'Respuesta enviada.');
                     delete borradores[id];
                     if (conversacionPintadaId === id) {
-                        conFactura = false;
+                        conFactura = facturaAMano = false;
                         $textarea.val('').css('height', 'auto');
                         $contador.text('0 / ' + maxCaracteres());
                         sugerenciaSeleccionadaId = null;

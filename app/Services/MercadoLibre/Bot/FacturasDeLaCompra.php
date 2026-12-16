@@ -2,6 +2,7 @@
 
 namespace App\Services\MercadoLibre\Bot;
 
+use App\Models\ComprobanteFiscal;
 use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreMensaje;
 use App\Models\Integraciones\MercadoLibreRespuestaEnviada;
@@ -13,7 +14,7 @@ use Illuminate\Support\Str;
 
 /**
  * Único lugar que decide qué factura se le puede mandar a un comprador (spec 127, research R3).
- * Ante cualquier duda responde que ninguna: no adjuntar cuesta poco, mandar una equivocada no.
+ * Para lo que propone el bot (`para`), ante cualquier duda responde que ninguna: no adjuntar cuesta poco, mandar una equivocada no.
  * Sólo lee: no emite ni modifica comprobantes.
  */
 class FacturasDeLaCompra
@@ -45,6 +46,21 @@ class FacturasDeLaCompra
         $mensajes = $conversacion->mensajes()->where('origen', 'comprador')->reorder('enviado_en', 'desc')->orderByDesc('id')->get();
 
         return $this->loQuePidio($mensajes, $ventas) ?? ResultadoFacturas::correctas($ventas->map->comprobanteFiscal->all());
+    }
+
+    /**
+     * Facturas aprobadas de la compra, para que una persona las adjunte a mano. Acá las dudas (letra,
+     * CUIT, nota de crédito, otra venta sin facturar) no frenan: se avisan y decide quien envía.
+     *
+     * @return array{facturas: list<ComprobanteFiscal>, aviso: ?string}
+     */
+    public function paraAdjuntar(MercadoLibreConversacion $conversacion): array
+    {
+        $ids = $conversacion->ordenesDelPack()->pluck('venta_id')->filter()->unique()->values();
+        $facturas = $ids->isEmpty() ? [] : Venta::with('comprobanteFiscal')->whereKey($ids)->orderBy('id')->get()
+            ->map->comprobanteFiscal->filter(fn (?ComprobanteFiscal $f) => (bool) $f?->aprobado())->values()->all();
+
+        return ['facturas' => $facturas, 'aviso' => $facturas ? $this->para($conversacion)->texto : null];
     }
 
     /** Comprobantes que ya se le mandaron al comprador desde el CRM. @return list<int> */
