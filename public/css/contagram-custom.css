@@ -1511,7 +1511,7 @@ tr.cuenta-orden-placeholder {
 }
 /* Envío en amarillo oscuro/mostaza (11/12/2026, pedido de Pompei; antes naranja #c2410c):
  * lo bastante oscuro para que el texto blanco se lea (contraste ~4.9:1). */
-/* Pedido de Tania (11/12/2026): lo que ocupa TODO EL DÍA va en rojo, sea del tipo que sea;
+/* Pedido de Tania (11/12/2026): lo que ocupa TODO EL DÍA va en rojo, salvo los envíos (16/12/2026);
  * lo de medio día conserva el color de su tipo. Va después de los colores por tipo y con
  * más especificidad para pisarlos. */
 .fc-event.evt-todo-dia,

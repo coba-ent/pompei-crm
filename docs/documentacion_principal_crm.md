@@ -2313,11 +2313,17 @@ una Venta pero no obligatoriamente.
     líneas en vez de cortarse con "…".
   - Instalación pasa de azul (#1d4ed8) a **verde azulado (#0f766e)**, también en la leyenda.
   - **Todo el día en rojo (11/12/2026, pedido de Tania)**: lo que ocupa todo el día (sin hora) va en
-    **rojo (#dc2626)**, sea del tipo que sea (clase `evt-todo-dia`, pisa el color del tipo); lo de medio
+    **rojo (#dc2626)**, salvo los envíos desde el 16/12/2026 (clase `evt-todo-dia`, pisa el color del tipo); lo de medio
     día (con hora) conserva el color de su tipo. Un rango de varios días con hora no cuenta como "todo
-    el día". La leyenda suma "Todo el día (cualquier tipo)".
+    el día". La leyenda suma "Todo el día (menos envíos)".
   - **Envío en amarillo (11/12/2026, pedido de Pompei)**: de naranja (#c2410c) a **amarillo mostaza (#a16207)**
-    con texto blanco (pedido explícito: un amarillo oscuro para que se lean las letras blancas); si es de todo el día igual va en rojo.
+    con texto blanco (pedido explícito: un amarillo oscuro para que se lean las letras blancas).
+  - **Envíos siempre en su color y cliente en lugar del técnico (16/12/2026, pedido de Tania)**: un envío de
+    todo el día salía en rojo, igual que el trabajo de Mauricio; ahora va siempre en amarillo mostaza. Y el texto
+    muestra el **cliente** en vez del técnico, porque hay uno solo ("Todo el día — SILVIA · Colocación de vanitory"). Se
+    le saca el teléfono que suelen llevar los nombres. Con varios clientes van los dos primeros "y N más"; sin venta
+    asociada, la dirección. En los envíos el transportista sigue, después del cliente. El técnico se ve en "Ver" y en
+    los filtros.
   - **Horario de trabajo cargado en producción (11/12/2026)**: lunes a sábado 09:00–18:30 (antes el
     default de la migración, 08:00–13:30, bloqueaba un envío de 10 a 16).
 - **Responsables como lista propia (11/12/2026, pedido de Pompei)**: el select "Responsable" mostraba

@@ -6,6 +6,7 @@ use App\Models\Planificacion;
 use App\Services\Whatsapp\TelefonosCliente;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
@@ -83,15 +84,32 @@ class CalendarioController extends Controller
         return $horaHasta ? $corta($hora).' a '.$corta($horaHasta) : $corta($hora).' hs';
     }
 
+    /** Cliente(s) de las ventas, sin el teléfono que suelen llevar en el nombre; sin venta, la dirección. */
+    private function quienRecibe(Planificacion $p): ?string
+    {
+        $clientes = $p->ventas->pluck('cliente')->filter()->unique('id')
+            ->map(fn ($c) => trim(preg_replace('/[\s\-\/]*\+?\d[\d\s\-]{6,}\d\s*$/', '', (string) $c->nombre)) ?: $c->nombre)
+            ->values();
+
+        if ($clientes->isEmpty()) {
+            return $p->direccion ? Str::limit($p->direccion, 40) : null;
+        }
+
+        return $clientes->take(2)->implode(', ').($clientes->count() > 2 ? ' y '.($clientes->count() - 2).' más' : '');
+    }
+
     private function aEvento(Planificacion $p): array
     {
         $tipoLabel = self::TIPO_LABELS[$p->tipo] ?? $p->tipo;
         $estadoLabel = Planificacion::etiquetaEstado($p->tipo, $p->estado);
 
         $ventasCount = $p->ventas->count();
-        $quien = $p->tipo === 'envio'
-            ? ($p->transportista->nombre ?? null)
-            : ($p->tecnico->nombre ?? null);
+        // Pedido de Tania (16/12/2026): el cliente en lugar del técnico (hay uno solo). En los envíos
+        // sigue el transportista, que sí cambia; el técnico queda en "Ver" y en los filtros.
+        $quien = implode(' · ', array_filter([
+            $this->quienRecibe($p),
+            $p->tipo === 'envio' ? $p->transportista?->nombre : null,
+        ]));
 
         $trabajos = $p->trabajos->pluck('nombre')->all();
 
@@ -103,7 +121,7 @@ class CalendarioController extends Controller
         // Pedido de Tania (11/12/2026): el texto arranca con el horario ("13 a 19", "Todo el día")
         // en vez de "Instalación", para leer la agenda de un vistazo sin abrir cada trabajo. Como casi
         // todo es instalación, el tipo sólo se escribe cuando NO lo es (Envío / Otro); igual lo marca
-        // el color. Spec 120: trabajos después del técnico (FR-008).
+        // el color. Spec 120: trabajos al final (FR-008).
         $titulo = self::textoHorario($hora, $horaHasta)
             .($p->tipo !== 'instalacion' ? ' · '.$tipoLabel : '')
             .($quien ? ' — '.$quien : '')
@@ -127,8 +145,9 @@ class CalendarioController extends Controller
             'start' => $start,
             'allDay' => $allDay,
             // Pedido de Tania (11/12/2026): lo que ocupa todo el día va en rojo (pisa el color del
-            // tipo); lo que es de medio día (tiene hora) conserva el color de su tipo.
-            'className' => 'evt-'.$p->tipo.' evt-'.$p->estado.($hora === null ? ' evt-todo-dia' : ''),
+            // tipo); lo que es de medio día (tiene hora) conserva el color de su tipo. Los envíos van
+            // siempre con el suyo (16/12/2026): en rojo se confundían con el trabajo del técnico.
+            'className' => 'evt-'.$p->tipo.' evt-'.$p->estado.($hora === null && $p->tipo !== 'envio' ? ' evt-todo-dia' : ''),
             'extendedProps' => [
                 'tipo' => $p->tipo,
                 'tipo_label' => $tipoLabel,

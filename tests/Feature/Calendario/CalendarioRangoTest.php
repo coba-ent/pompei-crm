@@ -2,10 +2,13 @@
 
 namespace Tests\Feature\Calendario;
 
+use App\Models\Cliente;
 use App\Models\Planificacion;
 use App\Models\Rol;
 use App\Models\Tecnico;
 use App\Models\Trabajo;
+use App\Models\Transportista;
+use App\Models\Venta;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -83,7 +86,7 @@ class CalendarioRangoTest extends TestCase
         $this->assertSame(['13 a 19', '9:30 a 13 · Envío', '8 hs'], $titulos);
     }
 
-    public function test_titulo_con_tecnico_y_trabajos_en_orden_alfabetico(): void
+    public function test_titulo_con_trabajos_y_sin_el_tecnico_en_orden_alfabetico(): void
     {
         $tecnico = Tecnico::create(['nombre' => 'Juan', 'activo' => true]);
         $p = Planificacion::create(['tipo' => 'instalacion', 'fecha' => '2026-12-14', 'tecnico_id' => $tecnico->id, 'estado' => 'pendiente']);
@@ -91,11 +94,37 @@ class CalendarioRangoTest extends TestCase
 
         $ev = $this->eventos('2026-12-14', '2026-12-15')[0];
 
-        $this->assertSame('Todo el día — Juan · Cambio de filtro, Colocación de vanitory', $ev['title']);
+        $this->assertSame('Todo el día · Cambio de filtro, Colocación de vanitory', $ev['title']);
         $this->assertSame(['Cambio de filtro', 'Colocación de vanitory'], $ev['extendedProps']['trabajos']);
     }
 
-    public function test_todo_el_dia_va_en_rojo_y_medio_dia_conserva_el_color_del_tipo(): void
+    public function test_titulo_muestra_el_cliente_sin_telefono_y_el_transportista_solo_en_envios(): void
+    {
+        $nombres = ['SILVIA 1165159291', 'ANA MARIA 11 4971-2462', 'Edificio Cabildo 1257', 'TERE'];
+        $ventas = array_map(fn ($n) => Venta::factory()->create([
+            'cliente_id' => Cliente::factory()->create(['nombre' => $n])->id, 'nro_comprobante' => 'T-'.$n,
+        ])->id, $nombres);
+        $crear = function (array $datos, array $ids) {
+            $p = Planificacion::create($datos + ['estado' => 'pendiente']);
+            $p->ventas()->sync($ids);
+        };
+        $tecnico = Tecnico::create(['nombre' => 'Mauricio', 'activo' => true])->id;
+        $crear(['tipo' => 'instalacion', 'fecha' => '2026-12-14', 'tecnico_id' => $tecnico, 'direccion' => 'Olleros 2239'], [$ventas[0]]);
+        $crear(['tipo' => 'envio', 'fecha' => '2026-12-15', 'transportista_id' => Transportista::create(['nombre' => 'Gerardo'])->id], [$ventas[1]]);
+        $crear(['tipo' => 'instalacion', 'fecha' => '2026-12-16'], [$ventas[2]]);
+        $crear(['tipo' => 'envio', 'fecha' => '2026-12-17'], $ventas);
+        $crear(['tipo' => 'instalacion', 'fecha' => '2026-12-18', 'tecnico_id' => $tecnico, 'direccion' => 'Carlos Calvo 3869'], []);
+
+        $this->assertSame([
+            'Todo el día — SILVIA',
+            'Todo el día · Envío — ANA MARIA · Gerardo',
+            'Todo el día — Edificio Cabildo 1257',
+            'Todo el día · Envío — SILVIA, ANA MARIA y 2 más (4 ventas)',
+            'Todo el día — Carlos Calvo 3869',
+        ], collect($this->eventos('2026-12-14', '2026-12-19'))->pluck('title')->all());
+    }
+
+    public function test_todo_el_dia_va_en_rojo_menos_los_envios_y_medio_dia_conserva_el_color_del_tipo(): void
     {
         Planificacion::create(['tipo' => 'instalacion', 'fecha' => '2026-12-14', 'estado' => 'pendiente']);
         Planificacion::create(['tipo' => 'envio', 'fecha' => '2026-12-15', 'estado' => 'pendiente']);
@@ -106,7 +135,7 @@ class CalendarioRangoTest extends TestCase
 
         $this->assertSame([
             'evt-instalacion evt-pendiente evt-todo-dia',
-            'evt-envio evt-pendiente evt-todo-dia',
+            'evt-envio evt-pendiente',
             'evt-instalacion evt-pendiente',
             'evt-instalacion evt-pendiente',
         ], $clases);
