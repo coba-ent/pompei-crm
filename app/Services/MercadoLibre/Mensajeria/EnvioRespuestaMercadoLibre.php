@@ -64,6 +64,11 @@ class EnvioRespuestaMercadoLibre
     /** @return array{ok: bool, status: int, message?: string} */
     private function enviarConCandado(MercadoLibreConversacion $conversacion, string $texto, int $usuarioId, ?int $sugerenciaId, bool $adjuntarFactura): array
     {
+        // Mercado Libre sólo documenta esta API para el vendedor: en una compra se contesta desde allá.
+        if ($conversacion->esCompra()) {
+            return $this->rechazo('Es una compra: contestale al vendedor desde Mercado Libre.');
+        }
+
         // reorder() es necesario: la relación mensajes() ya trae orderBy('enviado_en') ascendente
         // (spec 032) — encadenar latest() sin reorder() apila un segundo ORDER BY sobre la misma
         // columna que MySQL no usa para desempatar el primero, devolviendo el más antiguo en vez

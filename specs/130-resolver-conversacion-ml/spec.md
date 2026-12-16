@@ -12,7 +12,8 @@ para que no figuren pendientes". El ejemplo: el comprador cerró con "Gracias re
 - Q: ¿Se le manda algo al comprador? → A: No. Sólo cambia el estado en el CRM.
 - Q: ¿Y si el comprador vuelve a escribir? → A: Vuelve sola a Pendiente.
 - Q: ¿Se distingue de una contestada? → A: Sí, dice "Resuelta", con quién y cuándo. Aparece en Respondidas.
-- Q: ¿Cierra las gestiones abiertas (factura, cambio…)? → A: No: ese trabajo sigue pendiente y se cierra aparte.
+- Q: ¿Cierra las gestiones abiertas (factura, cambio…)? → A: ~~No: se cierra aparte.~~
+  **Cambiado el mismo día**: dos botones de resolver confundían. Hay uno solo, que pregunta qué de lo anotado ya está hecho.
 - Q: ¿Se puede contestar después? → A: Sí, y pasa a Respondida.
 
 ## User Stories
@@ -42,7 +43,9 @@ para que no figuren pendientes". El ejemplo: el comprador cerró con "Gracias re
 - **FR-004**: MUST guardar quién la resolvió y cuándo, y mostrarlo.
 - **FR-005**: Resuelta MUST NOT contar como pendiente en la lista, el número, el título de la pestaña ni la campanita.
 - **FR-006**: MUST poder volver a Pendiente y MUST seguir permitiendo contestar.
-- **FR-007**: Las gestiones abiertas MUST quedar como estaban.
+- **FR-007**: MUST haber un solo botón Resolver. Con gestiones abiertas MUST preguntar cuáles están hechas y cerrar sólo
+  ésas; en una conversación ya contestada cierra sólo las gestiones.
+- **FR-008**: Volver a Pendiente MUST reabrir también las gestiones cerradas en esa misma acción.
 
 ## Success Criteria
 

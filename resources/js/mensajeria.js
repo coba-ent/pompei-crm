@@ -69,6 +69,8 @@
     // Spec 127: la respuesta que se está por enviar lleva las facturas de la sugerencia elegida.
     let conFactura = false;
     let conversacionRespondida = false;
+    let conversacionPendiente = false;
+    let gestionesAbiertas = [];
     const enviando = new Set(); // ids de conversaciones con un envío en curso
     let conversacionPintadaId = null;
     const borradores = {};
@@ -219,9 +221,11 @@
                 '<div class="mensajeria-fila-texto">' +
                     '<div class="mensajeria-fila-nombre">' + escapeHtml(nombre) + '</div>' +
                     '<div class="mensajeria-fila-preview">' +
-                        (row.tipo === 'pregunta'
-                            ? '<i class="fas fa-question-circle me-1" title="Pregunta"></i>'
-                            : '<i class="fas fa-shopping-bag me-1" title="Post-venta"></i>') + escapeHtml(preview) + '</div>' +
+                        ({ pregunta: '<i class="fas fa-question-circle me-1" title="Pregunta"></i>',
+                            compra: '<i class="fas fa-truck me-1" title="Compra nuestra"></i>' }[row.tipo]
+                            || '<i class="fas fa-shopping-bag me-1" title="Post-venta"></i>') + escapeHtml(preview) + '</div>' +
+                    (row.tipo === 'compra'
+                        ? '<div class="mensajeria-fila-gestiones"><span class="badge mensajeria-badge-compra">Compra a un vendedor</span></div>' : '') +
                     ((row.gestiones || []).length
                         ? '<div class="mensajeria-fila-gestiones">' + row.gestiones.map((g) =>
                             '<span class="badge mensajeria-badge-gestion">' + escapeHtml(g.etiqueta) + '</span>').join('') + '</div>'
@@ -290,9 +294,12 @@
     function renderizarConversacion(conversacion) {
         conversacionActualTipo = conversacion.tipo;
         $('#btn-mensajeria-contexto')
-            .html(conversacion.tipo === 'pregunta'
-                ? '<i class="fas fa-box-open me-1"></i> Ver producto'
-                : '<i class="fas fa-receipt me-1"></i> Ver venta');
+            .html({ pregunta: '<i class="fas fa-box-open me-1"></i> Ver producto', compra: '<i class="fas fa-truck me-1"></i> Ver compra' }[conversacion.tipo]
+                || '<i class="fas fa-receipt me-1"></i> Ver venta');
+        // En una compra del otro lado hay un vendedor: Mercado Libre sólo deja contestarle desde allá.
+        const esCompra = conversacion.tipo === 'compra';
+        $('#form-responder-mensajeria').toggleClass('d-none', esCompra);
+        $('#mensajeria-aviso-compra').toggleClass('d-none', !esCompra);
         (conversacion.mensajes || []).forEach((m) => mensajesVistos.add(m.id));
         $('#mensajeria-sin-seleccion').addClass('d-none');
         $('#mensajeria-conversacion').removeClass('d-none').addClass('d-flex');
@@ -301,6 +308,7 @@
             ? (conversacion.publicacion_producto && conversacion.publicacion_producto.producto
                 ? conversacion.publicacion_producto.producto.nombre
                 : conversacion.publicacion_id_ml)
+            : esCompra ? 'Compra nuestra a este vendedor · ' + conversacion.pack_id_ml
             : (conversacion.orden ? 'Orden ' + conversacion.orden.ml_order_id : (conversacion.pack_id_ml ? 'Pack ' + conversacion.pack_id_ml + ' (sin sincronizar)' : '—'));
 
         const nombre = conversacion.comprador_nickname || conversacion.comprador_ml_id;
@@ -313,7 +321,9 @@
             .text(etiquetaEstado(conversacion.estado));
 
         ultimoMensajeId = conversacion.ultimo_mensaje_id;
-        $('#btn-mensajeria-resolver').toggleClass('d-none', conversacion.estado !== 'pendiente' || !ultimoMensajeId);
+        conversacionPendiente = conversacion.estado === 'pendiente';
+        gestionesAbiertas = (conversacion.gestiones || []).filter((g) => g.estado === 'abierta');
+        $('#btn-mensajeria-resolver').toggleClass('d-none', !ultimoMensajeId || !(conversacionPendiente || gestionesAbiertas.length));
         $('#mensajeria-resuelta').toggleClass('d-none', conversacion.estado !== 'resuelta');
         $('#mensajeria-resuelta-detalle').text('Resuelta el ' + formatearDia(conversacion.resuelta_en) + ' ' + formatearHora(conversacion.resuelta_en) +
             (conversacion.resuelta_por ? ' por ' + conversacion.resuelta_por : '') + ', sin enviar respuesta.');
@@ -449,7 +459,7 @@
             return '<div class="mensajeria-sugerencia-item' + tono + '">' + cuerpo + '</div>';
         }).join(''));
 
-        const pedir = pendiente && puede && !sugerenciasActuales.length;
+        const pedir = pendiente && puede && !sugerenciasActuales.length && conversacion.tipo !== 'compra';
         $('#btn-pedir-sugerencia').toggleClass('d-none', !pedir);
         const contestadas = pintarContestadas(conversacion);
         $panel.toggleClass('d-none', !sugerenciasActuales.length && !pedir && !contestadas);
@@ -488,7 +498,8 @@
     }
 
     function pintarGestiones(gestiones) {
-        $('#mensajeria-gestiones').toggleClass('d-none', !gestiones.length).html(gestiones.map(function (g) {
+        $('#mensajeria-gestiones').toggleClass('d-none', !gestiones.length)
+            .toggleClass('sin-pendientes', !gestiones.some((g) => g.estado === 'abierta')).html(gestiones.map(function (g) {
             const abierta = g.estado === 'abierta';
             const pie = abierta
                 ? 'Desde el ' + formatearDia(g.creada_en) + ' ' + formatearHora(g.creada_en)
@@ -498,12 +509,13 @@
                 '<div class="mensajeria-gestion-datos">' +
                     '<span class="badge ' + (abierta ? 'mensajeria-badge-gestion' : 'mensajeria-badge-respondida') + '"><i class="fas ' + escapeHtml(g.icono) + ' me-1"></i>' + escapeHtml(g.etiqueta) + '</span> ' +
                     '<small>' + escapeHtml(pie) + '</small>' +
-                    (abierta ? '<div class="mensajeria-gestion-detalle">' + escapeHtml(g.detalle) + '</div>' : '') +
+                    (abierta ? '<details class="mensajeria-gestion-mensaje"><summary>' + escapeHtml(g.detalle) + '</summary>' +
+                        '<div class="mensajeria-gestion-detalle">' + escapeHtml(g.detalle) + '</div></details>' : '') +
                     (abierta && g.aviso ? '<div class="mensajeria-gestion-aviso"><i class="fas fa-info-circle me-1"></i>' + escapeHtml(g.aviso) + '</div>' : '') +
                 '</div>' +
-                (cfg.puedeResponder
-                    ? '<button type="button" class="btn btn-sm text-nowrap ' + (abierta ? 'mensajeria-btn-resolver' : 'mensajeria-btn-secundario') + ' js-gestion" data-id="' + Number(g.id) + '" data-estado="' + (abierta ? 'resuelta' : 'abierta') + '">' +
-                        (abierta ? 'Marcar resuelta' : 'Reabrir') + '</button>'
+                // Resolver hay uno solo, arriba. Reabrir, sólo si no alcanza con "Volver a pendiente".
+                (cfg.puedeResponder && !abierta && !g.con_la_conversacion
+                    ? '<button type="button" class="btn btn-sm text-nowrap mensajeria-btn-secundario js-gestion" data-id="' + Number(g.id) + '">Reabrir</button>'
                     : '') +
             '</div>';
         }).join(''));
@@ -530,18 +542,47 @@
         });
     }
 
-    /** Resolver sin contestar y deshacerlo (spec 130). */
+    /** Un solo Resolver para la conversación y lo anotado en ella, y un solo camino para deshacerlo (spec 130). */
     function inicializarResolver() {
-        const cambiar = (estado, exito) => function () {
-            // Con otra conversación cargando, lo que está a la vista todavía es la anterior.
-            if (!conversacionActualId || conversacionPintadaId !== conversacionActualId || enviando.has(conversacionActualId)) { return; }
-            accionBot($(this), {
-                url: rutas.estado + '/' + conversacionActualId + '/estado', method: 'PATCH',
-                data: { estado: estado, ultimo_mensaje_id: ultimoMensajeId },
+        // Con otra conversación cargando, lo que está a la vista todavía es la anterior.
+        const lista = () => conversacionActualId && conversacionPintadaId === conversacionActualId && !enviando.has(conversacionActualId);
+        const cambiar = function ($boton, visto, datos, exito) {
+            accionBot($boton, {
+                url: rutas.estado + '/' + visto.id + '/estado', method: 'PATCH',
+                data: Object.assign({ ultimo_mensaje_id: visto.ultimo }, datos),
             }, exito, 'No se pudo cambiar el estado.');
         };
-        $('#btn-mensajeria-resolver').on('click', cambiar('resuelta', 'Conversación resuelta.'));
-        $('#btn-mensajeria-reabrir').on('click', cambiar('pendiente', 'La conversación volvió a Pendientes.'));
+        const resolver = ($boton, visto, gestiones) => cambiar($boton, visto, { estado: 'resuelta', gestiones: gestiones },
+            visto.pendiente ? 'Conversación resuelta.' : 'Pendiente resuelto.');
+        let visto = null; // lo que estaba a la vista al tocar Resolver: un mensaje posterior no se da por visto
+
+        $('#btn-mensajeria-resolver').on('click', function () {
+            if (!lista()) { return; }
+            visto = { id: conversacionActualId, ultimo: ultimoMensajeId, pendiente: conversacionPendiente };
+
+            // Sólo se pregunta cuando hay algo para decidir.
+            if (!gestionesAbiertas.length || (!visto.pendiente && gestionesAbiertas.length === 1)) {
+                resolver($(this), visto, gestionesAbiertas.map((g) => g.id));
+                return;
+            }
+            $('#mensajeria-resolver-gestiones').html(gestionesAbiertas.map((g) =>
+                '<div class="form-check"><input class="form-check-input" type="checkbox" checked value="' + Number(g.id) + '" id="resolver-gestion-' + Number(g.id) + '">' +
+                '<label class="form-check-label" for="resolver-gestion-' + Number(g.id) + '">' + escapeHtml(g.etiqueta) + '</label></div>').join(''));
+            $('#modal-mensajeria-resolver').modal('show');
+        });
+        $('#btn-mensajeria-resolver-confirmar').on('click', function () {
+            const hechas = $('#mensajeria-resolver-gestiones input:checked').map((_, el) => Number(el.value)).get();
+            if (!visto.pendiente && !hechas.length) {
+                toast('warning', 'Marcá qué está hecho.');
+                return;
+            }
+            $('#modal-mensajeria-resolver').modal('hide');
+            resolver($('#btn-mensajeria-resolver'), visto, hechas);
+        });
+        $('#btn-mensajeria-reabrir').on('click', function () {
+            if (!lista()) { return; }
+            cambiar($(this), { id: conversacionActualId, ultimo: ultimoMensajeId }, { estado: 'pendiente' }, 'La conversación volvió a Pendientes.');
+        });
     }
 
     function inicializarSugerencia() {
@@ -583,9 +624,8 @@
         });
 
         $('#mensajeria-gestiones').on('click', '.js-gestion', function () {
-            const estado = $(this).data('estado');
-            accionBot($(this), { url: rutas.gestiones + '/' + $(this).data('id'), method: 'PATCH', data: { estado: estado } },
-                estado === 'resuelta' ? 'Gestión resuelta.' : 'Gestión reabierta.', 'No se pudo cambiar la gestión.');
+            accionBot($(this), { url: rutas.gestiones + '/' + $(this).data('id'), method: 'PATCH', data: { estado: 'abierta' } },
+                'Pendiente reabierto.', 'No se pudo reabrir.');
         });
     }
 
@@ -862,12 +902,29 @@
                 html += '<a href="' + escapeHtml(v.url) + '" class="btn btn-primary btn-sm w-100 mb-3"><i class="fas fa-external-link-alt me-1"></i> Abrir venta</a>';
             }
 
-            html += seccion('Envío', o.envio_id
-                ? '<div class="mensajeria-ctx-envio" data-envio-id="' + escapeHtml(o.envio_id) + '"><span class="text-muted small"><i class="fas fa-spinner fa-spin me-1"></i> Consultando a Mercado Libre…</span></div>'
-                : '<p class="text-muted small mb-0">La orden no tiene envío de Mercado Libre.</p>');
-
-            return html + '</div>';
+            return html + seccionEnvio(o) + '</div>';
         }).join('');
+    }
+
+    function seccionEnvio(o) {
+        return seccion('Envío', o.envio_id
+            ? '<div class="mensajeria-ctx-envio" data-envio-id="' + escapeHtml(o.envio_id) + '"><span class="text-muted small"><i class="fas fa-spinner fa-spin me-1"></i> Consultando a Mercado Libre…</span></div>'
+            : '<p class="text-muted small mb-0">La orden no tiene envío de Mercado Libre.</p>');
+    }
+
+    function pintarCompra(ctx) {
+        if (!(ctx.ordenes || []).length) {
+            return '<div class="alert alert-warning small mb-0">No se pudo consultar esta compra en Mercado Libre.</div>';
+        }
+
+        return ctx.ordenes.map((o) => '<div class="mensajeria-ctx-orden">' +
+            seccion('Compra en Mercado Libre',
+                dato('N° de compra', escapeHtml(o.ml_order_id)) +
+                dato('Estado', escapeHtml(o.estado_ml)) +
+                dato('Fecha', escapeHtml(fechaCorta(o.fecha))) +
+                dato('Vendedor', escapeHtml(o.vendedor))) +
+            seccion('Productos', tablaItems(o.items) + '<div class="mensajeria-ctx-total">Total ' + moneda(o.total) + '</div>') +
+            seccionEnvio(o) + '</div>').join('');
     }
 
     function pintarPregunta(ctx) {
@@ -927,7 +984,7 @@
         if (!conversacionActualId) { return; }
         const id = conversacionActualId;
         const $cuerpo = $('#mensajeria-contexto-cuerpo');
-        $('#mensajeria-contexto-titulo').text(conversacionActualTipo === 'pregunta' ? 'Producto' : 'Venta asociada');
+        $('#mensajeria-contexto-titulo').text({ pregunta: 'Producto', compra: 'Compra' }[conversacionActualTipo] || 'Venta asociada');
         $cuerpo.html('<div class="text-center text-muted py-4"><i class="fas fa-spinner fa-spin me-1"></i> Cargando…</div>');
 
         const el = document.getElementById('mensajeria-contexto');
@@ -936,9 +993,9 @@
         $.get(rutas.show + '/' + id + '/contexto')
             .done(function (ctx) {
                 if (id !== conversacionActualId) { return; }
-                $cuerpo.html(ctx.tipo === 'pregunta' ? pintarPregunta(ctx) : pintarPostVenta(ctx));
+                $cuerpo.html(({ pregunta: pintarPregunta, compra: pintarCompra }[ctx.tipo] || pintarPostVenta)(ctx));
 
-                if (ctx.tipo === 'post_venta' && $cuerpo.find('.mensajeria-ctx-envio').length) {
+                if (ctx.tipo !== 'pregunta' && $cuerpo.find('.mensajeria-ctx-envio').length) {
                     $.get(rutas.show + '/' + id + '/envio')
                         .done(function (resp) { if (id === conversacionActualId) { pintarEnvios(resp); } })
                         .fail(function () { pintarEnvios({ envios: [] }); $cuerpo.find('.mensajeria-ctx-envio').html('<div class="alert alert-warning small mb-0">No se pudo consultar el estado del envío en Mercado Libre</div>'); });

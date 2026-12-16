@@ -31,6 +31,7 @@
                                             <option value="">Todos</option>
                                             <option value="pregunta">Preguntas de publicaciones</option>
                                             <option value="post_venta">Mensajes post-venta</option>
+                                            <option value="compra">Compras a vendedores</option>
                                         </select>
                                         <label class="form-label" for="mensajeria-filtro-gestion">Gestión pendiente</label>
                                         <select class="form-select form-select-sm mb-3" id="mensajeria-filtro-gestion" autocomplete="off">
@@ -82,10 +83,10 @@
                                     <small class="text-truncate d-block mensajeria-subtitulo" id="mensajeria-conversacion-subtitulo"></small>
                                 </div>
                                 <span class="badge mensajeria-badge-estado" id="mensajeria-conversacion-estado"></span>
-                                {{-- Spec 130: sale de Pendientes sin mandarle nada al comprador. --}}
+                                {{-- Spec 130: único "Resolver" de la pantalla, también para lo anotado (factura, cambio…). --}}
                                 @can('mensajeria.responder')
                                 <button type="button" id="btn-mensajeria-resolver" class="btn btn-sm mensajeria-btn-resolver text-nowrap d-none"
-                                    title="Sacar de Pendientes sin enviarle nada al comprador">
+                                    title="Darla por terminada sin enviar ninguna respuesta">
                                     <i class="fas fa-check me-1"></i> Resolver
                                 </button>
                                 @endcan
@@ -123,6 +124,11 @@
                                 </details>
                             </div>
                             @endif
+
+                            {{-- Compra que hizo el negocio: del otro lado hay un vendedor y ML sólo deja contestarle desde allá. --}}
+                            <div id="mensajeria-aviso-compra" class="mensajeria-solo-lectura d-none">
+                                <i class="fas fa-truck me-1"></i> Esta es una compra nuestra: al vendedor se le contesta desde Mercado Libre, y la respuesta aparece acá sola.
+                            </div>
 
                             @can('mensajeria.responder')
                                 <form id="form-responder-mensajeria" class="mensajeria-form-responder">
@@ -163,6 +169,28 @@
     </div>
     <div class="offcanvas-body" id="mensajeria-contexto-cuerpo"></div>
 </div>
+
+{{-- Al resolver con algo anotado (factura, cambio…): qué quedó hecho y qué sigue pendiente. --}}
+@can('mensajeria.responder')
+<div class="modal fade" id="modal-mensajeria-resolver" tabindex="-1" aria-labelledby="mensajeria-resolver-titulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="mensajeria-resolver-titulo">¿Esto ya está hecho?</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div id="mensajeria-resolver-gestiones"></div>
+                <p class="mb-0 mt-3">Destildá lo que todavía falte: va a seguir anotado como pendiente.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-sm mensajeria-btn-resolver" id="btn-mensajeria-resolver-confirmar">Resolver</button>
+            </div>
+        </div>
+    </div>
+</div>
+@endcan
 
 {{-- Spec 127: foto de un mensaje, agrandada. --}}
 <div class="modal fade" id="modal-mensajeria-imagen" tabindex="-1" aria-labelledby="mensajeria-imagen-titulo" aria-hidden="true">
@@ -359,7 +387,8 @@
     .mensajeria-badge-estado { font-weight: 600; font-size: 0.72rem; }
     .mensajeria-badge-pendiente { background: #ffd04d; color: #3d2c00; }
     .mensajeria-badge-respondida { background: #b9ead5; color: #07523a; }
-    .mensajeria-badge-resuelta { background: #cfe3f5; color: #12395c; }
+    /* Más oscuro que la fila elegida (celeste): si no, la etiqueta se pierde. */
+    .mensajeria-badge-resuelta { background: #8fbfe8; color: #0b2540; }
     .mensajeria-badge-cerrada { background: #d5dce5; color: #3b4654; }
 
     .mensajeria-panel { max-height: 78vh; }
@@ -590,9 +619,14 @@
         color: var(--msj-texto);
         font-size: 0.8125rem;
     }
+    /* Sin nada pendiente deja de llamar la atención. */
+    .mensajeria-gestiones.sin-pendientes { background: var(--msj-superficie); border-top-color: var(--msj-borde); }
     .mensajeria-gestion { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.3rem 0; }
     .mensajeria-gestion-datos { flex: 1 1 auto; min-width: 0; }
+    .mensajeria-gestion-mensaje summary { cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mensajeria-gestion-mensaje summary:focus-visible { outline: 2px solid var(--msj-celeste); outline-offset: 2px; }
     .mensajeria-gestion-detalle { color: var(--msj-texto); margin-top: 0.2rem; white-space: pre-wrap; word-break: break-word; }
+    .mensajeria-badge-compra { background: #4b3f8f; color: #fff; font-weight: 600; font-size: 0.7rem; }
     .mensajeria-badge-gestion { background: #b8400c; color: #fff; font-weight: 600; font-size: 0.7rem; }
     .mensajeria-fila-gestiones { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.2rem; }
 

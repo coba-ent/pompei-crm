@@ -10,11 +10,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Hilo de intercambio con un comprador de Mercado Libre — Pregunta pre-venta
- * o Mensajería post-venta (spec 032, data-model.md § `ml_conversaciones`).
+ * Hilo de intercambio en Mercado Libre: Pregunta pre-venta o Mensajería post-venta con un comprador
+ * (spec 032, data-model.md § `ml_conversaciones`), o Compra, donde el negocio es quien compró y del
+ * otro lado hay un vendedor. En una compra, `comprador_ml_id`, `comprador_nickname` y el origen
+ * `comprador` de los mensajes son los de ese vendedor: siempre la otra parte.
  */
 class MercadoLibreConversacion extends Model
 {
+    /** Conversación de una compra que hizo la cuenta: se lee y se resuelve, pero se contesta en Mercado Libre. */
+    public const COMPRA = 'compra';
+
     protected $table = 'ml_conversaciones';
 
     protected $fillable = [
@@ -27,6 +32,11 @@ class MercadoLibreConversacion extends Model
         'ultimo_mensaje_en' => 'datetime',
         'resuelta_en' => 'datetime',
     ];
+
+    public function esCompra(): bool
+    {
+        return $this->tipo === self::COMPRA;
+    }
 
     public function publicacionProducto(): BelongsTo
     {

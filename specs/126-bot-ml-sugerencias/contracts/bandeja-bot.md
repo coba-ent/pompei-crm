@@ -66,4 +66,4 @@ Cuerpo: `{activo: 0|1}`. `422` si `activo=1` y falta la clave de la IA.
 
 - `GET /ventas/data`: la columna `id` suma un ícono con tooltip por gestión abierta.
 - `GET /ventas/{venta}`: aviso con tipo, fecha y texto del comprador de cada gestión abierta, y botón
-  "Marcar resuelta" (sólo con `mensajeria.responder`).
+  ~~"Marcar resuelta"~~ el botón Resolver de la conversación (spec 130, sólo con `mensajeria.responder`).

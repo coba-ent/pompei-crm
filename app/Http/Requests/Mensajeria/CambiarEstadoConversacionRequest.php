@@ -27,6 +27,9 @@ class CambiarEstadoConversacionRequest extends FormRequest
         return [
             'estado' => ['required', Rule::in(['resuelta', 'pendiente'])],
             'ultimo_mensaje_id' => ['required_if:estado,resuelta', 'integer'],
+            // Lo anotado (factura, cambio…) que la persona dio por hecho al resolver.
+            'gestiones' => ['array'],
+            'gestiones.*' => ['integer'],
         ];
     }
 }

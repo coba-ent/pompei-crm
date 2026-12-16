@@ -1785,11 +1785,13 @@ estuvo activa.
 
 ### `ml_conversaciones`
 
-Hilo de intercambio con un comprador. `tipo` (`pregunta` | `post_venta`) determina la clave de
+Hilo de intercambio en Mercado Libre. `tipo` (`pregunta` | `post_venta` | `compra`) determina la clave de
 agrupación: por comprador+publicación para Preguntas (ML no las agrupa nativamente), por
-`pack_id_ml` para post-venta (ML ya agrupa por pack/orden). Columnas: `tipo`, `comprador_ml_id`,
+`pack_id_ml` para post-venta y compra (ML ya agrupa por pack/orden). `compra` (16/12/2026) es una compra que hizo la
+cuenta: `comprador_ml_id`, `comprador_nickname` y el origen `comprador` de sus mensajes son los del **vendedor**, es
+decir, siempre la otra parte. Columnas: `tipo`, `comprador_ml_id`,
 `comprador_nickname`, `publicacion_id_ml` (nullable), `ml_publicacion_producto_id` (FK nullable →
-`ml_publicacion_producto`), `pack_id_ml` (nullable — pack/order id crudo de ML, sólo `tipo=post_venta`),
+`ml_publicacion_producto`), `pack_id_ml` (nullable — pack/order id crudo de ML, `tipo=post_venta` o `compra`),
 `ml_orden_id` (FK nullable → `ml_ordenes`), `estado` (`pendiente`/`respondida`/`resuelta`/`cerrada`),
 `ultimo_mensaje_en`, y desde la spec 130 `resuelta_en` (datetime), `resuelta_por` (FK → `users`) y
 `resuelta_mensaje_id` (FK → `ml_mensajes`), los tres nullable: `resuelta` la pone una persona y vale mientras

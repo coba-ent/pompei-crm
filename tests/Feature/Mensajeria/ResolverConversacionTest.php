@@ -69,6 +69,64 @@ class ResolverConversacionTest extends TestCase
         $this->getJson('/mensajeria/datatable?draw=1&start=0&length=10&estado=respondida')->assertJsonPath('data.0.estado', 'resuelta');
     }
 
+    private function anotar(string $tipo): \App\Models\Integraciones\MercadoLibreGestion
+    {
+        return $this->c->gestiones()->create(['tipo' => $tipo, 'detalle' => 'x', 'estado' => 'abierta']);
+    }
+
+    private function resolverCon(array $ids): TestResponse
+    {
+        return $this->patchJson("/mensajeria/{$this->c->id}/estado", ['estado' => 'resuelta', 'ultimo_mensaje_id' => $this->c->ultimoMensaje()->id, 'gestiones' => $ids]);
+    }
+
+    /** Un solo Resolver: conversación y lo que se dio por hecho. Deshacerlo, también con uno solo. */
+    public function test_resolver_cierra_lo_hecho_y_volver_a_pendiente_lo_reabre(): void
+    {
+        $factura = $this->anotar('factura');
+        $cambio = $this->anotar('cambio');
+
+        $this->resolverCon([$factura->id])->assertOk();
+
+        $this->assertSame(['resuelta', 'resuelta', 'abierta'], [$this->c->refresh()->estado, $factura->refresh()->estado, $cambio->refresh()->estado]);
+        $this->assertSame(auth()->id(), $factura->cerrada_por);
+        $gestiones = collect($this->getJson("/mensajeria/{$this->c->id}")->json('conversacion.gestiones'))->keyBy('tipo');
+        $this->assertTrue($gestiones['factura']['con_la_conversacion']);
+        $this->assertFalse($gestiones['cambio']['con_la_conversacion']);
+
+        // Lo que falta se cierra después con el mismo botón, y no es parte de lo que se deshace.
+        $this->travel(5)->minutes();
+        $this->resolverCon([$cambio->id])->assertOk();
+        $this->assertSame(['resuelta', 'resuelta'], [$this->c->refresh()->estado, $cambio->refresh()->estado]);
+
+        $this->cambiar('pendiente')->assertOk();
+        $this->assertSame(['pendiente', 'abierta', 'resuelta'], [$this->c->refresh()->estado, $factura->refresh()->estado, $cambio->refresh()->estado]);
+    }
+
+    public function test_en_una_contestada_resuelve_solo_lo_anotado(): void
+    {
+        $factura = $this->anotar('factura');
+        $this->mensaje('negocio', 0);
+
+        $this->resolverCon([$factura->id])->assertOk();
+        $this->assertSame(['respondida', 'resuelta'], [$this->c->refresh()->estado, $factura->refresh()->estado]);
+        $this->resolverCon([$factura->id])->assertStatus(409);
+    }
+
+    public function test_no_cierra_nada_si_entro_un_mensaje_ni_toca_gestiones_ajenas(): void
+    {
+        $factura = $this->anotar('factura');
+        $otra = MercadoLibreConversacion::create(['tipo' => 'post_venta', 'pack_id_ml' => '778', 'comprador_ml_id' => '988', 'estado' => 'pendiente'])
+            ->gestiones()->create(['tipo' => 'factura', 'detalle' => 'x', 'estado' => 'abierta']);
+        $visto = $this->c->ultimoMensaje()->id;
+        $this->mensaje('comprador', 1, 'Esperá');
+
+        $this->patchJson("/mensajeria/{$this->c->id}/estado", ['estado' => 'resuelta', 'ultimo_mensaje_id' => $visto, 'gestiones' => [$factura->id]])->assertStatus(409);
+        $this->assertSame('abierta', $factura->refresh()->estado);
+
+        $this->resolverCon([$otra->id])->assertOk();
+        $this->assertSame('abierta', $otra->refresh()->estado);
+    }
+
     public function test_releer_lo_mismo_la_deja_resuelta_y_un_mensaje_nuevo_la_devuelve(): void
     {
         $this->cambiar('resuelta')->assertOk();

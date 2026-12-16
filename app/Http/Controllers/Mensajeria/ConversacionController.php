@@ -11,6 +11,7 @@ use App\Models\Integraciones\MercadoLibreGestion;
 use App\Models\Integraciones\MercadoLibreMensaje;
 use App\Models\Integraciones\MercadoLibreSugerencia;
 use App\Services\MercadoLibre\Bot\FacturasDeLaCompra;
+use App\Services\MercadoLibre\Bot\GestionesMercadoLibre;
 use App\Services\MercadoLibre\Bot\SugerenciasDeFactura;
 use App\Services\MercadoLibre\Mensajeria\ContextoConversacion;
 use App\Services\MercadoLibre\Mensajeria\EnvioRespuestaMercadoLibre;
@@ -64,6 +65,10 @@ class ConversacionController extends Controller
                     return $c->publicacionProducto?->producto?->nombre ?? $c->publicacion_id_ml;
                 }
 
+                if ($c->esCompra()) {
+                    return 'Compra '.$c->pack_id_ml;
+                }
+
                 if ($c->orden) {
                     return 'Orden '.$c->orden->ml_order_id;
                 }
@@ -110,7 +115,12 @@ class ConversacionController extends Controller
                 ->where(fn ($q) => $q->where('estado', MercadoLibreGestion::ABIERTA)
                     ->orWhere(fn ($w) => $w->where('estado', MercadoLibreGestion::RESUELTA)->where('cerrada_en', '>=', now()->subDays(30))))
                 ->orderBy('estado')->orderByDesc('id')->get()
-                ->map(fn (MercadoLibreGestion $g) => $g->paraPantalla() + ['aviso' => $this->posteriores->motivo($g)])->all(),
+                ->map(fn (MercadoLibreGestion $g) => $g->paraPantalla() + [
+                    'aviso' => $this->posteriores->motivo($g),
+                    // Se cerró con la conversación: la reabre "Volver a pendiente", sin otro botón.
+                    'con_la_conversacion' => $conversacion->estado === 'resuelta' && $g->cerrada_en
+                        && $conversacion->resuelta_en?->equalTo($g->cerrada_en),
+                ])->all(),
         ])]);
     }
 
@@ -187,15 +197,27 @@ class ConversacionController extends Controller
     }
 
     /**
-     * Saca de Pendientes lo que no necesita respuesta, o lo devuelve (spec 130). No le manda nada al
-     * comprador ni cierra las gestiones abiertas.
+     * Único "Resolver" de la pantalla (spec 130): saca la conversación de Pendientes y cierra las
+     * gestiones que la persona dio por hechas. También sirve sólo para las gestiones, si ya estaba
+     * contestada. Volver a pendiente deshace las dos cosas. No le manda nada al comprador.
      */
-    public function cambiarEstado(CambiarEstadoConversacionRequest $request, MercadoLibreConversacion $conversacion): JsonResponse
+    public function cambiarEstado(CambiarEstadoConversacionRequest $request, MercadoLibreConversacion $conversacion, GestionesMercadoLibre $gestiones): JsonResponse
     {
         $resolver = $request->validated('estado') === 'resuelta';
 
-        $error = DB::transaction(function () use ($request, $conversacion, $resolver): ?string {
+        $error = DB::transaction(function () use ($request, $conversacion, $resolver, $gestiones): ?string {
             $c = MercadoLibreConversacion::lockForUpdate()->findOrFail($conversacion->id);
+            $hechas = $resolver ? $request->validated('gestiones', []) : [];
+
+            // Ya contestada (o ya resuelta): sólo queda cerrar lo anotado.
+            if ($hechas && $c->estado !== 'pendiente') {
+                if ($gestiones->resolverCon($c, $hechas, $request->user()->id, now()->startOfSecond()) === 0) {
+                    return 'Lo pendiente de esta conversación ya se había cerrado.';
+                }
+                $c->touch();
+
+                return null;
+            }
 
             if ($c->estado !== ($resolver ? 'pendiente' : 'resuelta')) {
                 return 'La conversación ya había cambiado de estado.';
@@ -207,8 +229,13 @@ class ConversacionController extends Controller
                 return 'Entró un mensaje nuevo: miralo antes de resolver.';
             }
 
+            $momento = now()->startOfSecond();
+            $resolver
+                ? $gestiones->resolverCon($c, $hechas, $request->user()->id, $momento)
+                : $gestiones->reabrirCon($c, $c->resuelta_en);
+
             $c->fill($resolver
-                ? ['resuelta_en' => now(), 'resuelta_por' => $request->user()->id, 'resuelta_mensaje_id' => $ultimo->id]
+                ? ['resuelta_en' => $momento, 'resuelta_por' => $request->user()->id, 'resuelta_mensaje_id' => $ultimo->id]
                 : ['resuelta_en' => null, 'resuelta_por' => null, 'resuelta_mensaje_id' => null]);
             $c->recalcularEstado();
             $c->save();

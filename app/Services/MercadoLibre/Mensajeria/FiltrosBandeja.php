@@ -33,7 +33,7 @@ class FiltrosBandeja
 
         return new self(
             $valido('estado', ['pendiente', 'respondida']),
-            $valido('tipo', ['pregunta', 'post_venta']),
+            $valido('tipo', ['pregunta', 'post_venta', MercadoLibreConversacion::COMPRA]),
             $valido('gestion', ['1', ...array_keys(config('bot_mensajeria.gestiones', []))]),
         );
     }

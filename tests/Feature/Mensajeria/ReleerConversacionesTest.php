@@ -6,6 +6,7 @@ use App\Jobs\EvaluarTandaMercadoLibre;
 use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreCuenta;
 use App\Models\Integraciones\MercadoLibreMensaje;
+use App\Services\MercadoLibre\Mensajeria\RecepcionMensajeMercadoLibre;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -66,6 +67,79 @@ class ReleerConversacionesTest extends TestCase
     {
         return Http::recorded(fn ($r) => str_contains($r->url(), '/messages/packs/'))
             ->map(fn ($par) => explode('/', parse_url($par[0]->url(), PHP_URL_PATH))[3])->values()->all();
+    }
+
+    /** Mensaje de una compra: el vendedor del pack es 777, no la cuenta conectada (1). */
+    private function deCompra(string $id, int $de, string $texto, string $fecha): array
+    {
+        $m = $this->crudo($id, $de, $texto, $fecha, '2000099');
+        $m['to']['user_id'] = $de === 1 ? 777 : 1;
+        $m['message_resources'][1]['id'] = '777';
+
+        return $m;
+    }
+
+    private function recibir(array ...$mensajes): array
+    {
+        Http::fake(['api.mercadolibre.com/users/777' => Http::response(['nickname' => 'PROVEEDOR SA'])]);
+
+        return app(RecepcionMensajeMercadoLibre::class)->registrarMensajesPost($mensajes);
+    }
+
+    /** Caso real del 16/12/2026: un vendedor al que se le compró aparecía como comprador. */
+    public function test_los_mensajes_de_una_compra_se_reconocen(): void
+    {
+        $this->recibir($this->deCompra('c1', 777, 'Para emitirte la Factura A...', '2026-12-15T14:00:00.000Z'));
+
+        $c = MercadoLibreConversacion::where('pack_id_ml', '2000099')->sole();
+        $this->assertSame(['compra', 'PROVEEDOR SA', '777', 'pendiente'], [$c->tipo, $c->comprador_nickname, $c->comprador_ml_id, $c->estado]);
+
+        $this->recibir($this->deCompra('c2', 1, 'Consumidor final', '2026-12-15T14:10:00.000Z'));
+
+        $this->assertSame(['respondida', 2], [$c->fresh()->estado, $c->mensajes()->count()]);
+        $this->assertSame(1, MercadoLibreConversacion::where('pack_id_ml', '2000099')->count());
+    }
+
+    public function test_una_compra_se_relee_por_su_vendedor(): void
+    {
+        $this->recibir($this->deCompra('c1', 777, 'Para emitirte la Factura A...', '2026-12-15T14:00:00.000Z'));
+        $this->ml['2000099'] = [$this->deCompra('c2', 1, 'Consumidor final', '2026-12-15T14:10:00.000Z')];
+
+        $this->postJson('/mensajeria/releer')->assertOk();
+
+        Http::assertSent(fn ($r) => str_contains($r->url(), '/packs/2000099/sellers/777'));
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), '/packs/2000099/sellers/1'));
+        $this->assertSame('respondida', MercadoLibreConversacion::where('pack_id_ml', '2000099')->value('estado'));
+    }
+
+    public function test_una_compra_guardada_como_venta_se_corrige_sola(): void
+    {
+        $c = $this->otra('2000099', '2026-12-15 14:00:00');
+        $m = $c->mensajes()->create(['ml_id' => 'c1', 'origen' => 'comprador', 'texto' => 'Factura A', 'enviado_en' => '2026-12-15 14:00:00']);
+        $s = $c->sugerencias()->create(['ml_mensaje_id' => $m->id, 'estado' => 'lista', 'caso' => 'factura', 'texto_sugerido' => 'Ya te la mandamos']);
+        $g = $c->gestiones()->create(['ml_sugerencia_id' => $s->id, 'tipo' => 'factura', 'detalle' => 'Factura A', 'estado' => 'abierta']);
+
+        $this->recibir($this->deCompra('c1', 777, 'Factura A', '2026-12-15T14:00:00.000Z'));
+
+        $this->assertSame(['compra', 'PROVEEDOR SA'], [$c->fresh()->tipo, $c->fresh()->comprador_nickname]);
+        $this->assertSame('descartada', $g->fresh()->estado);
+        $this->getJson("/mensajeria/{$c->id}")->assertOk()
+            ->assertJsonPath('conversacion.sugerencias', [])->assertJsonPath('conversacion.gestiones', []);
+    }
+
+    /** El bot sólo sabe contestarle a compradores, y ML no documenta contestar como comprador. */
+    public function test_en_una_compra_el_bot_no_sugiere_y_no_se_responde_desde_el_crm(): void
+    {
+        $creados = $this->recibir($this->deCompra('c1', 777, 'Para emitirte la Factura A...', '2026-12-15T14:00:00.000Z'));
+        $c = MercadoLibreConversacion::where('pack_id_ml', '2000099')->sole();
+
+        $this->app->call([new EvaluarTandaMercadoLibre($creados[0]->id), 'handle']);
+        $this->postJson("/mensajeria/{$c->id}/sugerencia")->assertStatus(422);
+        $this->postJson("/mensajeria/{$c->id}/responder", ['texto' => 'Hola'])->assertStatus(422)
+            ->assertJsonPath('message', 'Es una compra: contestale al vendedor desde Mercado Libre.');
+
+        $this->assertSame(0, $c->sugerencias()->count());
+        $this->assertNadaEnviado();
     }
 
     public function test_lo_contestado_en_ml_pasa_a_respondida_desde_la_pantalla(): void

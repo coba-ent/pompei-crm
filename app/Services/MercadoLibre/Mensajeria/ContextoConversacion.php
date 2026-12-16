@@ -3,6 +3,7 @@
 namespace App\Services\MercadoLibre\Mensajeria;
 
 use App\Models\Integraciones\MercadoLibreConversacion;
+use App\Models\Integraciones\MercadoLibreCuenta;
 use App\Models\Integraciones\MercadoLibreOrden;
 use App\Models\Integraciones\MercadoLibrePublicacionProducto;
 use App\Models\Venta;
@@ -11,7 +12,8 @@ use App\Services\Whatsapp\TelefonosCliente;
 
 /**
  * Arma el panel lateral de la bandeja (spec 124, contracts/bandeja-api.md): la venta asociada a un
- * mensaje post-venta, o el producto de una pregunta. Sólo lee datos ya guardados en el CRM; el estado
+ * mensaje post-venta, el producto de una pregunta o lo que se compró. Salvo las compras, que el CRM no
+ * tiene, sólo lee datos ya guardados; el estado
  * del envío en ML se consulta aparte (`envios()`) para no demorar el panel (R6).
  */
 class ContextoConversacion
@@ -43,9 +45,11 @@ class ContextoConversacion
     /** @return array<string, mixed> */
     public function armar(MercadoLibreConversacion $conversacion): array
     {
-        return $conversacion->tipo === 'pregunta'
-            ? $this->paraPregunta($conversacion)
-            : $this->paraPostVenta($conversacion);
+        return match ($conversacion->tipo) {
+            'pregunta' => $this->paraPregunta($conversacion),
+            MercadoLibreConversacion::COMPRA => $this->paraCompra($conversacion),
+            default => $this->paraPostVenta($conversacion),
+        };
     }
 
     /** @return array<string, mixed> */
@@ -73,6 +77,56 @@ class ContextoConversacion
             'sincronizada' => $ordenes->isNotEmpty(),
             'ordenes' => $ordenes->map(fn (MercadoLibreOrden $o) => $this->orden($o))->values()->all(),
         ];
+    }
+
+    /**
+     * Lo que el negocio compró. No está en el CRM (sólo se sincronizan las ventas): se pide a ML.
+     *
+     * @return array<string, mixed>
+     */
+    public function paraCompra(MercadoLibreConversacion $conversacion): array
+    {
+        return [
+            'ok' => true,
+            'tipo' => MercadoLibreConversacion::COMPRA,
+            'ordenes' => array_map(fn (array $o) => [
+                'ml_order_id' => (string) ($o['id'] ?? ''),
+                'estado_ml' => self::ESTADOS_ORDEN[$o['status'] ?? ''] ?? ($o['status'] ?? null),
+                'fecha' => $o['date_created'] ?? null,
+                'vendedor' => $conversacion->comprador_nickname ?: $conversacion->comprador_ml_id,
+                'total' => (float) ($o['total_amount'] ?? 0),
+                'items' => array_map(fn (array $i) => [
+                    'descripcion' => (string) ($i['item']['title'] ?? ''),
+                    'cantidad' => (float) ($i['quantity'] ?? 0),
+                    'precio_unitario' => (float) ($i['unit_price'] ?? 0),
+                    'subtotal' => round((float) ($i['unit_price'] ?? 0) * (float) ($i['quantity'] ?? 0), 2),
+                ], $o['order_items'] ?? []),
+                'envio_id' => $o['shipping']['id'] ?? null,
+            ], $this->ordenesDeCompra($conversacion)),
+        ];
+    }
+
+    /**
+     * El pack de una compra de un solo producto es la orden misma; el de un carrito no se puede abrir
+     * como comprador (403), así que se busca entre las últimas compras de la cuenta.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function ordenesDeCompra(MercadoLibreConversacion $conversacion): array
+    {
+        $pack = (string) $conversacion->pack_id_ml;
+        $orden = $this->cliente->obtener('mensajeria_compra', "/orders/{$pack}");
+
+        if ($orden->exito && is_array($orden->datos)) {
+            return [$orden->datos];
+        }
+
+        $compras = $this->cliente->obtener('mensajeria_compra', '/orders/search', [
+            'buyer' => (string) MercadoLibreCuenta::conectada()->value('ml_user_id'), 'sort' => 'date_desc', 'limit' => 50,
+        ]);
+
+        return array_values(array_filter($compras->exito ? ($compras->datos['results'] ?? []) : [],
+            fn ($o) => (string) ($o['pack_id'] ?? '') === $pack));
     }
 
     /** @return array<string, mixed> */
@@ -113,13 +167,15 @@ class ContextoConversacion
      */
     public function envios(MercadoLibreConversacion $conversacion): array
     {
-        $ordenes = $conversacion->tipo === 'post_venta' ? $conversacion->ordenesDelPack() : collect();
+        $ordenes = match ($conversacion->tipo) {
+            'post_venta' => $conversacion->ordenesDelPack()->map(fn ($o) => [$o->ml_order_id, $o->payload['shipping']['id'] ?? null]),
+            MercadoLibreConversacion::COMPRA => array_map(fn ($o) => [(string) $o['id'], $o['shipping']['id'] ?? null], $this->ordenesDeCompra($conversacion)),
+            default => [],
+        };
         $vistos = [];
         $envios = [];
 
-        foreach ($ordenes as $orden) {
-            $envioId = $orden->payload['shipping']['id'] ?? null;
-
+        foreach ($ordenes as [$ordenId, $envioId]) {
             if (! $envioId || isset($vistos[$envioId])) {
                 continue; // Las órdenes de un carrito suelen compartir el mismo envío.
             }
@@ -129,7 +185,7 @@ class ContextoConversacion
 
             if ($respuesta->fallo() || ! is_array($respuesta->datos)) {
                 $envios[] = [
-                    'ml_order_id' => $orden->ml_order_id,
+                    'ml_order_id' => $ordenId,
                     'envio_id' => $envioId,
                     'error' => 'No se pudo consultar el estado del envío en Mercado Libre',
                 ];
@@ -141,7 +197,7 @@ class ContextoConversacion
             $estado = (string) ($d['status'] ?? '');
 
             $envios[] = [
-                'ml_order_id' => $orden->ml_order_id,
+                'ml_order_id' => $ordenId,
                 'envio_id' => $envioId,
                 'estado' => self::ESTADOS_ENVIO[$estado] ?? ($estado !== '' ? $estado : null),
                 'subestado' => isset($d['substatus']) && $d['substatus'] ? str_replace('_', ' ', (string) $d['substatus']) : null,

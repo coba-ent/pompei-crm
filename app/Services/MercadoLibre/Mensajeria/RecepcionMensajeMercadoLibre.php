@@ -4,6 +4,7 @@ namespace App\Services\MercadoLibre\Mensajeria;
 
 use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreCuenta;
+use App\Models\Integraciones\MercadoLibreGestion;
 use App\Models\Integraciones\MercadoLibreMensaje;
 use App\Models\Integraciones\MercadoLibreOrden;
 use App\Models\Integraciones\MercadoLibrePublicacionProducto;
@@ -189,12 +190,17 @@ class RecepcionMensajeMercadoLibre
             // Clave de deduplicación: `pack_id_ml` (el dato crudo de ML), no `ml_orden_id` —
             // esa FK puede ser NULL para varios packs distintos sin sincronizar todavía, y
             // dedupear por ahí pisaría conversaciones de compradores distintos entre sí.
-            $conversacion = MercadoLibreConversacion::firstOrCreate(
-                ['tipo' => 'post_venta', 'pack_id_ml' => $packId],
-                ['comprador_ml_id' => $this->compradorId($mensaje, $miMlUserId), 'estado' => 'pendiente']
-            );
+            $vendedorAjeno = $this->vendedorAjeno($mensaje, $miMlUserId);
+            $conversacion = $vendedorAjeno !== null
+                ? $this->conversacionDeCompra($packId, $vendedorAjeno)
+                : MercadoLibreConversacion::firstOrCreate(
+                    ['tipo' => 'post_venta', 'pack_id_ml' => $packId],
+                    ['comprador_ml_id' => $this->compradorId($mensaje, $miMlUserId), 'estado' => 'pendiente']
+                );
 
-            $this->completarDatosDeOrden($conversacion);
+            if (! $conversacion->esCompra()) {
+                $this->completarDatosDeOrden($conversacion);
+            }
 
             $texto = is_array($mensaje['text'] ?? null) ? (string) ($mensaje['text']['plain'] ?? '') : (string) ($mensaje['text'] ?? '');
             $adjuntos = self::adjuntos($mensaje);
@@ -254,7 +260,7 @@ class RecepcionMensajeMercadoLibre
         }
     }
 
-    /** Apodo público del usuario de ML (`GET /users/{id}`), una vez por comprador. */
+    /** Apodo público del usuario de ML (`GET /users/{id}`), una vez por usuario. */
     private function apodoUsuario(string $usuarioId): ?string
     {
         if (array_key_exists($usuarioId, $this->apodos)) {
@@ -278,6 +284,44 @@ class RecepcionMensajeMercadoLibre
         }
 
         return $toId;
+    }
+
+    /**
+     * Mercado Libre también avisa de los mensajes de las COMPRAS de la cuenta: si el vendedor del pack
+     * es otra cuenta, el negocio es el comprador (caso real del 16/12/2026). Devuelve ese vendedor.
+     */
+    private function vendedorAjeno(array $mensaje, string $miMlUserId): ?string
+    {
+        foreach ($mensaje['message_resources'] ?? [] as $recurso) {
+            if (($recurso['name'] ?? null) === 'sellers' && ! empty($recurso['id'])) {
+                return $miMlUserId !== '' && (string) $recurso['id'] !== $miMlUserId ? (string) $recurso['id'] : null;
+            }
+        }
+
+        return null;
+    }
+
+    private function conversacionDeCompra(string $packId, string $vendedorId): MercadoLibreConversacion
+    {
+        $conversacion = MercadoLibreConversacion::where('pack_id_ml', $packId)
+            ->whereIn('tipo', [MercadoLibreConversacion::COMPRA, 'post_venta'])->orderBy('tipo')->first()
+            ?? new MercadoLibreConversacion(['pack_id_ml' => $packId, 'estado' => 'pendiente']);
+
+        // Se había guardado como venta: lo que el bot decidió creyendo que era un comprador no vale.
+        if ($conversacion->exists && ! $conversacion->esCompra()) {
+            $conversacion->sugerencias()->whereNull('reemplazada_en')->update(['reemplazada_en' => now()]);
+            $conversacion->gestiones()->abiertas()->update(['estado' => MercadoLibreGestion::DESCARTADA, 'cerrada_en' => now()]);
+        }
+
+        if (! $conversacion->exists || ! $conversacion->esCompra() || ! $conversacion->comprador_nickname) {
+            $conversacion->fill([
+                'tipo' => MercadoLibreConversacion::COMPRA,
+                'comprador_ml_id' => $vendedorId,
+                'comprador_nickname' => $this->apodoUsuario($vendedorId),
+            ])->save();
+        }
+
+        return $conversacion;
     }
 
     /** `message_resources` trae el pack/orden asociado (shape "con header"); `resource_id` en el shape viejo. */

@@ -31,7 +31,7 @@
             '<div class="timeline-badge ' + (n.leida ? 'dark' : (pregunta ? 'warning' : 'primary')) + '"></div>' +
             '<a class="timeline-panel text-muted js-notif-mensaje" data-conversacion="' + Number(n.conversacion) + '" href="' +
             escapar(rutas.bandeja) + '?conversacion=' + Number(n.conversacion) + '">' +
-            '<span>' + escapar(hace(n.enviado_en)) + ' · ' + (pregunta ? 'Pregunta' : 'Venta') + '</span>' +
+            '<span>' + escapar(hace(n.enviado_en)) + ' · ' + ({ pregunta: 'Pregunta', compra: 'Compra' }[n.tipo] || 'Venta') + '</span>' +
             '<h6 class="mb-0">' + escapar(n.comprador) + '</h6>' +
             '<p class="mb-0">' + escapar(n.texto) + '</p></a></li>';
     }

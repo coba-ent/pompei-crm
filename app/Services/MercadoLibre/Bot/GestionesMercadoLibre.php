@@ -6,6 +6,7 @@ use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreGestion;
 use App\Models\Integraciones\MercadoLibreOrden;
 use App\Models\Integraciones\MercadoLibreSugerencia;
+use Carbon\CarbonInterface;
 use DomainException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -76,6 +77,30 @@ class GestionesMercadoLibre
 
             return $gestion;
         });
+    }
+
+    /**
+     * Cierra, junto con la conversación, lo que la persona dio por hecho.
+     *
+     * @param  list<int>  $ids
+     */
+    public function resolverCon(MercadoLibreConversacion $conversacion, array $ids, int $usuarioId, CarbonInterface $momento): int
+    {
+        return $conversacion->gestiones()->abiertas()->whereKey($ids)->update([
+            'estado' => MercadoLibreGestion::RESUELTA, 'cerrada_por' => $usuarioId, 'cerrada_en' => $momento,
+        ]);
+    }
+
+    /** Deshace lo anterior: vuelve a abrir sólo lo que se cerró en ese mismo momento. */
+    public function reabrirCon(MercadoLibreConversacion $conversacion, ?CarbonInterface $momento): void
+    {
+        if (! $momento) {
+            return;
+        }
+
+        $conversacion->gestiones()->where('estado', MercadoLibreGestion::RESUELTA)->where('cerrada_en', $momento)
+            ->whereNotIn('tipo', $conversacion->gestiones()->abiertas()->pluck('tipo'))
+            ->update(['estado' => MercadoLibreGestion::ABIERTA, 'cerrada_por' => null, 'cerrada_en' => null]);
     }
 
     /** "No corresponde": sólo la gestión abierta que creó esa sugerencia (FR-021). */

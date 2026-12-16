@@ -10,7 +10,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Vuelve a leer en Mercado Libre las conversaciones de venta pendientes. Mercado Libre sólo avisa al
+ * Vuelve a leer en Mercado Libre las conversaciones de ventas y compras pendientes. Mercado Libre sólo avisa al
  * que RECIBE un mensaje post-venta: lo que el negocio contesta desde su app o su web no genera aviso,
  * y la conversación quedaba Pendiente para siempre (caso real del 15/12/2026). Las preguntas no lo
  * necesitan: su aviso llega también al contestarlas.
@@ -33,6 +33,8 @@ class RelectorConversaciones
 
     private const MAX_CRON = 100;
 
+    private const TIPOS = ['post_venta', MercadoLibreConversacion::COMPRA];
+
     public function __construct(
         private readonly ClienteMercadoLibre $cliente,
         private readonly RecepcionMensajeMercadoLibre $recepcion,
@@ -53,7 +55,7 @@ class RelectorConversaciones
                 return 0;
             }
 
-            $abierta = $abiertaId ? MercadoLibreConversacion::whereKey($abiertaId)->porTipo('post_venta')->get() : collect();
+            $abierta = $abiertaId ? MercadoLibreConversacion::whereKey($abiertaId)->whereIn('tipo', self::TIPOS)->get() : collect();
 
             return $this->releer($abierta->concat($this->pendientes(self::DIAS_PANTALLA, self::MAX_PANTALLA))->unique('id'));
         } finally {
@@ -70,7 +72,7 @@ class RelectorConversaciones
     /** @return Collection<int, MercadoLibreConversacion> */
     private function pendientes(int $dias, int $maximo): Collection
     {
-        return MercadoLibreConversacion::pendientes()->porTipo('post_venta')
+        return MercadoLibreConversacion::pendientes()->whereIn('tipo', self::TIPOS)
             ->where('ultimo_mensaje_en', '>=', now()->subDays($dias))
             ->orderByDesc('ultimo_mensaje_en')->limit($maximo)->get();
     }
@@ -81,14 +83,16 @@ class RelectorConversaciones
      */
     private function releer(Collection $conversaciones): int
     {
-        $vendedor = (string) (MercadoLibreCuenta::conectada()->value('ml_user_id') ?? '');
+        $miCuenta = (string) (MercadoLibreCuenta::conectada()->value('ml_user_id') ?? '');
         $nuevos = [];
 
-        foreach ($vendedor === '' ? [] : $conversaciones as $c) {
+        foreach ($miCuenta === '' ? [] : $conversaciones as $c) {
             if (! $c->pack_id_ml || Cache::has("ml:releer:falla:{$c->id}")) {
                 continue;
             }
 
+            // El hilo se pide siempre por su vendedor: en una compra es la otra parte.
+            $vendedor = $c->esCompra() ? $c->comprador_ml_id : $miCuenta;
             $r = $this->cliente->obtener(self::OPERACION, "/messages/packs/{$c->pack_id_ml}/sellers/{$vendedor}", [
                 'tag' => 'post_sale', 'mark_as_read' => 'false', 'limit' => 20,
             ]);

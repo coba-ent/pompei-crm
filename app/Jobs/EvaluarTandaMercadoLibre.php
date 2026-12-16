@@ -36,7 +36,8 @@ class EvaluarTandaMercadoLibre implements ShouldQueue
     {
         $conversacion = MercadoLibreMensaje::with('conversacion')->find($this->mensajeId)?->conversacion;
 
-        if (! $conversacion || ! MercadoLibreBotConfiguracion::actual()->activo) {
+        // En una compra del otro lado hay un vendedor: el bot sólo sabe contestarle a compradores.
+        if (! $conversacion || $conversacion->esCompra() || ! MercadoLibreBotConfiguracion::actual()->activo) {
             return;
         }
 

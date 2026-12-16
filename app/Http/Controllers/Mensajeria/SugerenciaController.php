@@ -25,6 +25,10 @@ class SugerenciaController extends Controller
             return $this->rechazo('El bot está apagado.');
         }
 
+        if ($conversacion->esCompra()) {
+            return $this->rechazo('Es una compra: el bot sólo contesta a compradores.');
+        }
+
         $ultimo = $conversacion->mensajes()->reorder('enviado_en', 'desc')->orderByDesc('id')->first();
 
         if ($ultimo?->origen !== 'comprador') {

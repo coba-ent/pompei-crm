@@ -127,6 +127,23 @@ class SugeridorMercadoLibreTest extends TestCase
         $this->assertSame(['factura', 'cambio'], MercadoLibreGestion::orderBy('id')->pluck('tipo')->all());
     }
 
+    /** Caso real del 16/12/2026: la misma respuesta aparecía dos veces. */
+    public function test_el_mismo_pedido_en_otra_tanda_deja_una_sola_sugerencia(): void
+    {
+        $this->prepararBot();
+        $this->mensaje('necesito factura', 'comprador', '2026-12-15 10:00');
+        $primera = $this->evaluar();
+        $this->mensaje('y la factura?', 'comprador', '2026-12-15 11:00');
+        $segunda = $this->evaluar();
+
+        $this->assertNotNull($primera->fresh()->reemplazada_en);
+        $this->assertSame([$segunda->id], $this->conversacion->sugerencias()->vigentes()->pluck('id')->all());
+        $g = MercadoLibreGestion::sole(); // conserva los dos pedidos y sigue a la que se ve
+        $this->assertStringContainsString('necesito factura', $g->detalle);
+        $this->assertStringContainsString('y la factura?', $g->detalle);
+        $this->assertSame($segunda->id, $g->ml_sugerencia_id);
+    }
+
     public function test_falla_de_la_ia_queda_como_error_y_no_borra_lo_anterior(): void
     {
         $this->prepararBot();

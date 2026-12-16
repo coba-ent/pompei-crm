@@ -34,6 +34,31 @@ class ContextoConversacionTest extends TestCase
         ]);
     }
 
+    /** Compra que hizo el negocio: no está en el CRM, se pide a ML. Con carrito, la orden no es el pack. */
+    public function test_una_compra_muestra_lo_comprado_y_su_envio(): void
+    {
+        $orden = fn (int $id, ?int $pack) => ['id' => $id, 'pack_id' => $pack, 'status' => 'paid', 'date_created' => '2026-12-16T14:14:24.000-04:00',
+            'total_amount' => 2000, 'order_items' => [['item' => ['title' => 'Desagüe lineal'], 'quantity' => 2, 'unit_price' => 1000]],
+            'shipping' => ['id' => 99]];
+        Http::fake([
+            'api.mercadolibre.com/orders/search*' => Http::response(['results' => [$orden(5, 700), $orden(6, 800)]]),
+            'api.mercadolibre.com/orders/600' => Http::response($orden(600, null)),
+            'api.mercadolibre.com/orders/700' => Http::response(['message' => 'Order do not exists'], 404),
+            'api.mercadolibre.com/shipments/99' => Http::response(['status' => 'shipped', 'tracking_number' => 'MEL99']),
+        ]);
+
+        foreach (['600' => '600', '700' => '5'] as $pack => $numero) {
+            $c = MercadoLibreConversacion::create(['tipo' => 'compra', 'comprador_ml_id' => '777', 'comprador_nickname' => 'PROVEEDOR SA',
+                'pack_id_ml' => (string) $pack, 'estado' => 'pendiente']);
+
+            $this->getJson("/mensajeria/{$c->id}/contexto")->assertOk()->assertJsonCount(1, 'ordenes')
+                ->assertJsonPath('tipo', 'compra')->assertJsonPath('ordenes.0.ml_order_id', $numero)
+                ->assertJsonPath('ordenes.0.vendedor', 'PROVEEDOR SA')->assertJsonPath('ordenes.0.items.0.subtotal', 2000)
+                ->assertJsonPath('ordenes.0.estado_ml', 'Pagada');
+            $this->getJson("/mensajeria/{$c->id}/envio")->assertOk()->assertJsonPath('envios.0.estado', 'En camino');
+        }
+    }
+
     public function test_post_venta_con_venta_muestra_todo_lo_de_la_venta(): void
     {
         $cliente = Cliente::factory()->create([

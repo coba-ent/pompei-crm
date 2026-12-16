@@ -3805,8 +3805,30 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     contestar después.
   - **Si el comprador vuelve a escribir, vuelve sola a Pendiente.** Si el mensaje entró justo antes de tocar el botón,
     no se resuelve y se avisa.
-  - No cierra las gestiones abiertas (factura, cambio…): se resuelven aparte. Detalle en
+  - **Un solo Resolver** (16/12/2026, pedido del usuario: antes había dos, "Resolver" y "Marcar resuelta"). El de arriba
+    cierra la conversación y lo anotado en ella (factura, cambio…). Si hay algo anotado, pregunta qué ya está hecho; lo
+    que se destilda sigue pendiente. En una ya contestada, cierra sólo lo anotado.
+  - **Un solo camino para deshacer**: "Volver a pendiente" reabre la conversación y lo que se cerró con ella. "Reabrir"
+    aparece únicamente en lo anotado que se cerró por separado.
+  - El bloque naranja de lo anotado ocupa un renglón; el mensaje completo se despliega. Detalle en
     `specs/130-resolver-conversacion-ml/`.
+- **Arreglos del 16/12/2026**, por una conversación real:
+  - **La bandeja reconoce las compras.** Mercado Libre también avisa de los mensajes de las **compras** que hace la
+    cuenta: el vendedor aparecía como comprador y el bot le proponía una respuesta. Se reconocen porque el vendedor del
+    pack (`message_resources`, `sellers`) no es la cuenta conectada, y quedan como un tercer tipo, **Compra**, junto a
+    Pregunta y Post-venta:
+    - Llevan la etiqueta "Compra a un vendedor" en la lista y "Compra" en la campanita, el nombre del vendedor, y tienen
+      su opción en el filtro Tipo. "Ver compra" muestra producto, importe, estado y envío, consultados a Mercado Libre
+      (las compras no se sincronizan al CRM).
+    - Siguen las reglas de estado de siempre: Pendiente si el vendedor escribió último, y se pueden Resolver. Lo que se
+      contesta desde Mercado Libre aparece solo (el hilo se lee con el id del vendedor; con el propio da 403).
+    - **Se contestan desde Mercado Libre**: su documentación sólo contempla esta API para quien vende. El cuadro de
+      respuesta se reemplaza por ese aviso.
+    - El bot no interviene. Si una compra se había guardado como venta, al llegarle un mensaje se corrige y se retiran
+      sus sugerencias y lo que se había anotado.
+  - **Una sola sugerencia por pedido.** Si el comprador insiste con lo mismo más tarde y todavía no se le contestó, queda
+    sólo la última (antes se repetía, porque con más de 10 minutos entre mensajes se decide de nuevo). La gestión
+    conserva los dos mensajes. Los pedidos distintos, y lo que tiene que ver una persona, siguen por separado.
 
 ---
 

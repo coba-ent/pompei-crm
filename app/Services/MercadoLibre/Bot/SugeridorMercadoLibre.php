@@ -3,6 +3,7 @@
 namespace App\Services\MercadoLibre\Bot;
 
 use App\Models\Integraciones\MercadoLibreConversacion;
+use App\Models\Integraciones\MercadoLibreGestion;
 use App\Models\Integraciones\MercadoLibreSugerencia;
 use App\Services\MercadoLibre\Bot\Preguntas\ResultadoPregunta;
 use App\Services\MercadoLibre\Bot\Preguntas\SugeridorPreguntas;
@@ -118,6 +119,10 @@ class SugeridorMercadoLibre
                 $this->gestiones->abrir($sugerencia, $tipo, $detalle, $reemplazadas);
             }
 
+            if ($estado === MercadoLibreSugerencia::LISTA) {
+                $this->unificarRepetidas($sugerencia);
+            }
+
             $conversacion->touch();
 
             return $sugerencia;
@@ -139,6 +144,27 @@ class SugeridorMercadoLibre
         MercadoLibreSugerencia::whereKey($ids)->update(['reemplazada_en' => now()]);
 
         return $ids;
+    }
+
+    /**
+     * Insistió con lo mismo en otro momento y todavía no se le contestó: alcanza con una respuesta, la
+     * última. Las que tiene que ver una persona no se tocan: pueden decir algo distinto.
+     */
+    private function unificarRepetidas(MercadoLibreSugerencia $sugerencia): void
+    {
+        $ids = MercadoLibreSugerencia::where('ml_conversacion_id', $sugerencia->ml_conversacion_id)
+            ->whereKeyNot($sugerencia->id)->vigentes()
+            ->where('origen', MercadoLibreSugerencia::DE_MENSAJE)
+            ->where('estado', MercadoLibreSugerencia::LISTA)
+            ->where('caso', $sugerencia->caso)->pluck('id')->all();
+
+        if ($ids === []) {
+            return;
+        }
+
+        MercadoLibreSugerencia::whereKey($ids)->update(['reemplazada_en' => now()]);
+        // La gestión sigue a la sugerencia que queda a la vista: "No corresponde" la tiene que cerrar.
+        MercadoLibreGestion::abiertas()->whereIn('ml_sugerencia_id', $ids)->update(['ml_sugerencia_id' => $sugerencia->id]);
     }
 
     /**
