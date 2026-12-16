@@ -3758,6 +3758,21 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     Libre al verlos. Los que Mercado Libre marca como peligrosos no se abren. Para los mensajes anteriores:
     `mensajeria:importar-historial --dias=60`.
   - No emite ni modifica comprobantes. Detalle en `specs/127-factura-adjunta-ml/`.
+- **Spec 128 — respuesta encontrada para las preguntas de publicaciones (✅ en producción desde el 15/12/2026)**:
+  cuando entra una pregunta de antes de comprar, el bot busca la respuesta en la publicación (ficha, descripción,
+  precio, stock, variantes), en el stock y los productos parecidos del CRM y en lo que Pompei ya contestó en esa
+  publicación. Cambia la regla de la spec 126 ("las preguntas no tienen sugerencias"). Reglas:
+  - **Tres resultados**: *respuesta encontrada* (texto y de dónde salió cada dato), *dato útil* (algo relacionado que
+    no alcanza, sin texto) o *sin respuesta* (una línea discreta). La contesta siempre una persona.
+  - **Nunca propone "recibimos tu consulta"**: Mercado Libre admite una sola respuesta por pregunta.
+  - **No inventa**: el sistema comprueba que las citas y los números estén en las fuentes; no promete fechas,
+    reservas ni descuentos, ni habla del costo del envío, ni dice cuántas unidades hay. Stock y precio salen de los datos
+    de hoy, no de respuestas viejas; una medida que sólo está en una respuesta vieja se le muestra al vendedor, sin texto.
+  - **No ve** costos, proveedores, precios internos, clientes ni ventas. Los productos sin publicar se le muestran al
+    vendedor, no al comprador.
+  - Sube a producción sólo si aprueba un examen con 60 o más preguntas reales: 0 datos inventados y 90 % de textos
+    correctos. Aprobado con 94 preguntas sin usar (0 inventados, 92 %): ver `docs/bot_mensajeria_ml/laboratorio.md`.
+    Detalle en `specs/128-sugerencias-preguntas-ml/`.
 
 ---
 

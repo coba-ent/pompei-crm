@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Integraciones\MercadoLibreSugerencia;
 use App\Services\MercadoLibre\Bot\InformeSugerencias;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
@@ -37,6 +38,7 @@ class BotInforme extends Command
 
         $caso = $this->option('caso') ?: null;
         $casos = (array) config('bot_mensajeria.casos');
+        $casos += [MercadoLibreSugerencia::PREGUNTA => ['nombre' => 'Pregunta de publicación']];
         if ($caso !== null && ! isset($casos[$caso])) {
             $this->error('Caso desconocido. Los casos son: '.implode(', ', array_keys($casos)).'.');
 
@@ -67,6 +69,9 @@ class BotInforme extends Command
 
         $this->line('Para una persona: '.array_sum($r['persona']).($r['persona']
             ? ' ('.implode(', ', array_map(fn ($c, $n) => $nombre($c)." {$n}", array_keys($r['persona']), $r['persona'])).')' : ''));
+        if ($r['preguntas']) {
+            $this->line('Preguntas de publicaciones sin texto propuesto: '.implode(', ', array_map(fn ($c, $n) => "{$c} {$n}", array_keys($r['preguntas']), $r['preguntas'])).'.');
+        }
         $this->line("Sin acción: {$r['sin_accion']} · Errores: {$r['errores']} · Pedidas a mano: {$r['a_mano']} (no cuentan)"
             .' · Costo IA: USD '.number_format($r['costo_usd'], 4, ',', ''));
 

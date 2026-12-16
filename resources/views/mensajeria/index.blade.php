@@ -479,6 +479,15 @@
         background: var(--msj-sug);
     }
     .mensajeria-sugerencia-item.es-persona, .mensajeria-sugerencia-item.es-error { background: var(--msj-persona); border-left-color: #f0a500; }
+    .mensajeria-sugerencia-item.es-neutra { background: var(--msj-lista); border-left-color: #8493a6; }
+    .es-neutra .mensajeria-sugerencia-caso { color: var(--msj-texto); }
+    .mensajeria-fuentes { margin-top: 0.5rem; color: var(--msj-texto); }
+    .mensajeria-fuentes-titulo { font-weight: 600; }
+    .mensajeria-fuentes-titulo span { font-weight: 400; color: var(--msj-suave); }
+    .mensajeria-fuentes ul { margin: 0.15rem 0 0; padding-left: 1.1rem; list-style: disc; }
+    .mensajeria-fuentes li { list-style: disc; overflow-wrap: anywhere; }
+    .mensajeria-fuente-dato { white-space: pre-line; }
+    .mensajeria-fuentes a { color: var(--msj-sug-titulo); text-decoration: underline; }
     .mensajeria-sugerencia-item + .mensajeria-sugerencia-item { margin-top: 0.6rem; }
     .mensajeria-sugerencia-caso { font-weight: 700; margin-bottom: 0.4rem; color: var(--msj-sug-titulo); }
     .es-persona .mensajeria-sugerencia-caso { color: var(--msj-persona-titulo); }

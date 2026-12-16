@@ -99,7 +99,7 @@ class SugerenciasWebhookTest extends TestCase
         Http::assertNotSent(fn ($r) => str_contains($r->url(), 'ia.test'));
     }
 
-    public function test_una_pregunta_no_encola(): void
+    public function test_una_pregunta_de_publicacion_tambien_encola(): void
     {
         Queue::fake();
         Http::fake([
@@ -110,7 +110,7 @@ class SugerenciasWebhookTest extends TestCase
         $this->notificar('questions', '/questions/5')->assertOk();
 
         $this->assertDatabaseHas('ml_mensajes', ['texto' => '¿Hacen factura?']);
-        Queue::assertNothingPushed();
+        Queue::assertPushed(EvaluarTandaMercadoLibre::class, 1); // spec 128
     }
 
     public function test_si_la_cola_falla_el_mensaje_se_guarda_igual(): void

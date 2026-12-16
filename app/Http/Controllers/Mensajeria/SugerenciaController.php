@@ -25,10 +25,6 @@ class SugerenciaController extends Controller
             return $this->rechazo('El bot está apagado.');
         }
 
-        if ($conversacion->tipo !== 'post_venta') {
-            return $this->rechazo('El bot no sugiere respuestas para las preguntas de antes de comprar.');
-        }
-
         $ultimo = $conversacion->mensajes()->reorder('enviado_en', 'desc')->orderByDesc('id')->first();
 
         if ($ultimo?->origen !== 'comprador') {

@@ -59,6 +59,8 @@ negocio, este módulo se diseña asumiendo VPS disponible desde el vamos (colas 
 
 - [Spec 126](../../specs/126-bot-ml-sugerencias/spec.md) — sugerencias en producción (paso 4),
   en producción desde el 15/12/2026, con el bot encendido.
+- [Spec 128](../../specs/128-sugerencias-preguntas-ml/spec.md) — respuesta encontrada para las preguntas de
+  publicaciones; en producción desde el 15/12/2026, con el examen aprobado.
 
 ## Estado
 

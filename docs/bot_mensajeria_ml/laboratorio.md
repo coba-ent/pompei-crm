@@ -71,3 +71,35 @@ indicación de entrega, la respuesta automática del bot cuenta como error grave
    conversaciones dudosas, con confianza entre 0,6 y 0,8; al fallar pasan a una persona. Errores graves: 0
    en todas.
 3. Las etiquetas son por conversación, no por mensaje.
+
+# Preguntas de publicaciones (spec 128) — 15/12/2026
+
+`php artisan mensajeria:bot-preguntas --examen --cantidad=N --desde=N`. Busca la respuesta de preguntas reales ya
+contestadas por Pompei, sin ver esa respuesta ni las posteriores, y la compara a mano. No envía ni guarda nada.
+
+**Criterio (SC-002)**: 0 datos inventados y 90 % o más de los textos propuestos correctos, en al menos 60 preguntas
+que no se hayan usado para ajustar. Los de stock y precio no puntúan: los datos de hoy no son los de aquel día.
+
+| Lote | Preguntas | Con texto | Dato útil | Nada | Correctos | Qué se cambió después |
+|---|---|---|---|---|---|---|
+| 1 (ajuste) | 70 | 8 | 51 | 11 | 7 de 8 | pide contestar cuando el dato está; no negar lo que la fuente no niega |
+| 1, repetido | 70 | 9 | 36 | 25 | 8 de 9 | — |
+| 2 | 90 | 13 | 52 | 25 | 11 de 13: **no aprobó** | medidas de respuestas viejas sin texto; antes de decir "no", mirar los otros productos |
+| 3 | 110 | 13 | 46 | 51 | 12 de 13 (7 de 8 sin stock ni precio) | nunca afirmar el costo del envío |
+| **4** | **94** | **19** | **44** | **31** | **11 de 12 sin stock ni precio (92 %); 17 de 19 en total** | nombrar los productos por el título publicado |
+| 4, repetido | 94 | 14 | 48 | 32 | 14 de 14 | versión final |
+
+- **Resultado**: aprobado con el lote 4, con poco margen. Ningún dato inventado en 364 preguntas, pero sí errores de
+  lectura: "cantidad de luces: 1" se tomó como que no alumbra de los dos lados.
+- **Alcance**: propone un texto en 12 a 20 % de las preguntas, muestra un dato en la mitad y no encuentra nada en el
+  resto. El límite es lo que dicen las publicaciones: no figuran la profundidad de algunos botiquines, hacia qué
+  lado abre la puerta, el material de las correderas ni con qué inodoros es compatible cada repuesto.
+- **Modelo**: `claude-sonnet-5.5` propuso casi lo mismo que `claude-haiku-5.5` (10 contra 9 de 70) a USD 0,016 por
+  pregunta en lugar de 0,001. Queda Haiku.
+- **Costo y tiempo**: USD 0,001 por pregunta, 5 a 6 s de media, 12 s la más lenta. Todo el examen costó unos USD 1,65,
+  de los cuales 1,12 fueron la prueba con Sonnet.
+- **Contradicciones de Pompei que aparecieron**: la distancia entre agujeros de un espejo (12 y 19 cm), la distancia
+  entre conexiones de un mixer (13 a 18 y 20 a 22 cm), y los tarugos del botiquín (la publicación dice Fischer SX de 10;
+  Pompei contesta "número 8").
+- **Límites**: las corrigió la misma persona que ajustó el bot; la misma pregunta puede dar "respuesta" una vez y
+  "dato útil" otra; el stock usado es el de la copia local. La medida real sale de `mensajeria:bot-informe --caso=pregunta`.

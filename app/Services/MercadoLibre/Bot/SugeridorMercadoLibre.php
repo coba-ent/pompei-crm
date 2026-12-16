@@ -4,6 +4,8 @@ namespace App\Services\MercadoLibre\Bot;
 
 use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreSugerencia;
+use App\Services\MercadoLibre\Bot\Preguntas\ResultadoPregunta;
+use App\Services\MercadoLibre\Bot\Preguntas\SugeridorPreguntas;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -19,6 +21,8 @@ class SugeridorMercadoLibre
         private readonly MotorDecision $motor,
         private readonly GestionesMercadoLibre $gestiones,
         private readonly FacturasDeLaCompra $facturas,
+        private readonly ReglasSeguridad $reglas,
+        private readonly SugeridorPreguntas $preguntas,
     ) {}
 
     /** @param MercadoLibreSugerencia|null $pedida fila "generando" creada al pedirla a mano */
@@ -26,7 +30,7 @@ class SugeridorMercadoLibre
     {
         $ultimo = $conversacion->mensajes()->reorder('enviado_en', 'desc')->orderByDesc('id')->first();
 
-        if ($conversacion->tipo !== 'post_venta' || $ultimo?->origen !== 'comprador') {
+        if ($ultimo?->origen !== 'comprador') {
             return $this->sinNada($conversacion, $pedida);
         }
 
@@ -38,6 +42,10 @@ class SugeridorMercadoLibre
         try {
             if ($this->topeDelDiaAlcanzado()) {
                 return $this->fallo($sugerencia, 'Se alcanzó el tope de gasto de IA de hoy. Contestá a mano.');
+            }
+
+            if ($conversacion->tipo === 'pregunta') {
+                return $this->evaluarPregunta($conversacion, $sugerencia, (string) $ultimo->texto);
             }
 
             $datos = $this->contextoReal->armar($conversacion, $pedida !== null);
@@ -91,12 +99,7 @@ class SugeridorMercadoLibre
         }
 
         return DB::transaction(function () use ($conversacion, $sugerencia, $d, $datos, $comunes) {
-            // Decisiones anteriores sobre parte de esta misma tanda (R2). Las descartadas no se tocan:
-            // son errores del bot marcados por una persona y el informe las tiene que contar (FR-023).
-            $reemplazadas = MercadoLibreSugerencia::where('ml_conversacion_id', $conversacion->id)
-                ->whereKeyNot($sugerencia->id)->whereNull('reemplazada_en')->whereNull('descartada_en')
-                ->whereIn('ml_mensaje_id', $datos['mensaje_ids'])->pluck('id')->all();
-            MercadoLibreSugerencia::whereKey($reemplazadas)->update(['reemplazada_en' => now()]);
+            $reemplazadas = $this->reemplazarAnteriores($sugerencia, $datos['mensaje_ids']);
 
             [$estado, $texto, $aviso] = $this->paraPantalla($d, $datos['estado_envio'], $sugerencia->pedida_por !== null);
             [$estado, $texto, $aviso, $adjuntos] = $this->conFactura($conversacion, $d, $estado, $texto, $aviso);
@@ -115,6 +118,76 @@ class SugeridorMercadoLibre
                 $this->gestiones->abrir($sugerencia, $tipo, $detalle, $reemplazadas);
             }
 
+            $conversacion->touch();
+
+            return $sugerencia;
+        });
+    }
+
+    /**
+     * Decisiones anteriores sobre los mismos mensajes (R2). Las descartadas no se tocan: son errores
+     * del bot marcados por una persona y el informe las tiene que contar (FR-023).
+     *
+     * @param  list<int>  $mensajeIds
+     * @return list<int>
+     */
+    private function reemplazarAnteriores(MercadoLibreSugerencia $sugerencia, array $mensajeIds): array
+    {
+        $ids = MercadoLibreSugerencia::where('ml_conversacion_id', $sugerencia->ml_conversacion_id)
+            ->whereKeyNot($sugerencia->id)->whereNull('reemplazada_en')->whereNull('descartada_en')
+            ->whereIn('ml_mensaje_id', $mensajeIds)->pluck('id')->all();
+        MercadoLibreSugerencia::whereKey($ids)->update(['reemplazada_en' => now()]);
+
+        return $ids;
+    }
+
+    /**
+     * Pregunta de una publicación (spec 128): no tiene texto fijo, se busca la respuesta. "Persona
+     * reciente", "ya atendido" y "derivada" no valen acá: cada pregunta necesita su propia respuesta.
+     */
+    private function evaluarPregunta(MercadoLibreConversacion $conversacion, MercadoLibreSugerencia $sugerencia, string $texto): ?MercadoLibreSugerencia
+    {
+        $aMano = $sugerencia->pedida_por !== null;
+
+        if ($this->reglas->palabraDeRiesgo($texto) !== null || $this->reglas->esCierre($texto)) {
+            $riesgo = $this->reglas->palabraDeRiesgo($texto) !== null;
+            $sugerencia->update([
+                'estado' => $riesgo || $aMano ? MercadoLibreSugerencia::PERSONA : MercadoLibreSugerencia::SIN_ACCION,
+                'modo' => $riesgo ? Decision::PERSONA : Decision::NO_CONTESTA, 'motivo' => $riesgo ? 'regla: riesgo' : 'regla: mensaje de cierre',
+                'aviso' => $riesgo ? 'Tiene palabras de queja seria o reclamo.' : 'Parece un mensaje de cierre, no hace falta contestar.',
+                'generada_en' => now(),
+            ]);
+            $conversacion->touch();
+
+            return $sugerencia;
+        }
+
+        ['resultado' => $r, 'mensaje_ids' => $ids] = $this->preguntas->decidir($conversacion);
+        $comunes = [
+            'caso' => MercadoLibreSugerencia::PREGUNTA, 'motivo' => $r->motivo, 'confianza' => $r->confianza,
+            'modelo' => $r->modelo, 'costo_usd' => $r->costoUsd,
+        ];
+
+        if ($r->error !== null) {
+            return $this->fallo($sugerencia, $r->error, $comunes);
+        }
+
+        // La contestaron mientras se buscaba (el contestador de la cuenta o una persona).
+        if ($conversacion->mensajes()->reorder('enviado_en', 'desc')->orderByDesc('id')->value('origen') !== 'comprador') {
+            $sugerencia->update(['estado' => MercadoLibreSugerencia::SIN_ACCION, 'modo' => Decision::NO_INTERVIENE, 'generada_en' => now()] + $comunes);
+            $conversacion->touch();
+
+            return $sugerencia;
+        }
+
+        return DB::transaction(function () use ($conversacion, $sugerencia, $r, $ids, $comunes) {
+            $this->reemplazarAnteriores($sugerencia, $ids);
+            $responde = $r->resultado === ResultadoPregunta::RESPONDE;
+            $sugerencia->update([
+                'estado' => $responde ? MercadoLibreSugerencia::LISTA : MercadoLibreSugerencia::PERSONA,
+                'modo' => $responde ? Decision::SUGERENCIA : Decision::PERSONA,
+                'texto_sugerido' => $r->texto, 'fuentes' => $r->fuentes ?: null, 'generada_en' => now(),
+            ] + $comunes);
             $conversacion->touch();
 
             return $sugerencia;

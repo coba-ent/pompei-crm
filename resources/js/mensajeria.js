@@ -334,11 +334,22 @@
 
     // ---- Bot: sugerencias y gestiones (spec 126) ----
 
+    /** De dónde salió cada dato de una respuesta encontrada (spec 128). */
+    function pintarFuentes(x) {
+        if (!(x.fuentes || []).length) { return ''; }
+        return '<div class="mensajeria-fuentes"><div class="mensajeria-fuentes-titulo">De dónde sale <span>(consultado el ' +
+                formatearDia(x.consultada_en) + ' ' + formatearHora(x.consultada_en) + ')</span></div><ul>' +
+            x.fuentes.map((f) => '<li><strong>' + escapeHtml(f.titulo) + ':</strong> <span class="mensajeria-fuente-dato">' + escapeHtml(f.dato) + '</span>' +
+                (/^https:\/\/articulo\.mercadolibre\.com\.ar\//.test(f.url || '')
+                    ? ' <a href="' + escapeHtml(f.url) + '" target="_blank" rel="noopener">Ver publicación</a>' : '') + '</li>').join('') +
+            '</ul></div>';
+    }
+
     function pintarSugerencias(conversacion) {
         const $panel = $('#mensajeria-sugerencia');
         if (!$panel.length) { return; }
 
-        const pendiente = conversacion.tipo === 'post_venta' && conversacion.estado === 'pendiente';
+        const pendiente = conversacion.estado === 'pendiente';
         const puede = cfg.puedeResponder;
 
         $('#mensajeria-sugerencias-lista').html(sugerenciasActuales.map(function (x) {
@@ -359,16 +370,24 @@
                     '<div class="mensajeria-sugerencia-acciones">' + boton('js-reintentar-sugerencia', 'Pedir otra sugerencia', 'mensajeria-btn-secundario') + '</div>');
             } else if (x.estado === 'lista') {
                 cuerpo = caso + '<div class="mensajeria-sugerencia-texto">' + escapeHtml(x.texto) + '</div>' +
+                    pintarFuentes(x) +
                     ((x.adjuntos || []).length ? '<div class="mensajeria-facturas">' + x.adjuntos.map((a) => chipFactura(a, false)).join('') + '</div>' : '') + aviso +
                     '<div class="mensajeria-sugerencia-acciones">' +
                         boton('js-usar-sugerencia', '<i class="fas fa-reply me-1"></i> Usar sugerencia', 'btn-primary') +
                         boton('js-descartar-sugerencia', 'No corresponde', 'mensajeria-btn-secundario') + '</div>';
+            } else if (x.caso === 'pregunta') {
+                // Spec 128: no es un problema, sólo no hay texto para proponer.
+                const hay = (x.fuentes || []).length > 0;
+                cuerpo = (hay ? caso + '<div>No alcanza para contestar, pero encontré esto:</div>' + pintarFuentes(x)
+                    : '<div><i class="fas fa-robot me-1"></i> No encontré la respuesta en la publicación ni en el CRM.</div>') +
+                    (hay ? '<div class="mensajeria-sugerencia-acciones">' + boton('js-descartar-sugerencia', 'No corresponde', 'mensajeria-btn-secundario') + '</div>' : '');
             } else {
                 cuerpo = caso + '<div><strong>Lo tiene que ver una persona.</strong> ' + escapeHtml(x.motivo || '') + '</div>' +
                     '<div class="mensajeria-sugerencia-acciones">' + boton('js-descartar-sugerencia', 'No corresponde', 'mensajeria-btn-secundario') + '</div>';
             }
 
-            const tono = { persona: ' es-persona', error: ' es-error' }[x.estado] || '';
+            const tono = x.caso === 'pregunta' && x.estado === 'persona' ? ' es-neutra'
+                : ({ persona: ' es-persona', error: ' es-error' }[x.estado] || '');
             return '<div class="mensajeria-sugerencia-item' + tono + '">' + cuerpo + '</div>';
         }).join(''));
 

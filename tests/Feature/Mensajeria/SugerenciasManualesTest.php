@@ -93,10 +93,6 @@ class SugerenciasManualesTest extends TestCase
         $this->pedir()->assertStatus(422)->assertJsonPath('ok', false);
 
         $this->mensaje('necesito factura', 'comprador', '2026-12-15 15:01');
-        $this->conversacion->update(['tipo' => 'pregunta']);
-        $this->pedir()->assertStatus(422);
-
-        $this->conversacion->update(['tipo' => 'post_venta']);
         MercadoLibreBotConfiguracion::actual()->update(['activo' => false]);
         $this->pedir()->assertStatus(422)->assertJsonPath('message', 'El bot está apagado.');
         $this->assertDatabaseCount('ml_sugerencias', 0);

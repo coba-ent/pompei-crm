@@ -90,7 +90,7 @@ class ConversacionController extends Controller
     {
         $conversacion->load(['mensajes', 'publicacionProducto.producto:id,nombre', 'orden:id,ml_order_id']);
 
-        $bot = (bool) MercadoLibreBotConfiguracion::actual()->activo && $conversacion->tipo === 'post_venta';
+        $bot = (bool) MercadoLibreBotConfiguracion::actual()->activo;
 
         $sugerencias = $bot ? $conversacion->sugerencias()->vigentes()->orderByDesc('id')->get() : collect();
         // Qué factura corresponde ahora: una sola vez, y sólo si alguna la necesita.

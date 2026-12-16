@@ -122,6 +122,22 @@ class BotInformeTest extends TestCase
             ->expectsOutput('No hay sugerencias en este período.')->assertSuccessful();
     }
 
+    public function test_las_preguntas_de_publicaciones_se_cuentan_aparte_y_nunca_estan_listas_para_automatico(): void
+    {
+        for ($i = 0; $i < 15; $i++) {
+            $this->sugerencia('sin_cambios', ['caso' => 'pregunta', 'modo' => 'sugerencia']);
+        }
+        $this->sugerencia('pendiente', ['caso' => 'pregunta', 'estado' => 'persona', 'modo' => 'persona', 'fuentes' => [['dato' => 'x']]]);
+        $this->sugerencia('pendiente', ['caso' => 'pregunta', 'estado' => 'persona', 'modo' => 'persona']);
+
+        $r = $this->informe();
+        $this->assertSame('la contesta una persona', $r['casos']['pregunta']['falta']);
+        $this->assertEquals(['dato útil' => 1, 'sin respuesta' => 1], $r['preguntas']);
+        $this->assertSame([], $r['persona']);
+
+        $this->artisan('mensajeria:bot-informe', ['--caso' => 'pregunta'])->assertSuccessful();
+    }
+
     public function test_separa_con_factura_y_las_posteriores_no_cuentan(): void
     {
         $this->varias('sin_cambios', 15);

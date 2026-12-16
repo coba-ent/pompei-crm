@@ -185,3 +185,21 @@ medido: ~USD 0,00001 por llamada mínima; el examen completo del laboratorio est
 clave, pero el diseño queda flexible: todo llamado a la IA pasa por una interfaz (como
 `GeneradorDeSugerencias` de la spec 033) para poder cambiar de proveedor sin tocar el resto. Ver
 §"LLM a usar".
+
+## Preguntas de publicaciones — 15/12/2026
+
+Se evaluó que el bot también sugiriera respuestas para las preguntas de antes de comprar y, si no sabía,
+un "recibimos tu consulta, te contestamos en horario de atención". **Decisión del usuario: se contestan a
+mano**; el aviso en la campanita alcanza.
+
+- **Motivo**: cada pregunta de Mercado Libre tiene un único lugar para la respuesta (`POST /answers`, un
+  solo objeto `answer` por pregunta). Ese aviso lo ocuparía y después no se podría contestar lo que
+  preguntaron. En la mensajería post-venta no pasa: se puede escribir varias veces.
+- **Ajuste del mismo día**: el usuario pidió que, si la respuesta ya está en la publicación o en el CRM, el bot se la
+  deje lista al vendedor; si no la encuentra, no propone nada. El aviso de "recibimos tu consulta" sigue descartado.
+  Es la spec 128.
+- **De dónde sale**: la publicación (`/items/{id}` y `/items/{id}/description`) trae medidas, material,
+  garantía, horario de atención y preguntas frecuentes; las 105 preguntas cargadas en producción están
+  vinculadas a un producto con stock. Los productos del CRM casi no tienen descripción.
+- **A revisar (pregunta 4 a Pompei)**: la descripción de MLA1353195019 (botiquín tríptico) recomienda
+  tirafondo con tarugos Fischer SX de 10, y el texto provisorio del bot dice "tornillos N° 8 y tarugos".

@@ -8,7 +8,8 @@
             <div class="col-12">
                 <h4 class="mb-0 text-primary fw-bold">Bot de Mercado Libre</h4>
                 <p class="text-muted mb-0">
-                    Reconoce lo que pide el comprador después de la compra y propone el texto aprobado.
+                    Después de la compra, reconoce lo que pide el comprador y propone el texto aprobado. En las preguntas
+                    de las publicaciones, busca si la respuesta ya está.
                 </p>
             </div>
         </div>
@@ -43,7 +44,24 @@
 
         <div class="card">
             <div class="card-header">
-                <h6 class="mb-0 fw-bold">Qué hace en cada caso</h6>
+                <h6 class="mb-0 fw-bold">Preguntas en las publicaciones</h6>
+            </div>
+            <div class="card-body small">
+                <p class="mb-2">
+                    Busca la respuesta en la publicación, en los productos y el stock del CRM, y en lo que ya se contestó
+                    ahí. Si la encuentra, propone un texto y muestra de dónde salió cada dato; si no, lo dice y se contesta
+                    a mano.
+                </p>
+                <p class="mb-0">
+                    No usa costos, proveedores, clientes ni ventas. No promete fechas ni descuentos, y nunca propone un
+                    “recibimos tu consulta”: Mercado Libre permite una sola respuesta por pregunta.
+                </p>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0 fw-bold">Qué hace en cada caso después de la compra</h6>
             </div>
             <div class="card-body">
                 @foreach ($casos as $codigo => $caso)

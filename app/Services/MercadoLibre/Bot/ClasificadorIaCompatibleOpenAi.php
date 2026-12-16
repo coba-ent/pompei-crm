@@ -2,50 +2,24 @@
 
 namespace App\Services\MercadoLibre\Bot;
 
-use Illuminate\Support\Facades\Http;
-use Throwable;
-
 /**
  * Clasificador contra una API compatible con OpenAI (OpenRouter por defecto)
- * — spec 125, research R2/R3 y contracts/clasificador-ia.md. Usa el cliente
- * HTTP de Laravel para poder configurar la dirección y leer `usage.cost`.
- * Nunca registra la clave ni el contenido de los mensajes.
+ * — spec 125, research R2/R3 y contracts/clasificador-ia.md.
  */
 class ClasificadorIaCompatibleOpenAi implements ClasificadorIa
 {
+    public function __construct(private readonly ConsultaIa $ia) {}
+
     public function clasificar(Tanda $tanda, ContextoTanda $contexto, CatalogoCasos $catalogo, ?string $modelo = null): ResultadoClasificacion
     {
         $modelo = $modelo ?: (string) config('bot_mensajeria.ia.modelo');
 
-        try {
-            $respuesta = Http::withToken((string) config('bot_mensajeria.ia.api_key'))
-                ->acceptJson()
-                ->timeout((int) config('bot_mensajeria.ia.timeout_segundos', 30))
-                ->post(rtrim((string) config('bot_mensajeria.ia.base_uri'), '/').'/chat/completions', [
-                    'model' => $modelo,
-                    'temperature' => 0,
-                    'response_format' => ['type' => 'json_object'],
-                    'usage' => ['include' => true],
-                    'messages' => [
-                        ['role' => 'system', 'content' => $this->promptSistema($catalogo)],
-                        ['role' => 'user', 'content' => $this->promptUsuario($tanda, $contexto)],
-                    ],
-                ]);
-        } catch (Throwable $e) {
-            return $this->error('No se pudo consultar a la IA ('.class_basename($e).').', $modelo);
-        }
+        ['datos' => $datos, 'costo' => $costo, 'error' => $error] = $this->ia->json(
+            $modelo, $this->promptSistema($catalogo), $this->promptUsuario($tanda, $contexto)
+        );
 
-        $costo = (float) ($respuesta->json('usage.cost') ?? 0);
-
-        if (! $respuesta->successful()) {
-            return $this->error('La IA respondió HTTP '.$respuesta->status().'.', $modelo, $costo);
-        }
-
-        $contenido = (string) $respuesta->json('choices.0.message.content', '');
-        $datos = json_decode($this->limpiarJson($contenido), true);
-
-        if (! is_array($datos)) {
-            return $this->error('La IA no devolvió JSON válido.', $modelo, $costo);
+        if ($datos === null) {
+            return $this->error((string) $error, $modelo, $costo);
         }
 
         $caso = $datos['caso'] ?? null;
@@ -65,16 +39,6 @@ class ClasificadorIaCompatibleOpenAi implements ClasificadorIa
     private function error(string $mensaje, string $modelo, float $costo = 0.0): ResultadoClasificacion
     {
         return new ResultadoClasificacion(null, null, '', $costo, $modelo, $mensaje);
-    }
-
-    private function limpiarJson(string $contenido): string
-    {
-        $contenido = trim($contenido);
-        if (preg_match('/\{.*\}/s', $contenido, $m)) {
-            return $m[0];
-        }
-
-        return $contenido;
     }
 
     public function promptSistema(CatalogoCasos $catalogo): string

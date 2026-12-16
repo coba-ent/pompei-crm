@@ -68,6 +68,36 @@ return [
         'embalaje' => ['etiqueta' => 'Embalaje extra', 'icono' => 'fa-box'],
     ],
 
+    // Spec 128: preguntas de publicaciones. La IA redacta con las fuentes y ComprobadorRespuesta revisa.
+    'preguntas' => [
+        'modelo' => env('BOT_IA_MODELO_PREGUNTAS', env('BOT_IA_MODELO', 'anthropic/claude-haiku-5.5')),
+        'umbral' => 0.7,
+        'max_caracteres' => 500, // con saludo y cierre; Mercado Libre acepta 2000
+        'saludo' => 'Hola, ¿cómo estás? ',
+        'cierre' => ' ¡Saludos!',
+        'parecidos' => 30,
+        'anteriores' => 20,
+        // El contestador automático que ya tiene la cuenta: sus respuestas no son de fiar.
+        'firmas_ignoradas' => ['griferias y muebleria de bano'],
+        // Claves de la ficha que no contestan nada o confunden (medidas del paquete).
+        'ficha_excluida' => ['/PACKAGE/', '/^SELLER_/', '/GTIN/', '/VALUE_ADDED_TAX|IMPORT_DUTY/', '/SHIPMENT_PACKING/', '/^PRODUCT_FEATURES$/'],
+        // Para ENCONTRAR productos, no para afirmar que un color es el otro.
+        'equivalencias' => [
+            'negro' => ['negra', 'ne', 'wengue', 'we'], 'negra' => ['negro', 'ne', 'wengue', 'we'],
+            'wengue' => ['we', 'negro'], 'oscuro' => ['wengue', 'we', 'negro'], 'oscura' => ['wengue', 'we', 'negro'],
+            'blanco' => ['blanca', 'bl'], 'blanca' => ['blanco', 'bl'],
+            'cromo' => ['cromado', 'cr'], 'cromado' => ['cromo', 'cr'], 'cromada' => ['cromo', 'cromado', 'cr'],
+            'mueble' => ['vanitory', 'cajonera'], 'espejo' => ['botiquin'],
+        ],
+        // Un texto con cualquiera de estas frases no se propone: promete algo o es un acuse de recibo.
+        'frases_prohibidas' => [
+            'manana', 'proxima semana', 'semana proxima', 'semana que viene', 'proximos dias', 'en unos dias', 'en breve', 'hoy mismo',
+            'reserv', 'descuento', 'rebaja', 'te avisamos', 'te confirmamos', 'te contestamos', 'te respondemos', 'a la brevedad',
+            'recibimos tu', 'volve a consultar', 'consultanos', 'contactanos', 'whatsapp', 'por privado', 'estamos ingresando',
+            'envio gratis', 'envio sin cargo', 'envio es gratis', 'envio incluido', 'pagar el envio', 'costo de envio',
+        ],
+    ],
+
     'laboratorio' => [
         // Carpeta local FUERA del repo con historial.jsonl, etiquetas.json, contexto.json y reportes/.
         'ruta_datos' => env('BOT_LABORATORIO_DATOS'),

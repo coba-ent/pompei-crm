@@ -1877,6 +1877,10 @@ esa tabla copió su valor acá.
 > - `ml_respuestas_enviadas`: `posterior` (boolean) y `adjuntos` (json, comprobante e id del anexo en ML). El índice
 >   único de "una respuesta exitosa por mensaje" deja de contar las posteriores.
 
+> **Spec 128 (preguntas de publicaciones — en producción desde el 15/12/2026)**. `ml_sugerencias` suma `fuentes`
+> (json, null: `[{tipo, titulo, dato, url}]`), los datos comprobados que respaldan el texto. Las preguntas usan
+> `caso = 'pregunta'`, que no está en el catálogo de casos post-venta.
+
 ### `ml_respuestas_enviadas` (columnas nuevas)
 
 Se agregan `ml_sugerencia_id` (FK nullable → `ml_sugerencias`) y `sugerencia_editada` (boolean,

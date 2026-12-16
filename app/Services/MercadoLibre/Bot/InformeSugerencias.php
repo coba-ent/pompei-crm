@@ -19,7 +19,7 @@ class InformeSugerencias
     public const CON_FACTURA = '+factura';
 
     /**
-     * @return array{casos: array<string, array<string, mixed>>, persona: array<string, int>, sin_accion: int,
+     * @return array{casos: array<string, array<string, mixed>>, persona: array<string, int>, preguntas: array<string, int>, sin_accion: int,
      *               errores: int, a_mano: int, posteriores: array<string, int>, costo_usd: float, total: int, detalle: list<array<string, mixed>>}
      */
     public function armar(CarbonInterface $desde, CarbonInterface $hasta, ?string $caso = null): array
@@ -42,7 +42,9 @@ class InformeSugerencias
         return [
             'total' => $vigentes->count() + $posteriores->count(),
             'casos' => $listas->groupBy(fn ($s) => $s->caso.($s->adjuntos ? self::CON_FACTURA : ''))->map(fn (Collection $g) => $this->resumir($g))->sortByDesc('total')->all(),
-            'persona' => $delBot->where('estado', MercadoLibreSugerencia::PERSONA)
+            'preguntas' => $delBot->where('caso', MercadoLibreSugerencia::PREGUNTA)->where('estado', MercadoLibreSugerencia::PERSONA)
+                ->countBy(fn ($s) => $s->fuentes ? 'dato útil' : 'sin respuesta')->all(),
+            'persona' => $delBot->where('estado', MercadoLibreSugerencia::PERSONA)->where('caso', '!=', MercadoLibreSugerencia::PREGUNTA)
                 ->countBy(fn ($s) => $s->caso ?? 'queja')->sortDesc()->all(),
             'sin_accion' => $delBot->where('estado', MercadoLibreSugerencia::SIN_ACCION)->count(),
             'errores' => $delBot->where('estado', MercadoLibreSugerencia::ERROR)->count(),
@@ -87,6 +89,7 @@ class InformeSugerencias
         $criterio = (array) config('bot_mensajeria.criterio_automatico');
 
         $falta = match (true) {
+            $sugerencias->first()->caso === MercadoLibreSugerencia::PREGUNTA => 'la contesta una persona',
             $r['descartada'] > 0 => $r['descartada'].' descartada'.($r['descartada'] > 1 ? 's' : ''),
             $enviadas < (int) $criterio['min_enviadas'] => 'faltan envíos',
             $proporcion < (float) $criterio['min_sin_cambios'] => 'muchas con cambios',

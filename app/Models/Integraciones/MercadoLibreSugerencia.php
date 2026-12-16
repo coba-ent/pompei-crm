@@ -30,11 +30,14 @@ class MercadoLibreSugerencia extends Model
 
     public const DE_MENSAJE = 'mensaje';
 
+    /** Caso de las preguntas de publicaciones (spec 128): no está en el catálogo post-venta. */
+    public const PREGUNTA = 'pregunta';
+
     /** Nace cuando la factura pedida se aprueba después de haber contestado (spec 127). */
     public const DE_FACTURA = 'factura_posterior';
 
     protected $fillable = [
-        'ml_conversacion_id', 'ml_mensaje_id', 'origen', 'texto_sugerido', 'adjuntos', 'estado', 'error_mensaje', 'generada_en',
+        'ml_conversacion_id', 'ml_mensaje_id', 'origen', 'texto_sugerido', 'adjuntos', 'fuentes', 'estado', 'error_mensaje', 'generada_en',
         'modo', 'caso', 'motivo', 'aviso', 'confianza', 'modelo', 'costo_usd', 'deriva', 'pedida_por',
         'reemplazada_en', 'descartada_en', 'descartada_por',
     ];
@@ -47,6 +50,7 @@ class MercadoLibreSugerencia extends Model
         'costo_usd' => 'float',
         'deriva' => 'boolean',
         'adjuntos' => 'array', // ids de comprobantes_fiscales (spec 127)
+        'fuentes' => 'array', // [{tipo, titulo, dato, url}] que respaldan una respuesta (spec 128)
     ];
 
     protected static function booted(): void
@@ -141,7 +145,14 @@ class MercadoLibreSugerencia extends Model
             'ml_mensaje_id' => $this->ml_mensaje_id,
             'estado' => $vencida ? self::ERROR : $this->estado,
             'caso' => $this->caso,
-            'caso_nombre' => $this->caso ? config("bot_mensajeria.casos.{$this->caso}.nombre") : null,
+            'caso_nombre' => match (true) {
+                $this->caso !== self::PREGUNTA => $this->caso ? config("bot_mensajeria.casos.{$this->caso}.nombre") : null,
+                $this->estado === self::LISTA => 'Respuesta encontrada',
+                $this->estado === self::PERSONA => $this->fuentes ? 'Dato útil' : 'Sin respuesta',
+                default => null,
+            },
+            'fuentes' => $this->fuentes ?? [],
+            'consultada_en' => $this->generada_en?->toJSON(),
             'origen' => $this->origen ?? self::DE_MENSAJE,
             'texto' => $this->texto_sugerido,
             'adjuntos' => $sigue ? array_map(fn ($f) => [

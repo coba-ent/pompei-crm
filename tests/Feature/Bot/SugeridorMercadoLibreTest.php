@@ -175,16 +175,6 @@ class SugeridorMercadoLibreTest extends TestCase
             && ! str_contains($m.json_encode($c), 'clave-de-prueba'));
     }
 
-    public function test_las_preguntas_no_tienen_sugerencias(): void
-    {
-        $this->prepararBot();
-        $this->conversacion->update(['tipo' => 'pregunta']);
-        $this->mensaje('necesito factura');
-
-        $this->assertNull($this->evaluar());
-        $this->assertDatabaseCount('ml_sugerencias', 0);
-    }
-
     // ---- Spec 127: factura adjunta ----
 
     public function test_con_la_factura_hecha_la_sugiere_adjunta_sin_enviar_nada(): void

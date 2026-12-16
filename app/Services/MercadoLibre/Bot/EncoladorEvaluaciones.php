@@ -4,7 +4,6 @@ namespace App\Services\MercadoLibre\Bot;
 
 use App\Jobs\EvaluarTandaMercadoLibre;
 use App\Models\Integraciones\MercadoLibreBotConfiguracion;
-use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreMensaje;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -13,8 +12,8 @@ use Throwable;
 class EncoladorEvaluaciones
 {
     /**
-     * Una evaluación por conversación post-venta con mensajes nuevos del comprador, con demora para que
-     * termine de escribir. Las preguntas pre-venta no tienen sugerencias.
+     * Una evaluación por conversación con mensajes nuevos del comprador, con demora para que termine de
+     * escribir. Las preguntas de publicaciones también: se les busca la respuesta (spec 128).
      *
      * @param  list<MercadoLibreMensaje>  $mensajes
      */
@@ -27,11 +26,7 @@ class EncoladorEvaluaciones
                 return;
             }
 
-            $postVenta = MercadoLibreConversacion::whereKey($delComprador->pluck('ml_conversacion_id')->unique())
-                ->where('tipo', 'post_venta')->pluck('id')->all();
-
-            $delComprador->whereIn('ml_conversacion_id', $postVenta)
-                ->groupBy('ml_conversacion_id')
+            $delComprador->groupBy('ml_conversacion_id')
                 ->each(fn ($grupo) => EvaluarTandaMercadoLibre::dispatch(
                     $grupo->sortBy([['enviado_en', 'asc'], ['id', 'asc']])->last()->id
                 )->delay(now()->addSeconds((int) config('bot_mensajeria.espera_segundos', 60))));
