@@ -3773,6 +3773,12 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
   - Sube a producción sólo si aprueba un examen con 60 o más preguntas reales: 0 datos inventados y 90 % de textos
     correctos. Aprobado con 94 preguntas sin usar (0 inventados, 92 %): ver `docs/bot_mensajeria_ml/laboratorio.md`.
     Detalle en `specs/128-sugerencias-preguntas-ml/`.
+  - **Después de contestar** (✅ en producción desde el 16/12/2026): la sugerencia deja de poder usarse, pero queda en
+    la conversación un bloque plegado, **"Lo que había encontrado el bot"**, con el mensaje del comprador, lo propuesto,
+    de dónde salió y si se envió tal cual o con cambios. Vale para preguntas y post-venta, también si se contestó
+    directo en Mercado Libre. Muestra las últimas 5; no incluye las descartadas ni las reemplazadas, y con el bot
+    apagado no aparece. Motivo: las primeras preguntas reales se contestaron en Mercado Libre y ya no se podía ver qué
+    había encontrado.
 - **Spec 129 — filtros de la bandeja (✅ en producción desde el 16/12/2026)**: pedido del
   usuario. Reglas:
   - **Estado** siempre a la vista: Todas (al entrar), Pendientes con su número y Respondidas. En Pendientes va primero

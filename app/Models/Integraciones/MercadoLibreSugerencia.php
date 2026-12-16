@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Str;
 
 /**
  * Decisión del bot sobre una tanda de mensajes del comprador (spec 126, data-model
@@ -95,6 +96,20 @@ class MercadoLibreSugerencia extends Model
                         ->where('g.tipo', 'factura')->where('g.estado', MercadoLibreGestion::ABIERTA))));
     }
 
+    /**
+     * Lo que el bot había encontrado para mensajes que ya se contestaron (en el CRM o directo en
+     * Mercado Libre): sólo para consultar, no se puede usar ni descartar.
+     */
+    public function scopeYaContestadas(Builder $query): Builder
+    {
+        return $query
+            ->whereNull('ml_sugerencias.reemplazada_en')
+            ->whereNull('ml_sugerencias.descartada_en')
+            ->where('ml_sugerencias.origen', self::DE_MENSAJE)
+            ->whereIn('ml_sugerencias.estado', [self::LISTA, self::PERSONA])
+            ->whereExists(fn ($q) => self::respuestaPosterior($q));
+    }
+
     /** Subconsulta: mensaje del negocio posterior al mensaje de la sugerencia. */
     public static function respuestaPosterior($q): void
     {
@@ -128,6 +143,39 @@ class MercadoLibreSugerencia extends Model
         return $ids;
     }
 
+    private function nombreDelCaso(): ?string
+    {
+        return match (true) {
+            $this->caso !== self::PREGUNTA => $this->caso ? config("bot_mensajeria.casos.{$this->caso}.nombre") : null,
+            $this->estado === self::LISTA => 'Respuesta encontrada',
+            $this->estado === self::PERSONA => $this->fuentes ? 'Dato útil' : 'Sin respuesta',
+            default => null,
+        };
+    }
+
+    /**
+     * Forma de consulta para un mensaje ya contestado: sin acciones ni facturas para enviar.
+     *
+     * @return array<string, mixed>
+     */
+    public function paraConsulta(): array
+    {
+        return [
+            'id' => $this->id,
+            'estado' => $this->estado,
+            'caso' => $this->caso,
+            'caso_nombre' => $this->nombreDelCaso(),
+            'mensaje' => Str::limit((string) $this->mensaje?->texto, 160),
+            'texto' => $this->texto_sugerido,
+            'con_factura' => $this->idsAdjuntos() !== [],
+            'fuentes' => $this->fuentes ?? [],
+            'consultada_en' => $this->generada_en?->toJSON(),
+            'motivo' => $this->estado === self::PERSONA ? $this->aviso : null,
+            'usada' => $this->respuesta !== null,
+            'usada_con_cambios' => (bool) $this->respuesta?->sugerencia_editada,
+        ];
+    }
+
     /**
      * Forma que espera la bandeja (contracts/bandeja-bot.md y factura-adjunta.md).
      *
@@ -145,12 +193,7 @@ class MercadoLibreSugerencia extends Model
             'ml_mensaje_id' => $this->ml_mensaje_id,
             'estado' => $vencida ? self::ERROR : $this->estado,
             'caso' => $this->caso,
-            'caso_nombre' => match (true) {
-                $this->caso !== self::PREGUNTA => $this->caso ? config("bot_mensajeria.casos.{$this->caso}.nombre") : null,
-                $this->estado === self::LISTA => 'Respuesta encontrada',
-                $this->estado === self::PERSONA => $this->fuentes ? 'Dato útil' : 'Sin respuesta',
-                default => null,
-            },
+            'caso_nombre' => $this->nombreDelCaso(),
             'fuentes' => $this->fuentes ?? [],
             'consultada_en' => $this->generada_en?->toJSON(),
             'origen' => $this->origen ?? self::DE_MENSAJE,

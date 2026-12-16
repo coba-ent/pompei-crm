@@ -19,7 +19,11 @@ Agrega a `conversacion`:
 }]
 ```
 
-- `sugerencias`: sólo las vigentes, la más nueva primero; `[]` si el bot está apagado o es una pregunta.
+- `sugerencias`: sólo las vigentes, la más nueva primero; `[]` si el bot está apagado. (Las preguntas también traen,
+  desde la spec 128.)
+- `sugerencias_contestadas` (16/12/2026): hasta 5 de mensajes que el negocio ya contestó, sólo para consultar: `id`,
+  `estado`, `caso`, `caso_nombre`, `mensaje`, `texto`, `con_factura`, `fuentes`, `consultada_en`, `motivo`, `usada`,
+  `usada_con_cambios`. Sin descartadas ni reemplazadas; `[]` con el bot apagado.
 - `motivo`: sólo con `estado=persona`, en palabras ("Mensaje con una queja seria", "No estoy seguro del
   caso", "No se pudo saber el tipo de envío"); nunca el texto crudo de la IA.
 - `gestiones`: abiertas, y las cerradas de los últimos 30 días (para poder reabrir). Se envían aunque el bot

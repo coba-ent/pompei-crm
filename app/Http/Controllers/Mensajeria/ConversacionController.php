@@ -98,6 +98,9 @@ class ConversacionController extends Controller
                 'archivos' => $m->archivosParaPantalla(),
             ] + $m->makeHidden('adjuntos')->toArray())->all(),
             'sugerencias' => $sugerencias->map(fn (MercadoLibreSugerencia $s) => $s->paraPantalla($facturas))->all(),
+            'sugerencias_contestadas' => $bot ? $conversacion->sugerencias()->yaContestadas()
+                ->with(['mensaje:id,texto', 'respuesta'])->orderByDesc('id')->limit(5)->get()
+                ->map(fn (MercadoLibreSugerencia $s) => $s->paraConsulta())->all() : [],
             // También con el bot apagado: lo pendiente hay que hacerlo igual (FR-026).
             'gestiones' => $conversacion->gestiones()->with('cerradaPor:id,name')
                 ->where(fn ($q) => $q->where('estado', MercadoLibreGestion::ABIERTA)

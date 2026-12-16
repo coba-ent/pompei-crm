@@ -102,6 +102,11 @@
                                     <i class="fas fa-robot me-1"></i> Pedir sugerencia
                                 </button>
                                 @endcan
+                                {{-- Lo que encontró para mensajes ya contestados: sólo para consultar. --}}
+                                <details id="mensajeria-contestadas" class="mensajeria-contestadas d-none">
+                                    <summary><i class="fas fa-robot me-1"></i> Lo que había encontrado el bot <span id="mensajeria-contestadas-cantidad"></span></summary>
+                                    <div id="mensajeria-contestadas-lista"></div>
+                                </details>
                             </div>
                             @endif
 
@@ -532,6 +537,12 @@
     .mensajeria-fuente-dato { white-space: pre-line; }
     .mensajeria-fuentes a { color: var(--msj-sug-titulo); text-decoration: underline; }
     .mensajeria-sugerencia-item + .mensajeria-sugerencia-item { margin-top: 0.6rem; }
+    .mensajeria-contestadas summary { cursor: pointer; font-weight: 600; color: var(--msj-texto); border-radius: 0.3rem; }
+    .mensajeria-contestadas summary:focus-visible { outline: 2px solid var(--msj-celeste); outline-offset: 2px; }
+    #mensajeria-contestadas-lista { margin-top: 0.6rem; }
+    #mensajeria-sugerencias-lista:not(:empty) ~ .mensajeria-contestadas { margin-top: 0.7rem; }
+    .mensajeria-contestada-mensaje { color: var(--msj-suave); margin-bottom: 0.35rem; overflow-wrap: anywhere; }
+    .mensajeria-contestada-usada { font-weight: 400; }
     .mensajeria-sugerencia-caso { font-weight: 700; margin-bottom: 0.4rem; color: var(--msj-sug-titulo); }
     .es-persona .mensajeria-sugerencia-caso { color: var(--msj-persona-titulo); }
     .mensajeria-sugerencia-acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }

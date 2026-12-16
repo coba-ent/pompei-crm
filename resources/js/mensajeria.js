@@ -64,6 +64,7 @@
     // qué texto quedó a medio escribir en cada conversación: si se cambia de chat, el borrador no
     // se puede mandar a otro comprador.
     let sugerenciasActuales = [];
+    let contestadasDe = null; // conversación cuyo bloque "Lo que había encontrado el bot" está pintado
     let sugerenciaSeleccionadaId = null;
     // Spec 127: la respuesta que se está por enviar lleva las facturas de la sugerencia elegida.
     let conFactura = false;
@@ -442,7 +443,40 @@
 
         const pedir = pendiente && puede && !sugerenciasActuales.length;
         $('#btn-pedir-sugerencia').toggleClass('d-none', !pedir);
-        $panel.toggleClass('d-none', !sugerenciasActuales.length && !pedir);
+        const contestadas = pintarContestadas(conversacion);
+        $panel.toggleClass('d-none', !sugerenciasActuales.length && !pedir && !contestadas);
+    }
+
+    /** Lo que el bot había encontrado para mensajes ya contestados: plegado y sin acciones. */
+    function pintarContestadas(conversacion) {
+        const lista = conversacion.sugerencias_contestadas || [];
+        const $bloque = $('#mensajeria-contestadas');
+        // Al cambiar de conversación arranca plegado; si llega una novedad, queda como lo dejó.
+        if (contestadasDe !== conversacion.id) { $bloque.prop('open', false); }
+        contestadasDe = conversacion.id;
+
+        $bloque.toggleClass('d-none', !lista.length);
+        $('#mensajeria-contestadas-cantidad').text(lista.length > 1 ? '(' + lista.length + ')' : '');
+        $('#mensajeria-contestadas-lista').html(lista.map(function (x) {
+            const hay = (x.fuentes || []).length > 0;
+            const usada = x.usada ? ' <span class="mensajeria-contestada-usada">· ' + (x.usada_con_cambios ? 'se envió con cambios' : 'se envió tal cual') + '</span>' : '';
+            let cuerpo;
+            if (x.estado === 'lista') {
+                cuerpo = '<div class="mensajeria-sugerencia-texto">' + escapeHtml(x.texto) + '</div>' +
+                    (x.con_factura ? '<div class="mt-1"><i class="fas fa-file-pdf me-1"></i>Traía la factura adjunta.</div>' : '');
+            } else if (x.caso === 'pregunta') {
+                cuerpo = '<div>' + (hay ? 'No alcanzaba para contestar, pero encontró esto:' : 'No encontró la respuesta en la publicación ni en el CRM.') + '</div>';
+            } else {
+                cuerpo = '<div><strong>Lo tenía que ver una persona.</strong> ' + escapeHtml(x.motivo || '') + '</div>';
+            }
+
+            return '<div class="mensajeria-sugerencia-item es-neutra">' +
+                '<div class="mensajeria-sugerencia-caso">' + escapeHtml(x.caso_nombre || 'Mensaje del comprador') + usada + '</div>' +
+                (x.mensaje ? '<div class="mensajeria-contestada-mensaje">“' + escapeHtml(x.mensaje) + '”</div>' : '') +
+                cuerpo + pintarFuentes(x) + '</div>';
+        }).join(''));
+
+        return lista.length > 0;
     }
 
     function pintarGestiones(gestiones) {
