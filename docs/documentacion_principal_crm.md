@@ -3829,6 +3829,13 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
   - **Una sola sugerencia por pedido.** Si el comprador insiste con lo mismo más tarde y todavía no se le contestó, queda
     sólo la última (antes se repetía, porque con más de 10 minutos entre mensajes se decide de nuevo). La gestión
     conserva los dos mensajes. Los pedidos distintos, y lo que tiene que ver una persona, siguen por separado.
+- **En el celular funciona como WhatsApp** (16/12/2026, pedido del usuario; menos de 992 px de ancho, el escritorio no cambia):
+  - Se ve la lista sola; al tocar una conversación (o al abrirla desde la campanita) ocupa toda la pantalla. Antes quedaba
+    debajo de la lista y había que bajar a buscarla.
+  - Se vuelve con la flecha o con "atrás" del teléfono. Si hay algo abierto encima (Ver venta, la pregunta de Resolver),
+    "atrás" cierra eso primero. Al recargar, se vuelve al mismo chat.
+  - Con el teclado a la vista quedan sólo el nombre, los mensajes y el cuadro; la sugerencia y lo anotado vuelven al cerrarlo.
+  - De vuelta en la lista no hay conversación abierta: lo que entre se marca como nuevo. El texto a medio escribir se conserva.
 
 ---
 

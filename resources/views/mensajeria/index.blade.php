@@ -4,7 +4,7 @@
 <div class="content-body">
     <div class="container-fluid">
 
-        <div class="row align-items-center mb-4">
+        <div class="row align-items-center mb-4 mensajeria-encabezado">
             <div class="col-sm-12 mb-2">
                 <h4 class="mb-0 text-primary fw-bold">Mensajería</h4>
                 <p class="text-muted mb-0">Preguntas y mensajes post-venta de Mercado Libre, en un solo lugar.</p>
@@ -77,6 +77,10 @@
                         </div>
                         <div id="mensajeria-conversacion" class="d-none d-flex flex-column flex-grow-1 mensajeria-conversacion">
                             <div class="mensajeria-conversacion-header">
+                                {{-- En el celular la conversación ocupa toda la pantalla: vuelve a la lista. --}}
+                                <button type="button" id="btn-mensajeria-volver" class="mensajeria-btn-volver d-lg-none" aria-label="Volver a las conversaciones" title="Volver">
+                                    <i class="fas fa-arrow-left"></i>
+                                </button>
                                 <div class="mensajeria-avatar" id="mensajeria-conversacion-avatar">?</div>
                                 <div class="flex-grow-1 min-w-0">
                                     <h6 class="mb-0 text-truncate" id="mensajeria-conversacion-titulo">—</h6>
@@ -651,13 +655,52 @@
         .mensajeria-bandeja, .mensajeria-panel { min-height: 75vh; }
     }
     @media (max-width: 991.98px) {
-        .mensajeria-bandeja, .mensajeria-panel { max-height: none; }
-        .mensajeria-bandeja { border-right: 0; border-bottom: 1px solid var(--msj-borde); }
-    }
-    @media (max-width: 575.98px) {
-        /* Con dos botones, el nombre va en su propio renglón. */
-        .mensajeria-conversacion-header { flex-wrap: wrap; }
-        .mensajeria-conversacion-header > .flex-grow-1 { flex-basis: calc(100% - 3.5rem); }
+        /* Como WhatsApp: primero la lista sola; al tocar una conversación, ésta ocupa toda la pantalla. */
+        .mensajeria-encabezado { margin-bottom: 0.5rem !important; }
+        .mensajeria-encabezado p { display: none; }
+        .mensajeria-card { margin-left: -0.75rem; margin-right: -0.75rem; border-radius: 0; border-left: 0; border-right: 0; }
+        .mensajeria-bandeja { max-height: none; border-right: 0; }
+        .mensajeria-panel { display: none !important; }
+
+        body.mensajeria-chat-abierto { overflow: hidden; }
+        body.mensajeria-chat-abierto .content-body { z-index: 1030; }
+        /* --msj-arriba y --msj-alto los pone mensajeria.js: la parte visible, sin lo que tapa el teclado. */
+        body.mensajeria-chat-abierto .mensajeria-panel {
+            display: flex !important; position: fixed; left: 0; right: 0; top: var(--msj-arriba, 0);
+            width: 100%; height: 100vh; height: var(--msj-alto, 100dvh); max-height: none; z-index: 1030;
+            background: var(--msj-chat);
+        }
+        .mensajeria-mensajes { min-height: 0; padding: 1rem 0.75rem; overscroll-behavior: contain; }
+        .mensajeria-burbuja-contenido { max-width: 84%; }
+
+        .mensajeria-conversacion-header { flex-wrap: wrap; gap: 0.5rem; padding: 0.5rem 0.75rem; }
+        .mensajeria-conversacion-header > .flex-grow-1 { flex: 1 1 0 !important; min-width: 0; }
+        /* Los botones, en su propio renglón debajo del nombre. */
+        .mensajeria-conversacion-header::after { content: ""; order: 1; flex: 0 0 100%; }
+        .mensajeria-conversacion-header > .btn { order: 2; flex: 1 1 0; min-height: 2.5rem; }
+        .mensajeria-btn-volver {
+            flex: 0 0 auto; width: 2.75rem; height: 2.75rem; margin-left: -0.5rem; padding: 0; border: 0; border-radius: 50%;
+            background: transparent; color: var(--msj-texto); font-size: 1.15rem;
+        }
+        .mensajeria-btn-volver:focus-visible { outline: 2px solid var(--msj-celeste); outline-offset: -2px; }
+
+        .mensajeria-sugerencia { max-height: 32vh; padding: 0.6rem 0.75rem; }
+        .mensajeria-gestiones { max-height: 18vh; padding: 0.4rem 0.75rem; }
+        .mensajeria-form-responder { padding: 0.5rem 0.75rem; padding-bottom: calc(0.5rem + env(safe-area-inset-bottom)); }
+        .mensajeria-resuelta, .mensajeria-solo-lectura { padding-left: 0.75rem; padding-right: 0.75rem; }
+        .mensajeria-btn-enviar { width: 2.75rem; height: 2.75rem; } .mensajeria-input-pill { align-items: center; }
+        /* Con menos de 16px, el iPhone agranda la pantalla al tocar el campo. */
+        .mensajeria-input-pill textarea.form-control, .mensajeria-buscador .form-control { font-size: 16px; }
+
+        /* Escribiendo con el teclado a la vista: sólo el nombre, los mensajes y el cuadro. */
+        body.mensajeria-teclado .mensajeria-sugerencia, body.mensajeria-teclado .mensajeria-gestiones,
+        body.mensajeria-teclado .mensajeria-conversacion-header > .btn,
+        body.mensajeria-teclado .mensajeria-conversacion-header::after { display: none !important; }
+
+        /* Mientras carga, nada de la conversación anterior. */
+        .mensajeria-cargando > :not(.mensajeria-conversacion-header):not(.mensajeria-mensajes),
+        .mensajeria-cargando .mensajeria-conversacion-header > .btn,
+        .mensajeria-cargando .mensajeria-conversacion-header > .badge { display: none !important; }
     }
 
     /* Tema oscuro: mismas zonas, con la paleta invertida. */

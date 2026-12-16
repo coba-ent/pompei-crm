@@ -15,6 +15,9 @@
  *
  * Spec 129: filtros por estado, tipo y gestión, y buscador en todos los datos de la conversación.
  * Los resuelve el servidor; no se recuerdan al volver a entrar, para no esconder mensajes nuevos.
+ *
+ * En el celular funciona como WhatsApp: la lista sola y, al tocar una conversación, ésta a pantalla
+ * completa; se vuelve con la flecha o con "atrás" del teléfono.
  */
 (function () {
     'use strict';
@@ -100,6 +103,7 @@
         inicializarFormularioRespuesta();
         inicializarSugerencia();
         inicializarResolver();
+        inicializarPantallaCompleta();
         inicializarCampanita();
         iniciarPolling();
     });
@@ -150,8 +154,92 @@
             const panel = document.getElementById('mensajeria-contexto');
             if (panel && window.bootstrap) { window.bootstrap.Offcanvas.getOrCreateInstance(panel).hide(); }
 
+            entrarAlChat(fila.id, fila.comprador);
             abrirConversacion(fila.id);
         });
+    }
+
+    // ---- Celular: la conversación a pantalla completa ----
+
+    const esCelular = () => window.matchMedia('(max-width: 991.98px)').matches;
+    const chatAbierto = () => document.body.classList.contains('mensajeria-chat-abierto');
+    const chatDelHistorial = () => Number((window.history.state || {}).mensajeriaChat) || null;
+
+    /** Muestra el chat ya, con el nombre, mientras se cargan los mensajes. El estilo sólo actúa en el celular. */
+    function entrarAlChat(id, nombre) {
+        const estabaAbierto = chatAbierto();
+        document.body.classList.add('mensajeria-chat-abierto');
+        if (!esCelular()) { return; }
+
+        // Una entrada en el historial, para que "atrás" vuelva a la lista y no salga de la pantalla.
+        if (chatDelHistorial() !== id) {
+            window.history[estabaAbierto && chatDelHistorial() ? 'replaceState' : 'pushState']({ mensajeriaChat: id }, '');
+        }
+        ajustarAlto();
+        $('#mensajeria-sin-seleccion').addClass('d-none');
+        $('#mensajeria-conversacion').removeClass('d-none').addClass('d-flex mensajeria-cargando');
+        $('#mensajeria-conversacion-avatar').attr('class', 'mensajeria-avatar ' + tonoAvatar(nombre)).text(nombre ? iniciales(nombre) : '');
+        $('#mensajeria-conversacion-titulo').text(nombre || 'Cargando…');
+        $('#mensajeria-conversacion-subtitulo').text('');
+        $('#mensajeria-mensajes').html('<div class="m-auto" role="status"><i class="fas fa-spinner fa-spin me-1"></i> Cargando…</div>');
+    }
+
+    /** De vuelta en la lista no hay conversación abierta: lo que entre se marca como nuevo. Lo escrito queda. */
+    function salirDelChat() {
+        document.body.classList.remove('mensajeria-chat-abierto', 'mensajeria-teclado');
+        conversacionActualId = null;
+        $('#tabla-mensajeria tbody tr').removeClass('mensajeria-fila-activa');
+        $('#mensajeria-conversacion').removeClass('d-flex mensajeria-cargando').addClass('d-none');
+        $('#mensajeria-sin-seleccion').removeClass('d-none');
+    }
+
+    function volverALaLista() {
+        if (chatDelHistorial()) { window.history.back(); } else { salirDelChat(); }
+    }
+
+    /** Alto que queda a la vista: el teclado del teléfono tapa la página sin achicarla. */
+    function ajustarAlto() {
+        const vista = window.visualViewport;
+        if (!vista || !chatAbierto() || !esCelular() || vista.scale > 1.01) { return; }
+        const $chat = $('#mensajeria-mensajes');
+        const alFinal = $chat[0].scrollHeight - $chat[0].scrollTop - $chat[0].clientHeight < 40;
+
+        document.body.style.setProperty('--msj-arriba', vista.offsetTop + 'px');
+        document.body.style.setProperty('--msj-alto', vista.height + 'px');
+        document.body.classList.toggle('mensajeria-teclado',
+            document.activeElement === $('#mensajeria-texto-respuesta')[0] && vista.height < document.documentElement.clientHeight - 150);
+        if (alFinal) { $chat.scrollTop($chat[0].scrollHeight); }
+    }
+
+    function inicializarPantallaCompleta() {
+        $('#btn-mensajeria-volver').on('click', volverALaLista);
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', ajustarAlto);
+            window.visualViewport.addEventListener('scroll', ajustarAlto);
+        }
+
+        window.addEventListener('popstate', function () {
+            const id = chatDelHistorial();
+            if (id) {
+                if (id !== conversacionActualId) { entrarAlChat(id); abrirConversacion(id); }
+                return;
+            }
+            if (!chatAbierto() || !esCelular()) { return; }
+
+            // Con algo abierto encima del chat, "atrás" cierra eso primero.
+            const encima = document.querySelector('.modal.show, #mensajeria-contexto.show');
+            if (encima && window.bootstrap && conversacionActualId) {
+                const tipo = encima.classList.contains('modal') ? window.bootstrap.Modal : window.bootstrap.Offcanvas;
+                tipo.getOrCreateInstance(encima).hide();
+                window.history.pushState({ mensajeriaChat: conversacionActualId }, '');
+                return;
+            }
+            salirDelChat();
+        });
+
+        // Al recargar con un chat abierto, se vuelve a ese chat.
+        const id = chatDelHistorial();
+        if (id && esCelular()) { entrarAlChat(id); abrirConversacion(id); }
     }
 
     function filtrosPuestos() {
@@ -257,6 +345,8 @@
             marcarVista();
         }).fail(function () {
             toast('error', 'No se pudo cargar la conversación.');
+            // En el celular no puede quedar una pantalla cargando para siempre.
+            if (id === conversacionActualId && $('#mensajeria-conversacion').hasClass('mensajeria-cargando')) { volverALaLista(); }
         });
     }
 
@@ -268,6 +358,7 @@
     /** Desde la campanita: en esta misma pantalla se abre sin recargar. */
     function abrirDesdeCampanita(id) {
         conversacionesNuevas.delete(id);
+        entrarAlChat(id);
         abrirConversacion(id);
         if (tabla) { tabla.ajax.reload(null, false); }
     }
@@ -302,7 +393,7 @@
         $('#mensajeria-aviso-compra').toggleClass('d-none', !esCompra);
         (conversacion.mensajes || []).forEach((m) => mensajesVistos.add(m.id));
         $('#mensajeria-sin-seleccion').addClass('d-none');
-        $('#mensajeria-conversacion').removeClass('d-none').addClass('d-flex');
+        $('#mensajeria-conversacion').removeClass('d-none mensajeria-cargando').addClass('d-flex');
 
         const referencia = conversacion.tipo === 'pregunta'
             ? (conversacion.publicacion_producto && conversacion.publicacion_producto.producto
