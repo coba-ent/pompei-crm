@@ -4704,6 +4704,66 @@ mueva la fecha).
 
 ---
 
+### 7.y Posible mejora futura — vender como uno solo un conjunto de dos proveedores (❄️ congelado, 16/12/2026)
+
+**Estado: congelado por decisión del usuario. Sin spec y sin código.** No existe en Contagram: sería
+diseño propio. Esto es la propuesta, no una regla vigente.
+
+**Pedido (Tania, Pompei).** Publicar en Tiendanube un vanitory como un solo ID, compuesto por el mueble
+de un proveedor y la bacha de otro, y que los cambios de precio y los informes por proveedor sigan
+tomando cada pieza. Definido por Pompei: el precio es la **suma de los dos códigos**; la factura puede
+salir en uno o dos renglones; el canal es Tiendanube; su principal problema con el tema es el **stock**.
+
+**Situación al 16/12/2026 (producción).**
+
+- 88 ventas de 2026 ya llevan un mueble y una bacha/mesada de proveedores distintos, en dos renglones:
+  los informes por proveedor ya dan bien en ese caso. Falta poder publicarlo como uno solo.
+- De los 68 muebles "SIN MESADA" activos, 18 tienen stock. Ni los muebles ni las bachas están
+  vinculados en Tiendanube.
+- Una misma bacha se vende con varios muebles (ej. 28149 con 41123 y 44415).
+
+**Opciones evaluadas.**
+
+| Opción | Evaluación |
+|---|---|
+| A. Un producto más, hecho de otros dos | Aparece en compras, ajustes, importación, edición masiva, reposición e informes; hay que exceptuarlo en cada lugar o cuenta doble |
+| **B. Un "conjunto" como entidad aparte de `productos`** | **Recomendada**: el resto del sistema sigue viendo sólo las piezas |
+| C. Armado previo con stock propio | Descartada: inmoviliza bachas, suma trabajo y pierde el proveedor |
+
+**Cómo funcionaría la opción B.**
+
+- **Stock** calculado, nunca cargado: el de la pieza que menos alcanza. Todo movimiento de una pieza
+  vuelve a publicar todos los conjuntos que la usan.
+- **Precio** = suma de las piezas, en la lista de Tiendanube y en la promocional. Si a una pieza le
+  falta precio, no se publica y se avisa.
+- **Venta** con un renglón por pieza, repartiendo lo cobrado al centavo: proveedor, costo congelado,
+  stock, remito, factura y NC parcial funcionan como hoy.
+- Cambiar la composición no altera las ventas anteriores.
+
+**Puntos delicados.**
+
+1. Sobreventa entre publicaciones que comparten una pieza, hasta la siguiente sincronización. Se puede
+   reducir con un margen opcional.
+2. Un pedido de Tiendanube sin pagar no descuenta stock en el CRM; con piezas compartidas pesa más.
+3. `ConversorOrdenAVenta` (Tiendanube) carga la diferencia por envío y descuentos en el último renglón:
+   habría que repartirla entre las piezas. También asocia producto e ítem de la orden por posición, lo
+   que deja de valer si un ítem genera varios renglones.
+4. La creación automática de ventas está encendida en producción: al principio, las órdenes con un
+   conjunto deberían esperar revisión.
+5. La spec 121 (ofertas de Tiendanube, sin integrar a esta fecha) modifica el mismo conversor: definir
+   cuál va primero.
+
+**Etapas sugeridas.** Cálculo dentro del CRM sin enviar nada → prueba completa en la tienda demo → un
+solo vanitory real → el resto. Presupuestos, ventas manuales y Mercado Libre se evaluarían después.
+
+**A responder por Pompei antes de retomarlo.**
+
+1. ¿Cuál es hoy, con un ejemplo real, el problema de stock?
+2. Si falta una de las dos piezas, ¿se muestra sin stock o se vende igual y se pide al proveedor? Si
+   venden a pedido, publicar sólo lo disponible dejaría casi todo sin stock.
+
+---
+
 ## 8. Fuentes principales
 
 - Sitio institucional: https://contagram.com/
