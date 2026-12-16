@@ -140,6 +140,7 @@ Route::middleware('auth')->group(function () {
         });
         Route::middleware('permiso:mensajeria.responder')->group(function () {
             Route::post('{conversacion}/responder', [ConversacionController::class, 'responder'])->name('responder');
+            Route::patch('{conversacion}/estado', [ConversacionController::class, 'cambiarEstado'])->name('estado');
             // Bot en modo sugerencia (spec 126).
             Route::post('{conversacion}/sugerencia', [SugerenciaController::class, 'store'])->name('sugerencia');
             Route::post('sugerencias/{sugerencia}/descartar', [SugerenciaController::class, 'descartar'])->name('sugerencias.descartar');

@@ -82,13 +82,27 @@
                                     <small class="text-truncate d-block mensajeria-subtitulo" id="mensajeria-conversacion-subtitulo"></small>
                                 </div>
                                 <span class="badge mensajeria-badge-estado" id="mensajeria-conversacion-estado"></span>
+                                {{-- Spec 130: sale de Pendientes sin mandarle nada al comprador. --}}
+                                @can('mensajeria.responder')
+                                <button type="button" id="btn-mensajeria-resolver" class="btn btn-sm mensajeria-btn-resolver text-nowrap d-none"
+                                    title="Sacar de Pendientes sin enviarle nada al comprador">
+                                    <i class="fas fa-check me-1"></i> Resolver
+                                </button>
+                                @endcan
                                 {{-- Spec 124: despliega la venta asociada (post-venta) o el producto (pregunta). --}}
-                                <button type="button" id="btn-mensajeria-contexto" class="btn btn-primary btn-sm ms-2 text-nowrap">
+                                <button type="button" id="btn-mensajeria-contexto" class="btn btn-primary btn-sm text-nowrap">
                                     <i class="fas fa-receipt me-1"></i> Ver venta
                                 </button>
                             </div>
 
                             <div id="mensajeria-mensajes" class="mensajeria-mensajes"></div>
+
+                            <div id="mensajeria-resuelta" class="mensajeria-resuelta d-none">
+                                <span><i class="fas fa-check-circle me-1"></i> <span id="mensajeria-resuelta-detalle"></span></span>
+                                @can('mensajeria.responder')
+                                <button type="button" id="btn-mensajeria-reabrir" class="btn btn-sm mensajeria-btn-secundario text-nowrap">Volver a pendiente</button>
+                                @endcan
+                            </div>
 
                             {{-- Spec 126: pendientes del negocio (factura pedida, cambio…). Se ven aunque el bot esté apagado. --}}
                             <div id="mensajeria-gestiones" class="mensajeria-gestiones d-none"></div>
@@ -345,6 +359,7 @@
     .mensajeria-badge-estado { font-weight: 600; font-size: 0.72rem; }
     .mensajeria-badge-pendiente { background: #ffd04d; color: #3d2c00; }
     .mensajeria-badge-respondida { background: #b9ead5; color: #07523a; }
+    .mensajeria-badge-resuelta { background: #cfe3f5; color: #12395c; }
     .mensajeria-badge-cerrada { background: #d5dce5; color: #3b4654; }
 
     .mensajeria-panel { max-height: 78vh; }
@@ -372,6 +387,19 @@
         background: var(--msj-superficie);
         border-bottom: 3px solid var(--msj-celeste);
         flex: 0 0 auto;
+    }
+    .mensajeria-resuelta {
+        flex: 0 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding: 0.6rem 1.25rem;
+        background: var(--msj-superficie);
+        border-top: 1px solid var(--msj-borde);
+        color: var(--msj-texto);
+        font-size: 0.8125rem;
     }
     .mensajeria-subtitulo { color: var(--msj-suave); }
     .mensajeria-conversacion-header .mensajeria-avatar { width: 2.5rem; height: 2.5rem; }
@@ -592,6 +620,11 @@
         .mensajeria-bandeja, .mensajeria-panel { max-height: none; }
         .mensajeria-bandeja { border-right: 0; border-bottom: 1px solid var(--msj-borde); }
     }
+    @media (max-width: 575.98px) {
+        /* Con dos botones, el nombre va en su propio renglón. */
+        .mensajeria-conversacion-header { flex-wrap: wrap; }
+        .mensajeria-conversacion-header > .flex-grow-1 { flex-basis: calc(100% - 3.5rem); }
+    }
 
     /* Tema oscuro: mismas zonas, con la paleta invertida. */
     [data-theme-version="dark"] .mensajeria-card {
@@ -630,6 +663,7 @@
             show: @json(url('mensajeria')),
             responder: @json(url('mensajeria')),
             sugerencia: @json(url('mensajeria')),
+            estado: @json(url('mensajeria')),
             descartar: @json(url('mensajeria/sugerencias')),
             gestiones: @json(url('mensajeria/gestiones')),
         },

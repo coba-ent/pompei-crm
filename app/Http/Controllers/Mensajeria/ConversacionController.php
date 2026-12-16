@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Mensajeria;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Mensajeria\CambiarEstadoConversacionRequest;
 use App\Http\Requests\Mensajeria\EnviarRespuestaMercadoLibreRequest;
 use App\Models\Integraciones\MercadoLibreBotConfiguracion;
 use App\Models\Integraciones\MercadoLibreConversacion;
@@ -18,6 +19,7 @@ use App\Services\MercadoLibre\Mensajeria\RelectorConversaciones;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 
 /**
@@ -97,6 +99,8 @@ class ConversacionController extends Controller
             'mensajes' => $conversacion->mensajes->map(fn (MercadoLibreMensaje $m) => [
                 'archivos' => $m->archivosParaPantalla(),
             ] + $m->makeHidden('adjuntos')->toArray())->all(),
+            'ultimo_mensaje_id' => $conversacion->ultimoMensaje()?->id,
+            'resuelta_por' => $conversacion->resueltaPor?->name,
             'sugerencias' => $sugerencias->map(fn (MercadoLibreSugerencia $s) => $s->paraPantalla($facturas))->all(),
             'sugerencias_contestadas' => $bot ? $conversacion->sugerencias()->yaContestadas()
                 ->with(['mensaje:id,texto', 'respuesta'])->orderByDesc('id')->limit(5)->get()
@@ -180,6 +184,41 @@ class ConversacionController extends Controller
     public function releer(Request $request, RelectorConversaciones $relector): JsonResponse
     {
         return response()->json(['ok' => true, 'nuevos' => $relector->desdePantalla($request->integer('conversacion') ?: null)]);
+    }
+
+    /**
+     * Saca de Pendientes lo que no necesita respuesta, o lo devuelve (spec 130). No le manda nada al
+     * comprador ni cierra las gestiones abiertas.
+     */
+    public function cambiarEstado(CambiarEstadoConversacionRequest $request, MercadoLibreConversacion $conversacion): JsonResponse
+    {
+        $resolver = $request->validated('estado') === 'resuelta';
+
+        $error = DB::transaction(function () use ($request, $conversacion, $resolver): ?string {
+            $c = MercadoLibreConversacion::lockForUpdate()->findOrFail($conversacion->id);
+
+            if ($c->estado !== ($resolver ? 'pendiente' : 'resuelta')) {
+                return 'La conversación ya había cambiado de estado.';
+            }
+
+            $ultimo = $c->ultimoMensaje();
+
+            if ($resolver && $ultimo?->id !== $request->integer('ultimo_mensaje_id')) {
+                return 'Entró un mensaje nuevo: miralo antes de resolver.';
+            }
+
+            $c->fill($resolver
+                ? ['resuelta_en' => now(), 'resuelta_por' => $request->user()->id, 'resuelta_mensaje_id' => $ultimo->id]
+                : ['resuelta_en' => null, 'resuelta_por' => null, 'resuelta_mensaje_id' => null]);
+            $c->recalcularEstado();
+            $c->save();
+
+            return null;
+        });
+
+        return $error
+            ? response()->json(['ok' => false, 'message' => $error], 409)
+            : response()->json(['ok' => true]);
     }
 
     public function responder(EnviarRespuestaMercadoLibreRequest $request, MercadoLibreConversacion $conversacion): JsonResponse

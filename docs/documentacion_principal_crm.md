@@ -3791,6 +3791,16 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
   - Todo se combina. Los filtros no se recuerdan al volver a entrar y la campanita avisa igual aunque el mensaje
     nuevo no coincida con el filtro, para que nada quede escondido.
   - Quedan para más adelante los filtros por sugerencia del bot y por fecha. Detalle en `specs/129-filtros-bandeja-ml/`.
+- **Spec 130 — resolver sin contestar (✅ en producción desde el 16/12/2026)**: pedido de Pompei, para cuando el comprador cierra
+  con un "gracias". Reglas:
+  - El botón **Resolver** de una conversación pendiente la pasa a **Resuelta**: sale de Pendientes, del número y de la
+    campanita. No le manda nada al comprador. Vale para preguntas y post-venta, con permiso de responder.
+  - Se ve en Todas y en Respondidas, con quién la resolvió y cuándo, y tiene **Volver a pendiente**. También se puede
+    contestar después.
+  - **Si el comprador vuelve a escribir, vuelve sola a Pendiente.** Si el mensaje entró justo antes de tocar el botón,
+    no se resuelve y se avisa.
+  - No cierra las gestiones abiertas (factura, cambio…): se resuelven aparte. Detalle en
+    `specs/130-resolver-conversacion-ml/`.
 
 ---
 

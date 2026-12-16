@@ -1790,8 +1790,10 @@ agrupación: por comprador+publicación para Preguntas (ML no las agrupa nativam
 `pack_id_ml` para post-venta (ML ya agrupa por pack/orden). Columnas: `tipo`, `comprador_ml_id`,
 `comprador_nickname`, `publicacion_id_ml` (nullable), `ml_publicacion_producto_id` (FK nullable →
 `ml_publicacion_producto`), `pack_id_ml` (nullable — pack/order id crudo de ML, sólo `tipo=post_venta`),
-`ml_orden_id` (FK nullable → `ml_ordenes`), `estado` (`pendiente`/`respondida`/`cerrada`),
-`ultimo_mensaje_en`.
+`ml_orden_id` (FK nullable → `ml_ordenes`), `estado` (`pendiente`/`respondida`/`resuelta`/`cerrada`),
+`ultimo_mensaje_en`, y desde la spec 130 `resuelta_en` (datetime), `resuelta_por` (FK → `users`) y
+`resuelta_mensaje_id` (FK → `ml_mensajes`), los tres nullable: `resuelta` la pone una persona y vale mientras
+el último mensaje sea `resuelta_mensaje_id`; con uno posterior el estado vuelve a salir de quién habló último.
 
 **Corrección post-implementación (02/08/2026, primer mensaje real en producción)**: la clave de
 deduplicación de post-venta originalmente era `(tipo, ml_orden_id)`, pero esa FK sólo se completa si

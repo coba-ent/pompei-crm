@@ -2,6 +2,7 @@
 
 namespace App\Models\Integraciones;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -19,10 +20,12 @@ class MercadoLibreConversacion extends Model
     protected $fillable = [
         'tipo', 'comprador_ml_id', 'comprador_nickname', 'publicacion_id_ml',
         'ml_publicacion_producto_id', 'ml_orden_id', 'pack_id_ml', 'estado', 'ultimo_mensaje_en',
+        'resuelta_en', 'resuelta_por', 'resuelta_mensaje_id',
     ];
 
     protected $casts = [
         'ultimo_mensaje_en' => 'datetime',
+        'resuelta_en' => 'datetime',
     ];
 
     public function publicacionProducto(): BelongsTo
@@ -38,6 +41,12 @@ class MercadoLibreConversacion extends Model
     public function mensajes(): HasMany
     {
         return $this->hasMany(MercadoLibreMensaje::class, 'ml_conversacion_id')->orderBy('enviado_en');
+    }
+
+    /** Quién la marcó como resuelta sin contestarla (spec 130). */
+    public function resueltaPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'resuelta_por');
     }
 
     /** Decisiones del bot sobre esta conversación (spec 126). */
@@ -78,15 +87,25 @@ class MercadoLibreConversacion extends Model
     /**
      * Estado según quién habló último (spec 124, FR-004): Pendiente si fue el comprador, Respondida si
      * fue el negocio — sin importar si se contestó desde el CRM, la app de ML o el asistente automático.
+     * Resuelta por una persona (spec 130) vale mientras no haya un mensaje posterior al que tenía a la vista.
      */
     public function recalcularEstado(): void
     {
-        $ultimo = $this->mensajes()->reorder('enviado_en', 'desc')->orderByDesc('id')->first();
+        $ultimo = $this->ultimoMensaje();
 
         if ($ultimo) {
-            $this->estado = $ultimo->origen === 'negocio' ? 'respondida' : 'pendiente';
+            $this->estado = match (true) {
+                $ultimo->origen === 'negocio' => 'respondida',
+                $ultimo->id === $this->resuelta_mensaje_id => 'resuelta',
+                default => 'pendiente',
+            };
             $this->ultimo_mensaje_en = $ultimo->enviado_en;
         }
+    }
+
+    public function ultimoMensaje(): ?MercadoLibreMensaje
+    {
+        return $this->mensajes()->reorder('enviado_en', 'desc')->orderByDesc('id')->first();
     }
 
     public function scopePendientes(Builder $query): Builder

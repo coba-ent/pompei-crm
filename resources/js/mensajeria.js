@@ -72,6 +72,7 @@
     const enviando = new Set(); // ids de conversaciones con un envío en curso
     let conversacionPintadaId = null;
     const borradores = {};
+    let ultimoMensajeId = null; // el último a la vista: es el que se da por resuelto (spec 130)
 
     function escapeHtml(texto) {
         return $('<div>').text(texto == null ? '' : String(texto)).html();
@@ -96,6 +97,7 @@
         inicializarBuscador();
         inicializarFormularioRespuesta();
         inicializarSugerencia();
+        inicializarResolver();
         inicializarCampanita();
         iniciarPolling();
     });
@@ -235,10 +237,10 @@
     }
 
     function claseBadgeEstado(estado) {
-        return { pendiente: 'mensajeria-badge-pendiente', respondida: 'mensajeria-badge-respondida', cerrada: 'mensajeria-badge-cerrada' }[estado] || 'bg-light';
+        return { pendiente: 'mensajeria-badge-pendiente', respondida: 'mensajeria-badge-respondida', resuelta: 'mensajeria-badge-resuelta', cerrada: 'mensajeria-badge-cerrada' }[estado] || 'bg-light';
     }
     function etiquetaEstado(estado) {
-        return { pendiente: 'Pendiente', respondida: 'Respondida', cerrada: 'Cerrada' }[estado] || estado || '';
+        return { pendiente: 'Pendiente', respondida: 'Respondida', resuelta: 'Resuelta', cerrada: 'Cerrada' }[estado] || estado || '';
     }
 
     function abrirConversacion(id) {
@@ -309,6 +311,12 @@
         $('#mensajeria-conversacion-estado')
             .attr('class', 'badge mensajeria-badge-estado ' + claseBadgeEstado(conversacion.estado))
             .text(etiquetaEstado(conversacion.estado));
+
+        ultimoMensajeId = conversacion.ultimo_mensaje_id;
+        $('#btn-mensajeria-resolver').toggleClass('d-none', conversacion.estado !== 'pendiente' || !ultimoMensajeId);
+        $('#mensajeria-resuelta').toggleClass('d-none', conversacion.estado !== 'resuelta');
+        $('#mensajeria-resuelta-detalle').text('Resuelta el ' + formatearDia(conversacion.resuelta_en) + ' ' + formatearHora(conversacion.resuelta_en) +
+            (conversacion.resuelta_por ? ' por ' + conversacion.resuelta_por : '') + ', sin enviar respuesta.');
 
         pintarMensajes(conversacion.mensajes || []);
 
@@ -501,7 +509,7 @@
         }).join(''));
     }
 
-    /** Pedido AJAX de una acción del bot: deshabilita el botón, avisa y repinta la conversación. */
+    /** Pedido AJAX de una acción sobre la conversación: deshabilita el botón, avisa y repinta la conversación. */
     function accionBot($boton, opciones, exito, fallo) {
         const id = conversacionActualId;
         $boton.prop('disabled', true);
@@ -512,9 +520,28 @@
             if (tabla) { tabla.ajax.reload(null, false); }
         }).fail(function (xhr) {
             toast('error', (xhr.responseJSON && xhr.responseJSON.message) || fallo);
+            // Cambió mientras se miraba: se muestra lo nuevo.
+            if (xhr.status === 409) {
+                if (id === conversacionActualId) { abrirConversacion(id); }
+                if (tabla) { tabla.ajax.reload(null, false); }
+            }
         }).always(function () {
             $boton.prop('disabled', false);
         });
+    }
+
+    /** Resolver sin contestar y deshacerlo (spec 130). */
+    function inicializarResolver() {
+        const cambiar = (estado, exito) => function () {
+            // Con otra conversación cargando, lo que está a la vista todavía es la anterior.
+            if (!conversacionActualId || conversacionPintadaId !== conversacionActualId || enviando.has(conversacionActualId)) { return; }
+            accionBot($(this), {
+                url: rutas.estado + '/' + conversacionActualId + '/estado', method: 'PATCH',
+                data: { estado: estado, ultimo_mensaje_id: ultimoMensajeId },
+            }, exito, 'No se pudo cambiar el estado.');
+        };
+        $('#btn-mensajeria-resolver').on('click', cambiar('resuelta', 'Conversación resuelta.'));
+        $('#btn-mensajeria-reabrir').on('click', cambiar('pendiente', 'La conversación volvió a Pendientes.'));
     }
 
     function inicializarSugerencia() {
