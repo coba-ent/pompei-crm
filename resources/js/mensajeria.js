@@ -12,6 +12,9 @@
  *
  * Spec 127: la sugerencia puede traer la factura adjunta (se ve, se puede quitar y viaja con el
  * mensaje), y los archivos de los mensajes se ven en el chat.
+ *
+ * Spec 129: filtros por estado, tipo y gestión, y buscador en todos los datos de la conversación.
+ * Los resuelve el servidor; no se recuerdan al volver a entrar, para no esconder mensajes nuevos.
  */
 (function () {
     'use strict';
@@ -106,14 +109,17 @@
             processing: false, serverSide: true, responsive: false, dom: 'rtip',
             language: {
                 info: 'Mostrando _START_ a _END_ de _TOTAL_ conversaciones', infoEmpty: 'Sin conversaciones',
-                infoFiltered: '(filtrado de _MAX_ en total)', zeroRecords: 'No se encontraron conversaciones',
+                infoFiltered: '(de _MAX_ en total)',
+                zeroRecords: '<div class="mensajeria-sin-resultados"><p>Ninguna conversación coincide.</p>' +
+                    '<button type="button" class="btn btn-sm mensajeria-btn-secundario js-quitar-filtros">Quitar filtros y búsqueda</button></div>',
+                emptyTable: 'Todavía no hay conversaciones',
                 paginate: { first: 'Primero', last: 'Último', next: 'Siguiente', previous: 'Anterior' },
                 processing: 'Cargando...',
             },
             order: [[2, 'desc']],
             ajax: {
                 url: rutas.datatable,
-                data: function (d) { if ($('#mensajeria-filtro-gestion').is(':checked')) { d.gestion = 1; } },
+                data: function (d) { $.extend(d, filtrosPuestos()); },
             },
             columns: [
                 { data: null, name: 'comprador', orderable: false, searchable: true, render: (data, type, row) => renderFilaConversacion(row) },
@@ -143,10 +149,43 @@
         });
     }
 
+    function filtrosPuestos() {
+        return {
+            estado: $('.js-filtro-estado.activo').data('estado') || '',
+            tipo: $('#mensajeria-filtro-tipo').val() || '',
+            gestion: $('#mensajeria-filtro-gestion').val() || '',
+        };
+    }
+
+    function elegirEstado(estado) {
+        $('.js-filtro-estado').each(function () {
+            const activo = $(this).data('estado') === estado;
+            $(this).toggleClass('activo', activo).attr('aria-pressed', String(activo));
+        });
+    }
+
+    function pintarCantidad($el, cantidad) {
+        $el.text(cantidad || '').toggleClass('d-none', !cantidad);
+    }
+
+    function filtrar() {
+        const f = filtrosPuestos();
+        pintarCantidad($('#mensajeria-filtros-cantidad'), (f.tipo ? 1 : 0) + (f.gestion ? 1 : 0));
+        if (tabla) { tabla.draw(); }
+    }
+
     function inicializarBuscador() {
         let temporizador = null;
-        $('#mensajeria-filtro-gestion').prop('checked', false).on('change', function () {
-            if (tabla) { tabla.draw(); }
+        const $tipoYGestion = $('#mensajeria-filtro-tipo, #mensajeria-filtro-gestion');
+
+        $tipoYGestion.on('change', filtrar);
+        $('.js-filtro-estado').on('click', function () {
+            elegirEstado($(this).data('estado'));
+            filtrar();
+        });
+        $('#btn-mensajeria-limpiar').on('click', function () {
+            $tipoYGestion.val('');
+            filtrar();
         });
         $('#mensajeria-buscador').on('input', function () {
             const valor = $(this).val();
@@ -154,6 +193,16 @@
             temporizador = setTimeout(function () {
                 if (tabla) { tabla.search(valor).draw(); }
             }, 300);
+        });
+        $('#tabla-mensajeria').on('click', '.js-quitar-filtros', function () {
+            clearTimeout(temporizador);
+            $tipoYGestion.val('');
+            elegirEstado('');
+            $('#mensajeria-buscador').val('');
+            if (tabla) { tabla.search(''); }
+            filtrar();
+        }).on('xhr.dt', function (e, settings, json) {
+            if (json) { pintarCantidad($('#mensajeria-pendientes'), json.pendientes); }
         });
     }
 

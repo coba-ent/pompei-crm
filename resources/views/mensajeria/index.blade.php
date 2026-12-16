@@ -17,14 +17,42 @@
 
                     <div class="col-lg-4 mensajeria-bandeja">
                         <div class="mensajeria-bandeja-header">
-                            <h6 class="mb-0 fw-semibold">Conversaciones</h6>
+                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                <h6 class="mb-0 fw-semibold">Conversaciones</h6>
+                                {{-- Spec 129: tipo y gestión; el estado y el buscador quedan siempre a la vista. --}}
+                                <div class="dropdown">
+                                    <button type="button" class="btn btn-sm mensajeria-btn-filtros" id="btn-mensajeria-filtros"
+                                        data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                                        <i class="fas fa-filter me-1"></i>Filtros<span class="mensajeria-filtros-cantidad d-none" id="mensajeria-filtros-cantidad"></span>
+                                    </button>
+                                    <div class="dropdown-menu dropdown-menu-end mensajeria-filtros-menu" aria-labelledby="btn-mensajeria-filtros">
+                                        <label class="form-label" for="mensajeria-filtro-tipo">Tipo</label>
+                                        <select class="form-select form-select-sm mb-3" id="mensajeria-filtro-tipo" autocomplete="off">
+                                            <option value="">Todos</option>
+                                            <option value="pregunta">Preguntas de publicaciones</option>
+                                            <option value="post_venta">Mensajes post-venta</option>
+                                        </select>
+                                        <label class="form-label" for="mensajeria-filtro-gestion">Gestión pendiente</label>
+                                        <select class="form-select form-select-sm mb-3" id="mensajeria-filtro-gestion" autocomplete="off">
+                                            <option value="">Con o sin gestión</option>
+                                            <option value="1">Cualquier gestión pendiente</option>
+                                            @foreach (config('bot_mensajeria.gestiones') as $tipo => $gestion)
+                                                <option value="{{ $tipo }}">{{ $gestion['etiqueta'] }}</option>
+                                            @endforeach
+                                        </select>
+                                        <button type="button" class="btn btn-sm mensajeria-btn-secundario w-100" id="btn-mensajeria-limpiar">Limpiar filtros</button>
+                                    </div>
+                                </div>
+                            </div>
                             <div class="input-group input-group-sm mensajeria-buscador">
                                 <span class="input-group-text border-end-0"><i class="fas fa-search"></i></span>
-                                <input type="search" id="mensajeria-buscador" class="form-control border-start-0" placeholder="Buscar comprador...">
+                                <input type="search" id="mensajeria-buscador" class="form-control border-start-0" autocomplete="off"
+                                    placeholder="Comprador, N° de venta, producto o texto" aria-label="Buscar conversaciones">
                             </div>
-                            <div class="form-check form-switch mensajeria-filtro-gestion">
-                                <input class="form-check-input" type="checkbox" role="switch" id="mensajeria-filtro-gestion">
-                                <label class="form-check-label" for="mensajeria-filtro-gestion">Con gestión pendiente</label>
+                            <div class="mensajeria-estados" role="group" aria-label="Estado de las conversaciones">
+                                <button type="button" class="js-filtro-estado activo" data-estado="" aria-pressed="true">Todas</button>
+                                <button type="button" class="js-filtro-estado" data-estado="pendiente" aria-pressed="false">Pendientes<span class="mensajeria-estados-cantidad d-none" id="mensajeria-pendientes"></span></button>
+                                <button type="button" class="js-filtro-estado" data-estado="respondida" aria-pressed="false">Respondidas</button>
                             </div>
                         </div>
                         <div class="mensajeria-lista-wrapper">
@@ -195,10 +223,25 @@
         color: #fff;
         flex: 0 0 auto;
     }
-    .mensajeria-bandeja-header h6, .mensajeria-bandeja-header .form-check-label { color: #fff; }
-    .mensajeria-bandeja-header .form-check-label { cursor: pointer; }
-    .mensajeria-bandeja-header .form-check-input { border-color: #aebbd0; background-color: #3b426f; cursor: pointer; }
-    .mensajeria-bandeja-header .form-check-input:checked { background-color: var(--msj-celeste); border-color: var(--msj-celeste); }
+    .mensajeria-bandeja-header h6 { color: #fff; }
+    /* Spec 129: estado siempre a la vista; tipo y gestión en el menú. */
+    .mensajeria-estados { display: flex; gap: 0.35rem; margin-top: 0.6rem; }
+    .mensajeria-estados button {
+        flex: 1 1 auto; padding: 0.3rem 0.5rem; font-size: 0.8125rem; white-space: nowrap;
+        color: #fff; background: #3b426f; border: 1px solid transparent; border-radius: 0.4rem;
+    }
+    .mensajeria-estados button:hover { border-color: var(--msj-celeste); }
+    .mensajeria-estados button.activo { background: var(--msj-celeste); color: var(--msj-navy); font-weight: 600; }
+    .mensajeria-estados button:focus-visible, .mensajeria-btn-filtros:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .mensajeria-estados-cantidad, .mensajeria-filtros-cantidad {
+        display: inline-block; min-width: 1.25rem; margin-left: 0.35rem; padding: 0 0.3rem; border-radius: 0.7rem;
+        background: #fff; color: var(--msj-navy); font-size: 0.75rem; font-weight: 700; text-align: center;
+    }
+    .mensajeria-btn-filtros, .mensajeria-btn-filtros:hover, .mensajeria-btn-filtros.show { color: #fff; background: #3b426f; border: 1px solid transparent; }
+    .mensajeria-btn-filtros:hover, .mensajeria-btn-filtros.show { border-color: var(--msj-celeste); }
+    .mensajeria-filtros-menu { width: 16rem; padding: 1rem; background: var(--msj-superficie); border: 1px solid var(--msj-borde); }
+    .mensajeria-filtros-menu .form-label { margin-bottom: 0.25rem; font-size: 0.8125rem; font-weight: 600; color: var(--msj-texto); }
+    .mensajeria-sin-resultados { padding: 1.5rem 0.5rem; text-align: center; color: var(--msj-suave); }
     .mensajeria-buscador .input-group-text { background: #fff; color: var(--msj-suave); border-color: #fff; }
     .mensajeria-buscador .form-control { background: #fff; color: var(--msj-texto); border-color: #fff; }
     .mensajeria-buscador .form-control::placeholder { color: var(--msj-suave); }
@@ -498,7 +541,6 @@
     .mensajeria-btn-secundario { background: var(--msj-superficie); border: 1px solid #6f7f93; color: var(--msj-texto); }
     .mensajeria-btn-secundario:hover, .mensajeria-btn-secundario:focus-visible { background: var(--msj-navy); border-color: var(--msj-navy); color: #fff; }
 
-    .mensajeria-filtro-gestion { margin: 0.6rem 0 0; font-size: 0.8125rem; }
     .mensajeria-gestiones {
         flex: 0 0 auto;
         max-height: 11rem;

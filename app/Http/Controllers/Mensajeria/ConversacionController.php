@@ -13,6 +13,7 @@ use App\Services\MercadoLibre\Bot\FacturasDeLaCompra;
 use App\Services\MercadoLibre\Bot\SugerenciasDeFactura;
 use App\Services\MercadoLibre\Mensajeria\ContextoConversacion;
 use App\Services\MercadoLibre\Mensajeria\EnvioRespuestaMercadoLibre;
+use App\Services\MercadoLibre\Mensajeria\FiltrosBandeja;
 use App\Services\MercadoLibre\Mensajeria\RelectorConversaciones;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -49,12 +50,12 @@ class ConversacionController extends Controller
         $query = MercadoLibreConversacion::query()
             // Spec 127: la factura prometida ya está lista para enviar.
             ->when(MercadoLibreBotConfiguracion::actual()->activo, fn ($q) => $q->withExists(['sugerencias as factura_lista' => fn ($s) => $s->vigentes()->where('origen', MercadoLibreSugerencia::DE_FACTURA)]))
-            ->with(['publicacionProducto.producto:id,nombre', 'orden:id,ml_order_id', 'gestionesAbiertas'])
-            // Spec 126 (FR-018): con algo pendiente de hacer, esté o no contestada.
-            ->when($request->boolean('gestion'), fn ($q) => $q->whereHas('gestionesAbiertas'))
-            ->orderByDesc('ultimo_mensaje_en');
+            ->with(['publicacionProducto.producto:id,nombre', 'orden:id,ml_order_id', 'gestionesAbiertas']);
+        $filtros = FiltrosBandeja::desde($request); // spec 129
 
         return DataTables::eloquent($query)
+            ->filter(fn ($q) => $filtros->aplicar($q), true)
+            ->with('pendientes', $filtros->pendientes())
             ->addColumn('comprador', fn (MercadoLibreConversacion $c) => $c->comprador_nickname ?: $c->comprador_ml_id)
             ->addColumn('referencia', function (MercadoLibreConversacion $c) {
                 if ($c->tipo === 'pregunta') {
@@ -77,12 +78,7 @@ class ConversacionController extends Controller
                 ->map(fn (MercadoLibreGestion $g) => ['tipo' => $g->tipo, 'etiqueta' => $g->etiqueta()])->values()->all())
             ->removeColumn('gestiones_abiertas')
             ->editColumn('ultimo_mensaje_en', fn (MercadoLibreConversacion $c) => $c->ultimo_mensaje_en?->local()->format('d/m/Y H:i'))
-            ->filterColumn('comprador', function ($query, $palabra) {
-                $query->where(function ($q) use ($palabra) {
-                    $q->where('comprador_nickname', 'like', "%{$palabra}%")
-                        ->orWhere('comprador_ml_id', 'like', "%{$palabra}%");
-                });
-            })
+            ->filterColumn('comprador', fn ($query, $palabra) => FiltrosBandeja::buscar($query, (string) $palabra))
             ->toJson();
     }
 

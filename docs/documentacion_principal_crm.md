@@ -3773,6 +3773,18 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
   - Sube a producción sólo si aprueba un examen con 60 o más preguntas reales: 0 datos inventados y 90 % de textos
     correctos. Aprobado con 94 preguntas sin usar (0 inventados, 92 %): ver `docs/bot_mensajeria_ml/laboratorio.md`.
     Detalle en `specs/128-sugerencias-preguntas-ml/`.
+- **Spec 129 — filtros de la bandeja (✅ en producción desde el 16/12/2026)**: pedido del
+  usuario. Reglas:
+  - **Estado** siempre a la vista: Todas (al entrar), Pendientes con su número y Respondidas. En Pendientes va primero
+    quien espera hace más, contando desde su primer mensaje sin contestar: insistir no lo manda al final.
+  - **Botón Filtros**: tipo (preguntas o post-venta) y gestión pendiente (cualquiera, factura, cambio, entrega o
+    embalaje). Muestra cuántos hay puestos. Reemplaza al interruptor "Con gestión pendiente".
+  - **Buscador** en apodo y nombre del comprador, número de venta de Mercado Libre (también de carritos), publicación,
+    producto y texto de todos los mensajes. Varias palabras: tienen que estar todas. Los números de venta, pack,
+    publicación y comprador se buscan desde 5 cifras, para que "60" no traiga cualquier venta.
+  - Todo se combina. Los filtros no se recuerdan al volver a entrar y la campanita avisa igual aunque el mensaje
+    nuevo no coincida con el filtro, para que nada quede escondido.
+  - Quedan para más adelante los filtros por sugerencia del bot y por fecha. Detalle en `specs/129-filtros-bandeja-ml/`.
 
 ---
 
