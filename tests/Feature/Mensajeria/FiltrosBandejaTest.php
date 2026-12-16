@@ -53,15 +53,15 @@ class FiltrosBandejaTest extends TestCase
         return array_column($this->pedir($filtros, $buscar)->json('data'), 'comprador_nickname');
     }
 
-    public function test_estado_y_orden_por_espera(): void
+    public function test_estado_y_la_mas_reciente_primero(): void
     {
-        // INSISTE espera hace más, aunque su último mensaje sea el más nuevo.
+        // Manda el último mensaje, no desde cuándo espera (pedido de Tania, 16/12/2026).
         $this->conversacion('INSISTE', [['negocio', 900], ['comprador', 600], ['comprador', 1]]);
         $this->conversacion('NUEVA', [['comprador', 30]]);
         $this->conversacion('MEDIA', [['comprador', 5000], ['negocio', 4000], ['comprador', 300]]);
         $this->conversacion('LISTA', [['comprador', 20], ['negocio', 10]]);
 
-        $this->assertSame(['INSISTE', 'MEDIA', 'NUEVA'], $this->apodos(['estado' => 'pendiente']));
+        $this->assertSame(['INSISTE', 'NUEVA', 'MEDIA'], $this->apodos(['estado' => 'pendiente']));
         $this->assertSame(['LISTA'], $this->apodos(['estado' => 'respondida']));
         $this->assertSame(['INSISTE', 'LISTA', 'NUEVA', 'MEDIA'], $this->apodos());
     }

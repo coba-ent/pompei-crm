@@ -3787,8 +3787,8 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     había encontrado.
 - **Spec 129 — filtros de la bandeja (✅ en producción desde el 16/12/2026)**: pedido del
   usuario. Reglas:
-  - **Estado** siempre a la vista: Todas (al entrar), Pendientes con su número y Respondidas. En Pendientes va primero
-    quien espera hace más, contando desde su primer mensaje sin contestar: insistir no lo manda al final.
+  - **Estado** siempre a la vista: Todas (al entrar), Pendientes con su número y Respondidas. Siempre va primero la
+    más reciente, también en Pendientes (16/12/2026, pedido de Tania; antes iba primero quien esperaba hace más).
   - **Botón Filtros**: tipo (preguntas o post-venta) y gestión pendiente (cualquiera, factura, cambio, entrega o
     embalaje). Muestra cuántos hay puestos. Reemplaza al interruptor "Con gestión pendiente".
   - **Buscador** en apodo y nombre del comprador, número de venta de Mercado Libre (también de carritos), publicación,

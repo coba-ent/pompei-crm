@@ -13,19 +13,20 @@ tipo y un buscador más amplio. Sugerencia del bot y fecha quedan para después.
   escondería mensajes nuevos.
 - Q: ¿Qué cuenta el número de Pendientes? → A: Las pendientes que se verían con el tipo y la gestión elegidos. No
   depende de la búsqueda.
-- Q: ¿Desde cuándo espera un comprador? → A: Desde su primer mensaje sin contestar. Insistir no lo manda al final.
+- Q: ¿En qué orden van las Pendientes? → A: La más reciente primero, como en las otras. (Cambiado el 16/12/2026 a
+  pedido de Pompei: al principio iba primero la que esperaba hace más.)
 - Q: ¿En qué texto se busca? → A: En todos los mensajes de la conversación, no sólo en el último.
 
 ## User Scenarios & Testing
 
 ### User Story 1 - Ver sólo lo que falta contestar (P1)
 
-El vendedor toca "Pendientes" y contesta de corrido, empezando por quien más espera.
+El vendedor toca "Pendientes" y contesta de corrido, empezando por la más reciente.
 
 **Independent Test**: con pendientes y respondidas mezcladas, elegir cada opción y revisar lista, orden y número.
 
 1. **Given** conversaciones en los dos estados, **When** elige Pendientes, **Then** ve sólo las pendientes, primero la
-   que espera hace más, aunque ese comprador haya vuelto a escribir.
+   más reciente.
 2. **Given** Pendientes elegido, **When** contesta la conversación abierta, **Then** sale de la lista, el número baja y
    el chat sigue abierto.
 3. **Given** Todas o Respondidas, **Then** el orden es el de siempre: la más reciente primero.
@@ -53,7 +54,7 @@ El vendedor toca "Pendientes" y contesta de corrido, empezando por quien más es
 ## Requirements
 
 - **FR-001**: La bandeja MUST ofrecer a la vista Todas, Pendientes y Respondidas, con el número de pendientes.
-- **FR-002**: Pendientes MUST ordenarse por el primer mensaje sin contestar, del más viejo al más nuevo.
+- **FR-002**: Pendientes MUST ordenarse por el último mensaje, del más nuevo al más viejo.
 - **FR-003**: MUST poder filtrarse por tipo (pregunta, post-venta) y por gestión abierta (cualquiera o un tipo).
 - **FR-004**: Estado, tipo, gestión y búsqueda MUST combinarse: se ven las que cumplen todo.
 - **FR-005**: La búsqueda MUST abarcar apodo, id y nombre del comprador, número de orden y de pack, publicación, título

@@ -43,15 +43,14 @@ class FiltrosBandeja
         $this->porTipoYGestion($query);
 
         match ($this->estado) {
-            'pendiente' => $query->pendientes()->orderBy($this->esperaDesde()),
+            'pendiente' => $query->pendientes(),
             // "Cerrada" existe en los datos: no está pendiente, así que va con las respondidas.
             'respondida' => $query->where('ml_conversaciones.estado', '!=', 'pendiente'),
             default => null,
         };
 
-        $this->estado === 'pendiente'
-            ? $query->orderBy('ml_conversaciones.ultimo_mensaje_en')
-            : $query->orderByDesc('ml_conversaciones.ultimo_mensaje_en');
+        // La más reciente primero, también en Pendientes (pedido de Tania, 16/12/2026).
+        $query->orderByDesc('ml_conversaciones.ultimo_mensaje_en');
     }
 
     /** Cuántas hay para contestar con el tipo y la gestión elegidos. */
@@ -105,17 +104,5 @@ class FiltrosBandeja
             $q->orWhereIn("ml_conversaciones.{$propia}",
                 MercadoLibreOrden::query()->select($deLaOrden)->whereNotNull($deLaOrden)->where($condicion));
         }
-    }
-
-    /** Primer mensaje del comprador sin contestar: insistir no lo manda al final (FR-002). */
-    private function esperaDesde(): Builder
-    {
-        return MercadoLibreMensaje::query()->selectRaw('min(ml_mensajes.enviado_en)')
-            ->whereColumn('ml_mensajes.ml_conversacion_id', 'ml_conversaciones.id')
-            ->where('ml_mensajes.origen', '!=', 'negocio')
-            ->whereNotExists(fn ($r) => $r->selectRaw('1')->from('ml_mensajes as r')
-                ->whereColumn('r.ml_conversacion_id', 'ml_mensajes.ml_conversacion_id')
-                ->where('r.origen', 'negocio')
-                ->whereColumn('r.enviado_en', '>', 'ml_mensajes.enviado_en'));
     }
 }
