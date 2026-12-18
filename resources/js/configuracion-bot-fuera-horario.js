@@ -108,6 +108,7 @@
             url: cfg.rutas.fueraHorario,
             method: 'PUT',
             data: {
+                activa: $('#fh-activa').is(':checked') ? 1 : 0,
                 espera_minutos: $('#fh-espera').val(),
                 texto: $('#fh-texto').val(),
                 horario: horario,
@@ -115,6 +116,7 @@
         }).done((resp) => {
             $('#fh-vista-previa').text(resp.vista_previa || '');
             toast('success', resp.mensaje || 'Guardado.');
+            if (resp.aviso) { toast('warning', resp.aviso); }
         }).fail((xhr) => {
             mostrarErrores((xhr.responseJSON && xhr.responseJSON.errors) || {});
             toast('error', (xhr.responseJSON && xhr.responseJSON.message) || 'No se pudo guardar.');

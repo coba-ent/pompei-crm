@@ -6,7 +6,6 @@ use App\Models\Integraciones\MercadoLibreBotConfiguracion;
 use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreGestion;
 use App\Models\Integraciones\MercadoLibreSugerencia;
-use App\Services\MercadoLibre\Bot\Automatico\RespuestaAutomatica;
 use App\Services\MercadoLibre\Mensajeria\RecepcionMensajeMercadoLibre;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -14,8 +13,7 @@ use Throwable;
 
 /**
  * Facturas pedidas que se aprobaron después (spec 127, research R5): revisa las gestiones abiertas y
- * deja la sugerencia con la factura. No consulta a la IA ni a Mercado Libre; envía sólo con el modo
- * Automático (spec 132), por `RespuestaAutomatica`.
+ * deja la sugerencia con la factura. No consulta a la IA ni a Mercado Libre, y nunca envía.
  */
 class SugerenciasDeFactura
 {
@@ -107,15 +105,6 @@ class SugerenciasDeFactura
             }
 
             $conversacion->touch();
-
-            // Spec 132: con el modo Automático la factura sale sola, después del commit.
-            DB::afterCommit(function () use ($nueva) {
-                try {
-                    app(RespuestaAutomatica::class)->programar($nueva);
-                } catch (Throwable $e) {
-                    Log::warning('[bot-ml] no se pudo programar la respuesta automática', ['sugerencia' => $nueva->id, 'error' => class_basename($e)]);
-                }
-            });
 
             return true;
         });

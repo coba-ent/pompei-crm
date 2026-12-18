@@ -5,7 +5,6 @@ namespace App\Services\MercadoLibre\Bot;
 use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreGestion;
 use App\Models\Integraciones\MercadoLibreSugerencia;
-use App\Services\MercadoLibre\Bot\Automatico\RespuestaAutomatica;
 use App\Services\MercadoLibre\Bot\FueraHorario\RespuestaFueraHorario;
 use App\Services\MercadoLibre\Bot\Preguntas\ResultadoPregunta;
 use App\Services\MercadoLibre\Bot\Preguntas\SugeridorPreguntas;
@@ -101,7 +100,7 @@ class SugeridorMercadoLibre
             return $this->fallo($sugerencia, 'No se pudo generar la sugerencia: la IA no respondió bien.', $comunes);
         }
 
-        $guardada = DB::transaction(function () use ($conversacion, $sugerencia, $d, $datos, $comunes) {
+        return DB::transaction(function () use ($conversacion, $sugerencia, $d, $datos, $comunes) {
             $reemplazadas = $this->reemplazarAnteriores($sugerencia, $datos['mensaje_ids']);
 
             [$estado, $texto, $aviso] = $this->paraPantalla($d, $datos['estado_envio'], $sugerencia->pedida_por !== null);
@@ -129,20 +128,6 @@ class SugeridorMercadoLibre
 
             return $sugerencia;
         });
-
-        return $this->programarAutomatica($guardada);
-    }
-
-    /** Spec 132: con el modo Automático, lo que sale solo se manda. Una falla no toca la sugerencia. */
-    private function programarAutomatica(MercadoLibreSugerencia $sugerencia): MercadoLibreSugerencia
-    {
-        try {
-            app(RespuestaAutomatica::class)->programar($sugerencia);
-        } catch (Throwable $e) {
-            Log::warning('[bot-ml] no se pudo programar la respuesta automática', ['sugerencia' => $sugerencia->id, 'error' => class_basename($e)]);
-        }
-
-        return $sugerencia;
     }
 
     /**
@@ -243,7 +228,7 @@ class SugeridorMercadoLibre
             Log::warning('[bot-ml] no se pudo programar la respuesta fuera de horario', ['sugerencia' => $guardada->id, 'error' => class_basename($e)]);
         }
 
-        return $this->programarAutomatica($guardada);
+        return $guardada;
     }
 
     /** @return array{0: string, 1: ?string, 2: ?string} estado, texto y aviso */

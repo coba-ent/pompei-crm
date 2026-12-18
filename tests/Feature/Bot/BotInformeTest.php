@@ -244,48 +244,4 @@ class BotInformeTest extends TestCase
         Artisan::call('mensajeria:bot-informe');
         $this->assertStringContainsString('Fuera de horario: enviadas 2 · habrían salido 1 · no hizo falta 1 · ya en horario 1 · por tope 1 · repetidas 1 · fallidas 1 · volvieron a preguntar 1 de 2 (7 días)', Artisan::output());
     }
-
-    public function test_lo_que_salio_solo_va_por_caso_con_los_que_volvieron_a_escribir(): void
-    {
-        foreach (['enviada', 'enviada', 'no_hizo_falta', 'tope', 'fallida', 'programada'] as $estado) {
-            $this->sugerencia('sin_cambios', ['automatica' => $estado, 'automatica_en' => now()]);
-        }
-        $this->sugerencia('sin_cambios', ['caso' => 'entrega', 'automatica' => 'enviada', 'automatica_en' => now()]);
-        $primera = MercadoLibreSugerencia::where('automatica', 'enviada')->where('caso', 'factura')->first();
-        MercadoLibreMensaje::create(['ml_conversacion_id' => $primera->ml_conversacion_id, 'ml_id' => 'volvio', 'origen' => 'comprador', 'texto' => 'otra', 'enviado_en' => now()->addHours(3)]);
-
-        $r = $this->informe();
-        $this->assertSame(['enviada' => 2, 'no_hizo_falta' => 1, 'tope' => 1, 'fallida' => 1, 'volvieron' => 1], $r['automaticas']['factura']);
-        $this->assertSame(['enviada' => 1, 'no_hizo_falta' => 0, 'tope' => 0, 'fallida' => 0, 'volvieron' => 0], $r['automaticas']['entrega']);
-
-        Artisan::call('mensajeria:bot-informe', ['--sin-ia' => true]);
-        $this->assertStringContainsString('Automáticas Pide factura: enviadas 2 · no hizo falta 1 · por tope 1 · fallidas 1 · volvieron a escribir 1 de 2 (24 h)', Artisan::output());
-    }
-
-    public function test_corrido_completo_con_juez_guarda_el_resultado_frente_al_criterio(): void
-    {
-        $this->varias('sin_cambios', 15);
-        $this->sugerencia('sin_cambios', ['caso' => 'entrega']);
-        $this->juez(true);
-
-        Artisan::call('mensajeria:bot-informe');
-
-        $this->assertStringContainsString('Resultado guardado para la pantalla del bot.', Artisan::output());
-        $c = \App\Models\Integraciones\MercadoLibreBotConfiguracion::actual();
-        $this->assertNotNull($c->ultimo_informe_en);
-        $this->assertSame(['nombre' => 'Pide factura', 'medidas' => 15, 'buenas' => 15, 'proporcion' => 1, 'cumple' => true], $c->ultimo_informe['casos']['factura']);
-        $this->assertFalse($c->ultimo_informe['casos']['entrega']['cumple']);
-        $this->assertSame(0, $c->ultimo_informe['casos']['pregunta']['medidas']);
-    }
-
-    public function test_sin_juez_o_con_un_caso_no_guarda(): void
-    {
-        $this->varias('sin_cambios', 2);
-
-        Artisan::call('mensajeria:bot-informe', ['--sin-ia' => true]);
-        $this->juez(true);
-        Artisan::call('mensajeria:bot-informe', ['--caso' => 'factura']);
-
-        $this->assertNull(\App\Models\Integraciones\MercadoLibreBotConfiguracion::actual()->ultimo_informe_en);
-    }
 }

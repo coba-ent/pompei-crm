@@ -1885,16 +1885,9 @@ esa tabla copió su valor acá.
 > (json, null: `[{tipo, titulo, dato, url}]`), los datos comprobados que respaldan el texto. Las preguntas usan
 > `caso = 'pregunta'`, que no está en el catálogo de casos post-venta.
 
-> **Spec 132 (modo automático general — implementada 18/12/2026)**. Detalle en
-> `specs/132-modo-automatico-bot-ml/data-model.md`.
-> - `ml_bot_configuracion`: `automatico` (boolean, default false; modo Automático = `activo` y `automatico`),
->   `ultimo_informe` (json, null) y `ultimo_informe_en` (dateTime, null). Se borra `fuera_horario_activa` (131).
-> - `ml_sugerencias`: `automatica` (`programada`/`enviada`/`no_hizo_falta`/`tope`/`fallida`), `automatica_en`
->   (dateTime) y `automatica_detalle`; índice `(automatica, automatica_en)`.
-
 > **Spec 131 (respuesta automática fuera de horario — implementada 18/12/2026, migración `2026_12_18_000001`)**. Detalle en
 > `specs/131-respuesta-fuera-horario-ml/data-model.md`.
-> - `ml_bot_configuracion`: `fuera_horario_activa` (boolean, default false = modo prueba; la borra la spec 132), `horario_atencion` (json
+> - `ml_bot_configuracion`: `fuera_horario_activa` (boolean, default false = modo prueba), `horario_atencion` (json
 >   `{1..7: [[desde, hasta]]}`, null = lunes a viernes 9–19 y sábado 9–13), `fuera_horario_espera_minutos` (default
 >   10) y `fuera_horario_texto` (null = el de config; admite `{horario}`).
 > - `ml_sugerencias`: `fuera_horario` (`programada`/`enviada`/`simulada`/`no_hizo_falta`/`en_horario`/`tope`/

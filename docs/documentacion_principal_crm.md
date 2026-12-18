@@ -3723,9 +3723,7 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     la venta.
   - **"No corresponde"** descarta la sugerencia y su gestión, y cuenta como error del bot.
   - **Criterio para pasar un caso a automático (paso 5)**: ≥ 15 respuestas juzgadas, ≥ 95 % buenas y 0
-    descartadas, según `mensajeria:bot-informe`. ~~Lo decide el usuario, caso por caso.~~ **Cambiado por la spec
-    132 (18/12/2026)**: no hay automático caso por caso sino un modo automático general; el criterio sólo se
-    muestra como advertencia al activarlo.
+    descartadas, según `mensajeria:bot-informe`. Lo decide el usuario, caso por caso.
   - **Qué mide el informe (cambio del 17/12/2026, pedido del usuario)**: si la decisión del bot frente a lo
     que llegó estuvo bien, **sin importar por dónde contestó la persona** (CRM o app de Mercado Libre):
     Pompei suele contestar desde Mercado Libre, y antes eso figuraba "sin usar" y no medía nada. Ahora:
@@ -3808,36 +3806,7 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     directo en Mercado Libre. Muestra las últimas 5; no incluye las descartadas ni las reemplazadas, y con el bot
     apagado no aparece. Motivo: las primeras preguntas reales se contestaron en Mercado Libre y ya no se podía ver qué
     había encontrado.
-- **Spec 132 — modo automático general del bot (✅ implementada 18/12/2026, sin deploy)**: pedido del usuario: "no
-  quiero un modo automático para esto y después otro para otra cosa". El bot tiene **un solo modo**: Apagado,
-  Sugerencias (lo de hoy: una persona aprieta enviar) o **Automático**. Ningún otro interruptor hace que el bot
-  mande algo solo. Reglas:
-  - **Lo que sale solo con el modo Automático**: los casos post-venta marcados "automático" en el catálogo (pide
-    factura —con la factura adjunta si ya está, también cuando se aprueba después—, indicaciones de entrega,
-    producto dañado), las preguntas de publicaciones en que el bot encontró la respuesta, y la respuesta fuera de
-    horario de la spec 131. Los casos "sugerencia" (¿cuándo llega?, instalación, embalaje extra) siguen esperando
-    a una persona; los de persona (reclamos, riesgo, etc.) nunca salen solos. Las compras de Pompei, nunca.
-  - Sale apenas el bot tiene lista la sugerencia, a cualquier hora, después de revisar de nuevo: modo Automático,
-    sugerencia vigente y no pedida a mano, nadie contestó y el comprador no escribió otra cosa, conversación no
-    resuelta, tope de 100 por día y, en preguntas, que Mercado Libre la informe sin responder. Si algo no se
-    cumple, queda como sugerencia. Si Mercado Libre rechaza el envío no se reintenta.
-  - Sólo vale para lo que llega desde que se activa: las sugerencias anteriores no se mandan solas. Al volver a
-    Sugerencias, lo que estaba por salir no sale.
-  - **Pantalla**: en la configuración del bot, selector de modo con la lista de lo que sale solo y lo que sigue
-    en manos de una persona (armada desde el catálogo), quién y cuándo lo cambió. Elegir Automático pide
-    confirmación con esa lista y con el último informe del bot frente al criterio (≥ 15 medidas, ≥ 95 % buenas);
-    si no cumple, advierte pero deja activar. Sólo administradores; exige la clave de la IA, como encender.
-  - La respuesta fuera de horario (131) **pierde su interruptor**: con el modo Sugerencias sigue anotando "habría
-    salido"; con Automático sale.
-  - En la bandeja, todo lo que mandó el bot solo dice "Respuesta automática del bot". Sin campanita ni toasts;
-    contestar no cierra gestiones. Excepción ya existente (spec 127): si el bot manda la factura adjunta, la
-    gestión "factura" se cierra igual que cuando la manda una persona (queda sin usuario que la cerró).
-  - Informe del bot: una línea por caso con enviadas, no hizo falta, por tope, fallidas y cuántos compradores
-    volvieron a escribir en 24 h. El informe completo corre solo todos los días a las 6:30 y guarda el resultado
-    para la confirmación.
-  - Al desplegar, el modo queda como estaba (bot encendido = Sugerencias). Detalle en
-    `specs/132-modo-automatico-bot-ml/`.
-- **Spec 131 — respuesta automática fuera de horario para preguntas (✅ en producción desde el 18/12/2026, apagada; la spec 132 le saca el interruptor propio)**: pedido
+- **Spec 131 — respuesta automática fuera de horario para preguntas (✅ implementada 18/12/2026, sin deployar; llega apagada)**: pedido
   del usuario. Cambia la regla de la spec 128 "nunca propone recibimos tu consulta", sólo fuera de horario. Es el
   **primer envío del bot sin que una persona apriete enviar**. Reglas:
   - Sale sólo en **preguntas de publicaciones** que el bot **no supo contestar** (dato útil o sin respuesta), que

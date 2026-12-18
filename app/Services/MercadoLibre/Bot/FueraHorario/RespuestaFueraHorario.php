@@ -13,8 +13,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * Respuesta automática a las preguntas que el bot no supo contestar, fuera del horario de atención
  * (spec 131). Es el primer envío del bot sin que una persona apriete enviar: gasta la única respuesta
- * que admite la pregunta, así que sale sólo si se cumple todo FR-001. Sale sólo con el modo Automático
- * del bot (spec 132); con Sugerencias anota "simulada".
+ * que admite la pregunta, así que sale sólo si se cumple todo FR-001. Apagada, anota "simulada".
  */
 class RespuestaFueraHorario
 {
@@ -99,7 +98,7 @@ class RespuestaFueraHorario
             return;
         }
 
-        if (! $config->automatico()) { // modo Sugerencias: modo prueba (spec 132)
+        if (! $config->fuera_horario_activa) {
             $this->marcar($s, S::FH_SIMULADA);
 
             return;

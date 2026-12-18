@@ -74,9 +74,6 @@ return [
     // Spec 131: respuesta automática a las preguntas que el bot no supo contestar, fuera del horario
     // de atención. Llega apagada (modo prueba); el horario, la espera y el texto se editan en la
     // configuración del bot y esto es sólo el valor por defecto. Horas de Argentina.
-    // Spec 132: tope de seguridad de respuestas que el bot manda solo con el modo Automático.
-    'automatico' => ['tope_por_dia' => 100],
-
     'fuera_horario' => [
         'horario' => [
             1 => [['09:00', '19:00']], 2 => [['09:00', '19:00']], 3 => [['09:00', '19:00']],
