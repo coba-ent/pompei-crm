@@ -7,9 +7,11 @@ use App\Models\Integraciones\MercadoLibreMensaje;
 use App\Models\Integraciones\MercadoLibreRespuestaEnviada;
 use App\Models\Integraciones\MercadoLibreSugerencia;
 use App\Services\MercadoLibre\Bot\InformeSugerencias;
+use App\Services\MercadoLibre\Bot\JuezSugerencias;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /** Spec 126 (T030): medir las sugerencias con mensajes reales. */
@@ -55,9 +57,19 @@ class BotInformeTest extends TestCase
         }
     }
 
-    private function informe(): array
+    private function informe(bool $conJuez = false): array
     {
-        return app(InformeSugerencias::class)->armar(now()->subDay(), now()->addDay());
+        return app(InformeSugerencias::class)->armar(now()->subDay(), now()->addDay(), null, $conJuez ? app(JuezSugerencias::class) : null);
+    }
+
+    /** La IA del juez contesta siempre lo mismo. */
+    private function juez(bool $veredicto, string $clave = 'buena'): void
+    {
+        config(['bot_mensajeria.ia.api_key' => 'clave-de-prueba']);
+        Http::fake(['*' => Http::response([
+            'choices' => [['message' => ['content' => json_encode([$clave => $veredicto, 'motivo' => 'MOTIVO-JUEZ'])]]],
+            'usage' => ['cost' => 0.0001],
+        ])]);
     }
 
     public function test_cada_resultado_y_lo_que_no_cuenta(): void
@@ -80,25 +92,80 @@ class BotInformeTest extends TestCase
 
     public function test_criterio_en_el_borde(): void
     {
+        $this->juez(false);
         $this->varias('sin_cambios', 14);
-        $this->varias('sin_usar', 5);
-        $this->assertSame('faltan envíos', $this->informe()['casos']['factura']['falta']);
+        $this->varias('pendiente', 5); // sin respuesta todavía: no se miden
+        $this->assertSame('faltan casos', $this->informe(true)['casos']['factura']['falta']);
 
         $this->varias('sin_cambios', 1); // 15 de 15
-        $this->assertNull($this->informe()['casos']['factura']['falta']);
+        $this->assertNull($this->informe(true)['casos']['factura']['falta']);
 
-        $this->varias('con_cambios', 1); // 15 de 16 = 93,75 %
-        $this->assertSame('muchas con cambios', $this->informe()['casos']['factura']['falta']);
+        $this->varias('con_cambios', 1); // el juez dice que no era lo mismo: 15 de 16 = 93,75 %
+        $this->assertSame('muchas malas', $this->informe(true)['casos']['factura']['falta']);
 
         $this->varias('sin_cambios', 4); // 19 de 20 = 95 %
-        $this->assertNull($this->informe()['casos']['factura']['falta']);
+        $this->assertNull($this->informe(true)['casos']['factura']['falta']);
 
         $this->varias('descartada', 1);
-        $this->assertSame('1 descartada', $this->informe()['casos']['factura']['falta']);
+        $this->assertSame('1 descartada', $this->informe(true)['casos']['factura']['falta']);
+    }
+
+    public function test_lo_contestado_desde_mercado_libre_cuenta_si_dice_lo_mismo(): void
+    {
+        $this->varias('sin_cambios', 5);
+        $this->varias('sin_usar', 10); // la persona contestó desde ML, no desde el CRM
+
+        $sinJuez = $this->informe()['casos']['factura'];
+        $this->assertSame([5, 0, 10, 'faltan casos'], [$sinJuez['buenas'], $sinJuez['malas'], $sinJuez['sin_juzgar'], $sinJuez['falta']]);
+
+        $this->juez(true);
+        $r = $this->informe(true);
+        $f = $r['casos']['factura'];
+        $this->assertSame([15, 0, 0, 1.0, null], [$f['buenas'], $f['malas'], $f['sin_juzgar'], $f['proporcion'], $f['falta']]);
+        $this->assertEqualsWithDelta(0.001, $r['costo_juez'], 0.00001); // sólo se juzgan las 10 que no salieron tal cual
+        Http::assertSentCount(10);
+    }
+
+    public function test_juzga_si_hacia_falta_una_persona(): void
+    {
+        $this->sugerencia('sin_usar', ['estado' => 'persona', 'modo' => 'persona', 'caso' => 'garantia', 'texto_sugerido' => null, 'motivo' => 'IA: garantia']);
+        $this->sugerencia('pendiente', ['estado' => 'persona', 'modo' => 'persona', 'caso' => null, 'texto_sugerido' => null, 'motivo' => 'queja']);
+
+        $this->assertEquals(['garantia' => ['total' => 1, 'bien' => 0, 'mal' => 0, 'sin_juzgar' => 1], 'queja' => ['total' => 1, 'bien' => 0, 'mal' => 0, 'sin_juzgar' => 1]], $this->informe()['derivadas']);
+
+        $this->juez(true, 'bien');
+        $r = $this->informe(true);
+        $this->assertSame([1, 1], [$r['derivadas']['garantia']['bien'], $r['derivadas']['queja']['bien']]);
+        Http::assertSent(fn ($req) => str_contains($req['messages'][0]['content'], '¿Cuándo llega?') // le pasa los casos simples
+            && ! str_contains($req['messages'][0]['content'], 'Garantía:')                            // y no los de persona
+            && str_contains($req['messages'][1]['content'], 'TEXTO-NEGOCIO-1'));                     // con lo que contestó la persona
+    }
+
+    public function test_si_la_ia_falla_queda_sin_juzgar(): void
+    {
+        config(['bot_mensajeria.ia.api_key' => 'clave-de-prueba']);
+        Http::fake(['*' => Http::response('caído', 500)]);
+        $this->varias('sin_usar', 2);
+
+        $f = $this->informe(true)['casos']['factura'];
+        $this->assertSame([0, 0, 2, null], [$f['buenas'], $f['malas'], $f['sin_juzgar'], $f['proporcion']]);
+    }
+
+    public function test_la_tanda_del_comprador_y_las_respuestas_seguidas_van_juntas_al_juez(): void
+    {
+        $this->juez(true);
+        $s = $this->sugerencia('sin_usar');
+        MercadoLibreMensaje::create(['ml_conversacion_id' => $s->ml_conversacion_id, 'ml_id' => 'previo', 'origen' => 'comprador', 'texto' => 'PRIMERO-DE-LA-TANDA', 'enviado_en' => now()->subMinute()]);
+        MercadoLibreMensaje::create(['ml_conversacion_id' => $s->ml_conversacion_id, 'ml_id' => 'adj', 'origen' => 'negocio', 'texto' => '[Adjunto: ver en Mercado Libre]', 'enviado_en' => now()->addMinutes(2)]);
+
+        $this->informe(true);
+        Http::assertSent(fn ($req) => str_contains($req['messages'][1]['content'], "PRIMERO-DE-LA-TANDA\nTEXTO-COMPRADOR-1")
+            && str_contains($req['messages'][1]['content'], 'TEXTO-NEGOCIO-1 / [Adjunto: ver en Mercado Libre]'));
     }
 
     public function test_sin_detalle_no_muestra_textos_y_con_detalle_si(): void
     {
+        $this->juez(false);
         $this->varias('con_cambios', 1);
 
         Artisan::call('mensajeria:bot-informe');
@@ -106,9 +173,12 @@ class BotInformeTest extends TestCase
 
         Artisan::call('mensajeria:bot-informe', ['--detalle' => true]);
         $salida = Artisan::output();
-        foreach (['TEXTO-COMPRADOR-1', 'TEXTO-BOT', 'TEXTO-NEGOCIO-1'] as $t) {
+        foreach (['TEXTO-COMPRADOR-1', 'TEXTO-BOT', 'TEXTO-NEGOCIO-1', 'MAL: MOTIVO-JUEZ'] as $t) {
             $this->assertStringContainsString($t, $salida);
         }
+
+        Artisan::call('mensajeria:bot-informe', ['--sin-ia' => true]);
+        $this->assertStringContainsString('Sin juez de IA (--sin-ia)', Artisan::output());
     }
 
     public function test_periodo_vacio_fecha_y_caso_invalidos(): void

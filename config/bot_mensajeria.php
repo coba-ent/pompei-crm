@@ -49,8 +49,10 @@ return [
     // Una sugerencia que sigue "generando" después de esto se muestra como error.
     'sugerencia_vencida_segundos' => 120,
 
-    // Cuándo un caso se considera listo para contestarse solo (recomendación del informe).
-    'criterio_automatico' => ['min_enviadas' => 15, 'min_sin_cambios' => 0.95],
+    // Cuándo un caso se considera listo para contestarse solo (recomendación del informe). Desde el
+    // 17/12/2026 cuenta lo que llegó y se contestó por cualquier lado (CRM o Mercado Libre), juzgado
+    // contra lo que dijo la persona: min_medidas respuestas juzgadas, min_buenas de ellas buenas.
+    'criterio_automatico' => ['min_medidas' => 15, 'min_buenas' => 0.95],
 
     // Casos con texto provisorio, sin confirmar por Pompei (estudio §6, preguntas 2 y 4).
     'textos_provisorios' => ['entrega', 'instalacion'],

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Integraciones\MercadoLibreSugerencia;
 use App\Services\MercadoLibre\Bot\InformeSugerencias;
+use App\Services\MercadoLibre\Bot\JuezSugerencias;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Throwable;
@@ -11,6 +12,10 @@ use Throwable;
 /**
  * Spec 126 (US4): cómo vienen las sugerencias del bot y qué casos cumplen el criterio para
  * contestarse solos. Sólo lee la base; sin --detalle no muestra textos ni datos de compradores.
+ *
+ * Desde el 17/12/2026 mide la decisión frente a lo que llegó, contestara la persona desde el CRM o
+ * desde Mercado Libre: la IA compara lo que propuso el bot con lo que se contestó, y juzga si pasárselo
+ * a una persona hacía falta (JuezSugerencias). Con --sin-ia no consulta y eso queda "sin juzgar".
  */
 class BotInforme extends Command
 {
@@ -18,9 +23,10 @@ class BotInforme extends Command
         {--desde= : AAAA-MM-DD (por defecto, hace 30 días)}
         {--hasta= : AAAA-MM-DD (por defecto, hoy)}
         {--caso= : código de un caso del catálogo}
-        {--detalle : lista las descartadas, con cambios y sin usar, con sus textos}';
+        {--detalle : lista lo juzgado (con cambios, sin usar, descartadas, derivadas y preguntas sin respuesta) con sus textos}
+        {--sin-ia : no le pide a la IA que juzgue (lo que no se mandó tal cual queda sin juzgar)}';
 
-    protected $description = 'Bot de ML: mide las sugerencias con mensajes reales, caso por caso';
+    protected $description = 'Bot de ML: mide si lo que decidió el bot estuvo bien, caso por caso';
 
     public function handle(InformeSugerencias $informe): int
     {
@@ -45,7 +51,8 @@ class BotInforme extends Command
             return self::FAILURE;
         }
 
-        $r = $informe->armar($desde->startOfDay()->utc(), $hasta->endOfDay()->utc(), $caso);
+        $juez = ! $this->option('sin-ia') && JuezSugerencias::disponible() ? app(JuezSugerencias::class) : null;
+        $r = $informe->armar($desde->startOfDay()->utc(), $hasta->endOfDay()->utc(), $caso, $juez);
         $nombre = fn (?string $c) => str_ends_with((string) $c, InformeSugerencias::CON_FACTURA)
             ? $casos[substr($c, 0, -strlen(InformeSugerencias::CON_FACTURA))]['nombre'].' (con factura)'
             : $casos[$c]['nombre'] ?? ['queja' => 'Queja seria', 'otro' => 'Otro'][$c] ?? (string) $c;
@@ -58,29 +65,45 @@ class BotInforme extends Command
             return self::SUCCESS;
         }
 
-        $this->table(
-            ['Caso', 'Total', 'Sin cambios', 'Con cambios', 'Descartadas', 'Sin usar', 'Pendientes', '% sin cambios', '¿Listo?'],
-            array_map(fn ($c, $f) => [
-                $nombre($c), $f['total'], $f['sin_cambios'], $f['con_cambios'], $f['descartada'], $f['sin_usar'], $f['pendiente'],
-                $f['proporcion'] === null ? '—' : number_format($f['proporcion'] * 100, 0).' %',
-                $f['falta'] === null ? 'SÍ' : 'no: '.$f['falta'],
-            ], array_keys($r['casos']), $r['casos'])
-        );
+        $pct = fn (?float $p) => $p === null ? '—' : number_format($p * 100, 0).' %';
 
-        $this->line('Para una persona: '.array_sum($r['persona']).($r['persona']
-            ? ' ('.implode(', ', array_map(fn ($c, $n) => $nombre($c)." {$n}", array_keys($r['persona']), $r['persona'])).')' : ''));
-        if ($r['preguntas']) {
-            $this->line('Preguntas de publicaciones sin texto propuesto: '.implode(', ', array_map(fn ($c, $n) => "{$c} {$n}", array_keys($r['preguntas']), $r['preguntas'])).'.');
+        if ($r['casos']) {
+            $this->line('Lo que contestó el bot (se compara con lo que contestó la persona, desde el CRM o desde Mercado Libre):');
+            $this->table(
+                ['Caso', 'Total', 'Buenas', 'Malas', 'Sin juzgar', 'Pendientes', '% buenas', 'Tal cual', 'Con cambios', 'Por otro lado', 'Descartadas', '¿Listo?'],
+                array_map(fn ($c, $f) => [
+                    $nombre($c), $f['total'], $f['buenas'], $f['malas'], $f['sin_juzgar'], $f['pendiente'], $pct($f['proporcion']),
+                    $f['sin_cambios'], $f['con_cambios'], $f['sin_usar'], $f['descartada'],
+                    $f['falta'] === null ? 'SÍ' : 'no: '.$f['falta'],
+                ], array_keys($r['casos']), $r['casos'])
+            );
         }
-        $this->line("Sin acción: {$r['sin_accion']} · Errores: {$r['errores']} · Pedidas a mano: {$r['a_mano']} (no cuentan)"
-            .' · Costo IA: USD '.number_format($r['costo_usd'], 4, ',', ''));
+
+        if ($r['derivadas']) {
+            $this->line('Lo que se le pasó a una persona (¿hacía falta una persona?):');
+            $this->table(
+                ['Caso', 'Total', 'Bien', 'Mal', 'Sin juzgar'],
+                array_map(fn ($c, $f) => [$nombre($c), $f['total'], $f['bien'], $f['mal'], $f['sin_juzgar']], array_keys($r['derivadas']), $r['derivadas'])
+            );
+        }
+
+        if ($r['preguntas']) {
+            $this->line('Preguntas de publicaciones que no supo contestar (no inventó respuesta): '.implode(', ', array_map(fn ($c, $n) => "{$c} {$n}", array_keys($r['preguntas']), $r['preguntas'])).'.');
+        }
+        $this->line("No intervino (regla): {$r['sin_accion']} · Errores: {$r['errores']} · Pedidas a mano: {$r['a_mano']} (no cuentan)"
+            .' · Costo IA del bot: USD '.number_format($r['costo_usd'], 4, ',', '')
+            .($r['juzgado'] ? ' · Costo IA del juez: USD '.number_format($r['costo_juez'], 4, ',', '') : ''));
+
+        if (! $r['juzgado']) {
+            $this->warn('Sin juez de IA ('.($this->option('sin-ia') ? '--sin-ia' : 'falta la clave de la IA').'): lo que no se mandó tal cual quedó sin juzgar.');
+        }
 
         if ($p = $r['posteriores']) {
             $this->line('Facturas aprobadas después del pedido: '.$p['total'].' ('.implode(', ', array_map(fn ($e, $n) => "{$e} {$n}", array_keys(array_slice($p, 1)), array_slice($p, 1))).'). No cuentan para el criterio.');
         }
 
         $k = config('bot_mensajeria.criterio_automatico');
-        $this->line("\"Listo\" = {$k['min_enviadas']} o más enviadas, ".($k['min_sin_cambios'] * 100).' % o más sin cambios y 0 descartadas. Las "sin usar" hay que revisarlas (--detalle).');
+        $this->line("\"Listo\" = {$k['min_medidas']} o más respuestas juzgadas, ".($k['min_buenas'] * 100).' % o más buenas y 0 descartadas.');
 
         $provisorios = array_intersect((array) config('bot_mensajeria.textos_provisorios'), array_keys($r['casos']));
         if ($provisorios) {
@@ -89,11 +112,12 @@ class BotInforme extends Command
 
         if ($this->option('detalle')) {
             foreach ($r['detalle'] as $d) {
+                $veredicto = $d['buena'] === null ? 'sin juzgar' : ($d['buena'] ? 'BIEN' : 'MAL');
                 $this->newLine();
-                $this->line("#{$d['id']} · {$nombre($d['caso'])} · ".str_replace('_', ' ', $d['resultado']));
+                $this->line("#{$d['id']} · ".($d['caso'] ? $nombre($d['caso']) : 'Queja seria').' · '.str_replace('_', ' ', $d['resultado'])." · {$veredicto}: {$d['motivo']}");
                 $this->line('  Comprador: '.$d['comprador']);
-                $this->line('  Sugerido:  '.$d['sugerido']);
-                $this->line('  Enviado:   '.($d['enviado'] ?? '—'));
+                $this->line('  Bot:       '.($d['sugerido'] ?: '—'));
+                $this->line('  Persona:   '.($d['enviado'] ?? '—'));
             }
         }
 

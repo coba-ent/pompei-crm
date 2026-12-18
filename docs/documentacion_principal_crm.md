@@ -3722,8 +3722,22 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     una persona la marca resuelta. Contestar no la cierra. Es un aviso: no emite comprobantes ni modifica
     la venta.
   - **"No corresponde"** descarta la sugerencia y su gestión, y cuenta como error del bot.
-  - **Criterio para pasar un caso a automático (paso 5)**: ≥ 15 enviadas desde la sugerencia, ≥ 95 % sin
-    cambios y 0 descartadas, según `mensajeria:bot-informe`. Lo decide el usuario, caso por caso.
+  - **Criterio para pasar un caso a automático (paso 5)**: ≥ 15 respuestas juzgadas, ≥ 95 % buenas y 0
+    descartadas, según `mensajeria:bot-informe`. Lo decide el usuario, caso por caso.
+  - **Qué mide el informe (cambio del 17/12/2026, pedido del usuario)**: si la decisión del bot frente a lo
+    que llegó estuvo bien, **sin importar por dónde contestó la persona** (CRM o app de Mercado Libre):
+    Pompei suele contestar desde Mercado Libre, y antes eso figuraba "sin usar" y no medía nada. Ahora:
+    - Una sugerencia mandada tal cual es buena; una descartada con "No corresponde" es mala.
+    - Si la persona la cambió o contestó por otro lado, la IA (`JuezSugerencias`) compara lo propuesto con
+      lo que contestó la persona (los mensajes seguidos del negocio, adjuntos incluidos) y la cuenta como
+      buena si dice lo mismo en lo esencial, aunque cambien las palabras o el tono.
+    - Pasárselo a una persona también es una decisión: la IA juzga si hacía falta (no era ninguno de los
+      casos simples, o un dato como "envío entregado" obligaba a que lo vea alguien). Va en un cuadro aparte.
+    - Las preguntas de publicaciones que el bot no supo contestar se listan aparte: no inventar es lo
+      correcto (spec 128).
+    - El juez cuesta centavos por corrida y no guarda nada; con `--sin-ia` (o sin la clave de la IA) lo que
+      no salió tal cual queda "sin juzgar". `--detalle` muestra cada caso juzgado con el veredicto y el
+      motivo. Primera corrida (14–18/12/2026): 3 de 3 respuestas buenas y 2 de 2 derivaciones bien.
   - El cuadro de respuesta admite 350 caracteres en post-venta y 2000 en preguntas (lo que acepta Mercado
     Libre), y guarda lo escrito por conversación: al pasar a otro comprador no se arrastra el texto.
   - Encender el bot exige la clave de la IA en el servidor (`OPENROUTER_API_KEY`). Al apagarlo desaparecen
@@ -3792,6 +3806,25 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     directo en Mercado Libre. Muestra las últimas 5; no incluye las descartadas ni las reemplazadas, y con el bot
     apagado no aparece. Motivo: las primeras preguntas reales se contestaron en Mercado Libre y ya no se podía ver qué
     había encontrado.
+- **Spec 131 — respuesta automática fuera de horario para preguntas (📝 lista para implementar, 18/12/2026)**: pedido
+  del usuario. Cambia la regla de la spec 128 "nunca propone recibimos tu consulta", sólo fuera de horario. Es el
+  **primer envío del bot sin que una persona apriete enviar**. Reglas:
+  - Sale sólo en **preguntas de publicaciones** que el bot **no supo contestar** (dato útil o sin respuesta), que
+    entraron **fuera del horario de atención** y siguen fuera de horario al enviar. Nunca en post-venta ni compras,
+    nunca si el bot encontró la respuesta (sigue siendo sugerencia), nunca ante riesgo o un "gracias".
+  - Espera 10 minutos y sale sólo si la pregunta sigue sin respuesta en Mercado Libre. Una por pregunta, una por
+    comprador y publicación cada 12 h, máximo 30 por día. Si Mercado Libre la rechaza no se reintenta.
+  - Texto (editable): "¡Hola! Gracias por tu consulta. En este momento estamos fuera del horario de atención
+    ({horario}). Volvé a escribirnos en ese horario y un asesor te responde en el momento." `{horario}` se arma con
+    las franjas.
+  - **Horario de atención** propio, en franjas por día (no es el de la Agenda, que es el de los instaladores): por
+    defecto lunes a viernes 9–19 y sábados 9–13. Feriados nacionales (no los puentes) = fuera de horario.
+  - **Llega apagada, en modo prueba**: anota cuándo habría salido. La enciende el usuario desde la configuración del bot.
+  - En la bandeja se ve como "Respuesta automática fuera de horario"; queda registrada sin usuario. Sin toasts ni
+    campanita. El informe del bot muestra enviadas, habrían salido, no hizo falta, fallidas y cuántos compradores
+    volvieron a preguntar en 7 días; no cuentan para pasar un caso a automático.
+  - **Costo aceptado**: esa pregunta ya no la puede contestar una persona; si el comprador no vuelve a preguntar, se
+    pierde. Detalle en `specs/131-respuesta-fuera-horario-ml/`.
 - **Spec 129 — filtros de la bandeja (✅ en producción desde el 16/12/2026)**: pedido del
   usuario. Reglas:
   - **Estado** siempre a la vista: Todas (al entrar), Pendientes con su número y Respondidas. Siempre va primero la
