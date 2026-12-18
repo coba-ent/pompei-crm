@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Integraciones\MercadoLibreBotConfiguracion;
 use App\Models\Integraciones\MercadoLibreSugerencia;
 use App\Services\MercadoLibre\Bot\InformeSugerencias;
 use App\Services\MercadoLibre\Bot\JuezSugerencias;
@@ -59,6 +60,15 @@ class BotInforme extends Command
 
         $this->info('Bot de ML — sugerencias del '.$desde->format('d/m/Y').' al '.$hasta->format('d/m/Y'));
 
+        // Spec 132: corrido completo y con juez, el resultado queda para la confirmación del modo automático.
+        if ($caso === null && $juez !== null) {
+            MercadoLibreBotConfiguracion::actual()->update([
+                'ultimo_informe' => ['desde' => $desde->format('d/m/Y'), 'hasta' => $hasta->format('d/m/Y'), 'casos' => $informe->resumenCriterio($r)],
+                'ultimo_informe_en' => now(),
+            ]);
+            $this->line('Resultado guardado para la pantalla del bot.');
+        }
+
         if ($r['total'] === 0) {
             $this->line('No hay sugerencias en este período.');
 
@@ -103,6 +113,11 @@ class BotInforme extends Command
             $this->line('Fuera de horario: enviadas '.$n('enviada').' · habrían salido '.$n('simulada').' · no hizo falta '.$n('no_hizo_falta')
                 .' · ya en horario '.$n('en_horario').' · por tope '.$n('tope').' · repetidas '.$n('repetida').' · fallidas '.$n('fallida')
                 .' · volvieron a preguntar '.$n('volvieron').' de '.$n('enviada').' (7 días). No cuentan para el criterio.');
+        }
+
+        foreach ($r['automaticas'] as $c => $a) {
+            $this->line('Automáticas '.$nombre($c).': enviadas '.$a['enviada'].' · no hizo falta '.$a['no_hizo_falta'].' · por tope '.$a['tope']
+                .' · fallidas '.$a['fallida'].' · volvieron a escribir '.$a['volvieron'].' de '.$a['enviada'].' (24 h)');
         }
 
         if ($p = $r['posteriores']) {

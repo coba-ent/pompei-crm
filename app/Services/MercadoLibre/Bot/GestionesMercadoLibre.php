@@ -116,7 +116,7 @@ class GestionesMercadoLibre
     }
 
     /** La factura ya salió: el pedido quedó cumplido (spec 127, FR-011). */
-    public function facturaEnviada(MercadoLibreConversacion $conversacion, int $usuarioId): void
+    public function facturaEnviada(MercadoLibreConversacion $conversacion, ?int $usuarioId): void
     {
         $conversacion->gestiones()->abiertas()->where('tipo', 'factura')->update([
             'estado' => MercadoLibreGestion::RESUELTA, 'cerrada_por' => $usuarioId, 'cerrada_en' => now(),

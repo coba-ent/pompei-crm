@@ -36,7 +36,7 @@ class RespuestaFueraHorarioTest extends TestCase
         Cache::flush();
         Carbon::setTestNow(self::MARTES_22);
         $this->prepararPregunta();
-        MercadoLibreBotConfiguracion::actual()->update(['fuera_horario_activa' => true]);
+        MercadoLibreBotConfiguracion::actual()->update(['automatico' => true]);
         Queue::fake();
     }
 
@@ -135,13 +135,15 @@ class RespuestaFueraHorarioTest extends TestCase
 
     // ---- US2 ----
 
-    public function test_si_encontro_la_respuesta_queda_como_sugerencia(): void
+    public function test_si_encontro_la_respuesta_no_sale_el_aviso_sino_la_respuesta(): void
     {
         $this->simular('responde');
         $s = $this->preguntar('¿cuánto mide de ancho?');
 
         $this->assertSame([S::LISTA, null], [$s->estado, $s->fuera_horario]);
-        Queue::assertNothingPushed();
+        Queue::assertNotPushed(EnviarRespuestaFueraHorario::class);
+        // Con el modo Automático la respuesta encontrada sale sola (spec 132).
+        Queue::assertPushed(\App\Jobs\EnviarRespuestaAutomatica::class);
     }
 
     public function test_riesgo_cierre_y_falla_de_la_ia_no_se_programan(): void
@@ -183,7 +185,7 @@ class RespuestaFueraHorarioTest extends TestCase
     public function test_apagada_simula_y_con_el_bot_apagado_no_anota(): void
     {
         $this->simular();
-        MercadoLibreBotConfiguracion::actual()->update(['fuera_horario_activa' => false]);
+        MercadoLibreBotConfiguracion::actual()->update(['automatico' => false]);
         $s = $this->preguntar();
         $this->assertSame(S::FH_SIMULADA, $this->correrTrabajo($s)->fuera_horario);
 

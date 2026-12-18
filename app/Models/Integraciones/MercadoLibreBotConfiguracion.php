@@ -17,12 +17,14 @@ class MercadoLibreBotConfiguracion extends Model
 
     protected $fillable = [
         'instrucciones_tono', 'activo', 'actualizada_por', 'actualizada_en',
-        'fuera_horario_activa', 'horario_atencion', 'fuera_horario_espera_minutos', 'fuera_horario_texto',
+        'automatico', 'ultimo_informe', 'ultimo_informe_en', 'horario_atencion', 'fuera_horario_espera_minutos', 'fuera_horario_texto',
     ];
 
     protected $casts = [
         'activo' => 'boolean',
-        'fuera_horario_activa' => 'boolean',
+        'automatico' => 'boolean',
+        'ultimo_informe' => 'array',
+        'ultimo_informe_en' => 'datetime',
         'horario_atencion' => 'array',
         'fuera_horario_espera_minutos' => 'integer',
         'actualizada_en' => 'datetime',
@@ -57,6 +59,40 @@ class MercadoLibreBotConfiguracion extends Model
     public function esperaFueraHorario(): int
     {
         return (int) ($this->fuera_horario_espera_minutos ?: config('bot_mensajeria.fuera_horario.espera_minutos', 10));
+    }
+
+    public const APAGADO = 'apagado';
+
+    public const SUGERENCIAS = 'sugerencias';
+
+    public const AUTOMATICO = 'automatico';
+
+    public const MODOS = [self::APAGADO, self::SUGERENCIAS, self::AUTOMATICO];
+
+    /** Un solo modo para todo el bot (spec 132). */
+    public function modo(): string
+    {
+        return match (true) {
+            ! $this->activo => self::APAGADO,
+            (bool) $this->automatico => self::AUTOMATICO,
+            default => self::SUGERENCIAS,
+        };
+    }
+
+    /** El bot manda solo lo de la lista (spec 132). Exige los dos: nunca un automático "dormido". */
+    public function automatico(): bool
+    {
+        return $this->modo() === self::AUTOMATICO;
+    }
+
+    public function cambiarModo(string $modo, ?int $usuarioId): void
+    {
+        $this->update([
+            'activo' => $modo !== self::APAGADO,
+            'automatico' => $modo === self::AUTOMATICO,
+            'actualizada_por' => $usuarioId,
+            'actualizada_en' => now(),
+        ]);
     }
 
     public static function actual(): self

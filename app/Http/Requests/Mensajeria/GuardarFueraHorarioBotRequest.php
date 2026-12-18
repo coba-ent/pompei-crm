@@ -30,7 +30,6 @@ class GuardarFueraHorarioBotRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'activa' => ['required', 'boolean'],
             'espera_minutos' => ['required', 'integer', 'min:1', 'max:120'],
             'horario' => ['nullable', 'array'],
             'horario.*' => ['array'],

@@ -816,10 +816,10 @@
             const $hora = $('<span>').addClass('mensajeria-burbuja-hora').text(formatearHora(m.enviado_en));
 
             $contenido.addClass(esNegocio ? 'message-sent' : 'message-received');
-            // Spec 131: la mandó el bot solo, fuera del horario de atención.
+            // Specs 131/132: la mandó el bot solo (modo Automático).
             if (m.automatica) {
                 $contenido.append($('<span>').addClass('mensajeria-burbuja-automatica')
-                    .html('<i class="fas fa-robot me-1"></i>Respuesta automática fuera de horario'));
+                    .html('<i class="fas fa-robot me-1"></i>Respuesta automática del bot'));
             }
             if (texto || !archivos.length) { $contenido.append($('<p>').text(texto)); }
             archivos.forEach((a) => $contenido.append(pintarArchivo(a)));

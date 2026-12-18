@@ -70,10 +70,17 @@ return Application::configure(basePath: dirname(__DIR__))
             ->everyTwoMinutes()
             ->withoutOverlapping(10);
 
-        // spec 127: facturas pedidas por Mercado Libre que se aprobaron después de contestar. Sólo
-        // deja la sugerencia en la bandeja: la envía una persona.
+        // spec 127: facturas pedidas por Mercado Libre que se aprobaron después de contestar. Deja la
+        // sugerencia en la bandeja; con el modo Automático del bot sale sola (spec 132).
         $schedule->command('mensajeria:bot-facturas')
             ->everyFiveMinutes()
+            ->withoutOverlapping();
+
+        // spec 132: el informe del bot (últimos 30 días) guarda su resultado frente al criterio para la
+        // confirmación del modo automático. El juez de IA cuesta centavos por corrida.
+        $schedule->command('mensajeria:bot-informe')
+            ->dailyAt('06:30')
+            ->timezone((string) config('app.display_timezone', 'America/Argentina/Buenos_Aires'))
             ->withoutOverlapping();
 
         // spec 116: la revisión de tipos de publicación ya no tiene schedule propio. La dispara

@@ -87,7 +87,66 @@ class InformeSugerencias
             'juzgado' => $juez !== null,
             'detalle' => $detalle,
             'fuera_horario' => $caso === null || $caso === MercadoLibreSugerencia::PREGUNTA ? $this->fueraHorario($desde, $hasta) : [],
+            'automaticas' => $this->automaticas($desde, $hasta, $caso),
         ];
+    }
+
+    /**
+     * Spec 132 (FR-015): lo que el bot mandó solo con el modo Automático, por caso, y cuántos compradores
+     * volvieron a escribir dentro de las 24 horas.
+     *
+     * @return array<string, array<string, int>>
+     */
+    private function automaticas(CarbonInterface $desde, CarbonInterface $hasta, ?string $caso): array
+    {
+        return MercadoLibreSugerencia::query()
+            ->whereNotNull('automatica')->where('automatica', '!=', MercadoLibreSugerencia::AUTO_PROGRAMADA)
+            ->whereBetween('automatica_en', [$desde, $hasta])
+            ->when($caso, fn ($q) => $q->where('caso', $caso))
+            ->get(['id', 'ml_conversacion_id', 'caso', 'automatica', 'automatica_en'])
+            ->groupBy('caso')
+            ->map(function (Collection $g) {
+                $enviadas = $g->where('automatica', MercadoLibreSugerencia::AUTO_ENVIADA);
+                $volvieron = $enviadas->filter(fn ($s) => MercadoLibreMensaje::where('ml_conversacion_id', $s->ml_conversacion_id)
+                    ->where('origen', 'comprador')
+                    ->where('enviado_en', '>', $s->automatica_en)
+                    ->where('enviado_en', '<=', $s->automatica_en->copy()->addDay())
+                    ->exists())->count();
+
+                return array_merge(array_fill_keys(['enviada', 'no_hizo_falta', 'tope', 'fallida'], 0), $g->countBy('automatica')->all())
+                    + ['volvieron' => $volvieron];
+            })
+            ->sortKeys()->all();
+    }
+
+    /**
+     * Spec 132 (FR-007): el resultado de los casos que salen solos frente al criterio, para la confirmación
+     * del modo automático. Junta las filas "con factura" con su caso y lista también los que no tuvieron datos.
+     *
+     * @param  array<string, mixed>  $informe  lo que devuelve armar()
+     * @return array<string, array{nombre: string, medidas: int, buenas: int, proporcion: ?float, cumple: bool}>
+     */
+    public function resumenCriterio(array $informe): array
+    {
+        $criterio = (array) config('bot_mensajeria.criterio_automatico');
+        $salenSolos = collect((array) config('bot_mensajeria.casos'))->where('modo', 'automatico')->map(fn ($c) => $c['nombre'])->all()
+            + [MercadoLibreSugerencia::PREGUNTA => 'Preguntas de publicaciones'];
+
+        $resumen = [];
+        foreach ($salenSolos as $codigo => $nombre) {
+            $filas = collect($informe['casos'] ?? [])->filter(fn ($f, $fila) => $fila === $codigo || $fila === $codigo.self::CON_FACTURA);
+            $buenas = (int) $filas->sum('buenas');
+            $medidas = (int) $filas->sum('medidas');
+            $proporcion = $medidas > 0 ? $buenas / $medidas : null;
+
+            $resumen[$codigo] = [
+                'nombre' => $nombre, 'medidas' => $medidas, 'buenas' => $buenas, 'proporcion' => $proporcion,
+                'cumple' => $medidas >= (int) $criterio['min_medidas'] && $proporcion >= (float) $criterio['min_buenas']
+                    && (int) $filas->sum('descartada') === 0,
+            ];
+        }
+
+        return $resumen;
     }
 
     /**

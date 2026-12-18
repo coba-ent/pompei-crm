@@ -54,11 +54,23 @@ class MercadoLibreSugerencia extends Model
 
     public const FH_FALLIDA = 'fallida';
 
+    /** Envío automático con el modo Automático (spec 132): programada → enviada | no_hizo_falta | tope | fallida. */
+    public const AUTO_PROGRAMADA = 'programada';
+
+    public const AUTO_ENVIADA = 'enviada';
+
+    public const AUTO_NO_HIZO_FALTA = 'no_hizo_falta';
+
+    public const AUTO_TOPE = 'tope';
+
+    public const AUTO_FALLIDA = 'fallida';
+
     protected $fillable = [
         'ml_conversacion_id', 'ml_mensaje_id', 'origen', 'texto_sugerido', 'adjuntos', 'fuentes', 'estado', 'error_mensaje', 'generada_en',
         'modo', 'caso', 'motivo', 'aviso', 'confianza', 'modelo', 'costo_usd', 'deriva', 'pedida_por',
         'reemplazada_en', 'descartada_en', 'descartada_por',
         'fuera_horario', 'fuera_horario_en', 'fuera_horario_detalle',
+        'automatica', 'automatica_en', 'automatica_detalle',
     ];
 
     protected $casts = [
@@ -66,6 +78,7 @@ class MercadoLibreSugerencia extends Model
         'reemplazada_en' => 'datetime',
         'descartada_en' => 'datetime',
         'fuera_horario_en' => 'datetime',
+        'automatica_en' => 'datetime',
         'confianza' => 'float',
         'costo_usd' => 'float',
         'deriva' => 'boolean',
