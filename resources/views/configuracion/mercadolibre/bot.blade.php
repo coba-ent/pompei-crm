@@ -16,7 +16,8 @@
 
         <div class="alert alert-info small">
             <strong>El bot no envía nada solo:</strong> una persona revisa cada sugerencia en Mensajería y aprieta
-            enviar. Apagarlo no afecta la bandeja ni las gestiones que ya estaban pendientes.
+            enviar. La única excepción es la respuesta fuera de horario de más abajo, y sólo si la encendés. Apagarlo
+            no afecta la bandeja ni las gestiones que ya estaban pendientes.
         </div>
 
         @if ($faltaClave)
@@ -56,6 +57,53 @@
                     No usa costos, proveedores, clientes ni ventas. No promete fechas ni descuentos, y nunca propone un
                     “recibimos tu consulta”: Mercado Libre permite una sola respuesta por pregunta.
                 </p>
+            </div>
+        </div>
+
+        {{-- Spec 131: lo único que el bot manda solo. Las franjas se arman en el script de abajo. --}}
+        <div class="card" id="card-fuera-horario">
+            <div class="card-header">
+                <h6 class="mb-0 fw-bold">Respuesta automática fuera de horario</h6>
+            </div>
+            <div class="card-body">
+                <p class="small mb-2">
+                    Si entra una pregunta fuera del horario de atención y el bot no encontró la respuesta, espera unos
+                    minutos y, si nadie la contestó, le manda al comprador el texto de abajo para que vuelva a preguntar en
+                    horario. Nunca en post-venta, nunca si el bot encontró la respuesta, una sola vez por comprador y
+                    publicación cada 12 horas y hasta {{ config('bot_mensajeria.fuera_horario.tope_por_dia') }} por día.
+                    Los feriados nacionales cuentan como fuera de horario.
+                </p>
+                <div class="alert alert-warning small py-2">
+                    <strong>Ojo:</strong> Mercado Libre admite una sola respuesta por pregunta. Esa pregunta ya no la puede
+                    contestar una persona; si el comprador no vuelve a preguntar, se pierde. Apagada, sólo anota cuándo
+                    habría salido (lo muestra el informe del bot).
+                </div>
+
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" role="switch" id="fh-activa" {{ $fueraHorario['activa'] ? 'checked' : '' }}>
+                    <label class="form-check-label fw-bold" for="fh-activa">Encendida</label>
+                </div>
+
+                <div class="fw-semibold small mb-1">Horario de atención</div>
+                <div id="fh-dias" class="mb-3"></div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold" for="fh-espera">Espera antes de mandarla (minutos)</label>
+                        <input type="text" inputmode="numeric" class="form-control form-control-sm" id="fh-espera" value="{{ $fueraHorario['espera_minutos'] }}" maxlength="3">
+                        <div class="invalid-feedback" data-error="espera_minutos"></div>
+                    </div>
+                </div>
+
+                <label class="form-label small fw-semibold" for="fh-texto">Texto <span class="text-muted fw-normal">({horario} se completa solo con el horario de atención)</span></label>
+                <textarea class="form-control form-control-sm" id="fh-texto" rows="3" maxlength="2000">{{ $fueraHorario['texto'] }}</textarea>
+                <div class="invalid-feedback" data-error="texto"></div>
+                <div class="small text-muted mt-2">Así le llega al comprador:</div>
+                <div class="small border rounded p-2 bg-light" id="fh-vista-previa">{{ $fueraHorario['vista_previa'] }}</div>
+
+                <div class="text-end mt-3">
+                    <button type="button" class="btn btn-primary" id="btn-fh-guardar"><i class="fas fa-save me-1"></i>Guardar</button>
+                </div>
             </div>
         </div>
 
@@ -102,7 +150,9 @@
     window.BotMercadoLibreConfig = {
         rutas: {
             guardar: @json(route('configuracion.mercadolibre.bot.guardar')),
+            fueraHorario: @json(route('configuracion.mercadolibre.bot.fuera-horario')),
         },
+        fueraHorario: @json($fueraHorario),
     };
 </script>
 <script>
@@ -145,4 +195,13 @@
         });
     })();
 </script>
+<style>
+    /* Spec 131: en modo oscuro el texto suelto de la tarjeta hereda el gris oscuro de Bootstrap. */
+    [data-theme-version="dark"] #card-fuera-horario { color: #dfe5ee; }
+    [data-theme-version="dark"] #card-fuera-horario .btn-outline-primary { color: #28ACE3; border-color: #28ACE3; }
+    [data-theme-version="dark"] #card-fuera-horario .btn-outline-primary:hover { background: #28ACE3; color: #0F1237; }
+    [data-theme-version="dark"] #fh-vista-previa { background: #131829 !important; color: #dfe5ee; }
+    [data-theme-version="dark"] #card-fuera-horario .text-muted { color: #adb8c6 !important; }
+</style>
+@vite(['resources/js/configuracion-bot-fuera-horario.js'])
 @endsection

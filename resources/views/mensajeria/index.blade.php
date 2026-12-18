@@ -489,6 +489,8 @@
         padding: 0 0.2rem;
     }
     .mensajeria-burbuja-fila.es-negocio .mensajeria-burbuja-hora { text-align: right; }
+    /* Spec 131: respuesta que mandó el bot solo, fuera de horario. */
+    .mensajeria-burbuja-automatica { display: block; font-size: .7rem; font-weight: 600; opacity: .8; margin-bottom: .25rem; }
 
     .mensajeria-separador-fecha {
         align-self: center;
@@ -729,6 +731,7 @@
     [data-theme-version="dark"] .mensajeria-card .btn-primary { background: #28ACE3; border-color: #28ACE3; color: #0F1237; }
     [data-theme-version="dark"] .mensajeria-input-pill { background: #131829; }
     [data-theme-version="dark"] .mensajeria-separador-fecha { background: #313b55; color: #dfe5ee; }
+    [data-theme-version="dark"] .mensajeria-burbuja-automatica { color: #adb8c6; }
     [data-theme-version="dark"] .mensajeria-buscador .form-control { color: #1c2430; }
     [data-theme-version="dark"] .mensajeria-buscador .input-group-text,
     [data-theme-version="dark"] .mensajeria-buscador .form-control::placeholder { color: #4f5b6b; }

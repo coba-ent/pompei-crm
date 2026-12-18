@@ -37,16 +37,35 @@ class MercadoLibreSugerencia extends Model
     /** Nace cuando la factura pedida se aprueba después de haber contestado (spec 127). */
     public const DE_FACTURA = 'factura_posterior';
 
+    /** Respuesta automática fuera de horario (spec 131): sólo `programada` cambia, y una sola vez. */
+    public const FH_PROGRAMADA = 'programada';
+
+    public const FH_ENVIADA = 'enviada';
+
+    public const FH_SIMULADA = 'simulada';
+
+    public const FH_NO_HIZO_FALTA = 'no_hizo_falta';
+
+    public const FH_EN_HORARIO = 'en_horario';
+
+    public const FH_TOPE = 'tope';
+
+    public const FH_REPETIDA = 'repetida';
+
+    public const FH_FALLIDA = 'fallida';
+
     protected $fillable = [
         'ml_conversacion_id', 'ml_mensaje_id', 'origen', 'texto_sugerido', 'adjuntos', 'fuentes', 'estado', 'error_mensaje', 'generada_en',
         'modo', 'caso', 'motivo', 'aviso', 'confianza', 'modelo', 'costo_usd', 'deriva', 'pedida_por',
         'reemplazada_en', 'descartada_en', 'descartada_por',
+        'fuera_horario', 'fuera_horario_en', 'fuera_horario_detalle',
     ];
 
     protected $casts = [
         'generada_en' => 'datetime',
         'reemplazada_en' => 'datetime',
         'descartada_en' => 'datetime',
+        'fuera_horario_en' => 'datetime',
         'confianza' => 'float',
         'costo_usd' => 'float',
         'deriva' => 'boolean',

@@ -225,4 +225,23 @@ class BotInformeTest extends TestCase
         $this->assertStringContainsString('(con factura)', $salida);
         $this->assertStringContainsString('Facturas aprobadas después del pedido: 2 (descartadas 1, sin enviar 1)', $salida);
     }
+
+    public function test_la_respuesta_fuera_de_horario_va_en_su_linea_y_no_en_el_criterio(): void
+    {
+        $estados = ['enviada', 'enviada', 'simulada', 'no_hizo_falta', 'en_horario', 'tope', 'repetida', 'fallida', 'programada'];
+        foreach ($estados as $estado) {
+            $s = $this->sugerencia('pendiente', ['estado' => 'persona', 'modo' => 'persona', 'caso' => 'pregunta', 'texto_sugerido' => null,
+                'fuera_horario' => $estado, 'fuera_horario_en' => now()]);
+        }
+        // Uno de los que recibió la automática volvió a preguntar al día siguiente.
+        $primera = MercadoLibreSugerencia::where('fuera_horario', 'enviada')->first();
+        MercadoLibreMensaje::create(['ml_conversacion_id' => $primera->ml_conversacion_id, 'ml_id' => 'volvio', 'origen' => 'comprador', 'texto' => 'otra', 'enviado_en' => now()->addDay()]);
+
+        $r = $this->informe();
+        $this->assertEquals(['enviada' => 2, 'simulada' => 1, 'no_hizo_falta' => 1, 'en_horario' => 1, 'tope' => 1, 'repetida' => 1, 'fallida' => 1, 'volvieron' => 1], $r['fuera_horario']);
+        $this->assertSame([], $r['casos']);
+
+        Artisan::call('mensajeria:bot-informe');
+        $this->assertStringContainsString('Fuera de horario: enviadas 2 · habrían salido 1 · no hizo falta 1 · ya en horario 1 · por tope 1 · repetidas 1 · fallidas 1 · volvieron a preguntar 1 de 2 (7 días)', Artisan::output());
+    }
 }

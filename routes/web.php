@@ -833,6 +833,8 @@ Route::middleware('auth')->group(function () {
             // Configuración del bot de sugerencias de IA (spec 033, US1): encendido (spec 119) y tono.
             Route::get('bot', [MercadoLibreBotConfiguracionController::class, 'index'])->name('bot');
             Route::put('bot', [MercadoLibreBotConfiguracionController::class, 'guardar'])->name('bot.guardar');
+            // Spec 131: respuesta automática fuera de horario para las preguntas.
+            Route::put('bot/fuera-horario', [MercadoLibreBotConfiguracionController::class, 'guardarFueraHorario'])->name('bot.fuera-horario');
 
             // Previa del cambio de Lista de Precios configurada (spec 084, US2). Las retenciones
             // en sí viven con Vinculaciones, que es la pantalla donde se resuelven.

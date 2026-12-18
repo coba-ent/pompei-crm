@@ -43,9 +43,11 @@ class EnvioRespuestaMercadoLibre
     /**
      * @param  bool  $adjuntarFactura  manda las facturas de la sugerencia o, si no trae, las de la compra;
      *                                 cuáles son lo decide siempre el servidor (spec 127, FR-004)
+     * @param  ?int  $usuarioId  null = la manda el bot sola (spec 131, fuera de horario)
+     * @param  bool  $automatica  se marca así en la bandeja (spec 131)
      * @return array{ok: bool, status: int, message?: string}
      */
-    public function enviar(MercadoLibreConversacion $conversacion, string $texto, int $usuarioId, ?int $sugerenciaId = null, bool $adjuntarFactura = false): array
+    public function enviar(MercadoLibreConversacion $conversacion, string $texto, ?int $usuarioId, ?int $sugerenciaId = null, bool $adjuntarFactura = false, bool $automatica = false): array
     {
         // El índice único frena el segundo registro, pero para entonces el mensaje ya salió dos veces:
         // el candado se toma antes de hablar con Mercado Libre (FR-012).
@@ -56,14 +58,14 @@ class EnvioRespuestaMercadoLibre
         }
 
         try {
-            return $this->enviarConCandado($conversacion, $texto, $usuarioId, $sugerenciaId, $adjuntarFactura);
+            return $this->enviarConCandado($conversacion, $texto, $usuarioId, $sugerenciaId, $adjuntarFactura, $automatica);
         } finally {
             $candado->release();
         }
     }
 
     /** @return array{ok: bool, status: int, message?: string} */
-    private function enviarConCandado(MercadoLibreConversacion $conversacion, string $texto, int $usuarioId, ?int $sugerenciaId, bool $adjuntarFactura): array
+    private function enviarConCandado(MercadoLibreConversacion $conversacion, string $texto, ?int $usuarioId, ?int $sugerenciaId, bool $adjuntarFactura, bool $automatica): array
     {
         // Mercado Libre sólo documenta esta API para el vendedor: en una compra se contesta desde allá.
         if ($conversacion->esCompra()) {
@@ -123,7 +125,7 @@ class EnvioRespuestaMercadoLibre
         $resultado = $respuestaMl->exito ? 'exito' : 'error';
 
         try {
-            DB::transaction(function () use ($mensaje, $texto, $usuarioId, $resultado, $respuestaMl, $conversacion, $sugerencia, $posterior, $adjuntos) {
+            DB::transaction(function () use ($mensaje, $texto, $usuarioId, $resultado, $respuestaMl, $conversacion, $sugerencia, $posterior, $adjuntos, $automatica) {
                 MercadoLibreRespuestaEnviada::create([
                     'ml_mensaje_id' => $mensaje->id,
                     'texto_enviado' => $texto,
@@ -162,6 +164,7 @@ class EnvioRespuestaMercadoLibre
                         'texto' => $texto.($adjuntos ? RecepcionMensajeMercadoLibre::LEYENDA_ADJUNTO : ''),
                         'adjuntos' => $adjuntos ? array_column($adjuntos, 'archivo') : null,
                         'enviado_en' => $enviadoEn,
+                        'automatica' => $automatica,
                     ]);
 
                     if ($adjuntos) {

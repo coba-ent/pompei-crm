@@ -71,6 +71,21 @@ return [
     ],
 
     // Spec 128: preguntas de publicaciones. La IA redacta con las fuentes y ComprobadorRespuesta revisa.
+    // Spec 131: respuesta automática a las preguntas que el bot no supo contestar, fuera del horario
+    // de atención. Llega apagada (modo prueba); el horario, la espera y el texto se editan en la
+    // configuración del bot y esto es sólo el valor por defecto. Horas de Argentina.
+    'fuera_horario' => [
+        'horario' => [
+            1 => [['09:00', '19:00']], 2 => [['09:00', '19:00']], 3 => [['09:00', '19:00']],
+            4 => [['09:00', '19:00']], 5 => [['09:00', '19:00']], 6 => [['09:00', '13:00']], 7 => [],
+        ],
+        'espera_minutos' => 10,
+        'tope_por_dia' => 30,
+        'ventana_repeticion_horas' => 12,
+        'max_caracteres' => 2000,
+        'texto' => '¡Hola! Gracias por tu consulta. En este momento estamos fuera del horario de atención ({horario}). Volvé a escribirnos en ese horario y un asesor te responde en el momento.',
+    ],
+
     'preguntas' => [
         'modelo' => env('BOT_IA_MODELO_PREGUNTAS', env('BOT_IA_MODELO', 'anthropic/claude-haiku-5.5')),
         'umbral' => 0.7,

@@ -98,6 +98,13 @@ class BotInforme extends Command
             $this->warn('Sin juez de IA ('.($this->option('sin-ia') ? '--sin-ia' : 'falta la clave de la IA').'): lo que no se mandó tal cual quedó sin juzgar.');
         }
 
+        if ($fh = $r['fuera_horario']) {
+            $n = fn (string $estado) => (int) ($fh[$estado] ?? 0);
+            $this->line('Fuera de horario: enviadas '.$n('enviada').' · habrían salido '.$n('simulada').' · no hizo falta '.$n('no_hizo_falta')
+                .' · ya en horario '.$n('en_horario').' · por tope '.$n('tope').' · repetidas '.$n('repetida').' · fallidas '.$n('fallida')
+                .' · volvieron a preguntar '.$n('volvieron').' de '.$n('enviada').' (7 días). No cuentan para el criterio.');
+        }
+
         if ($p = $r['posteriores']) {
             $this->line('Facturas aprobadas después del pedido: '.$p['total'].' ('.implode(', ', array_map(fn ($e, $n) => "{$e} {$n}", array_keys(array_slice($p, 1)), array_slice($p, 1))).'). No cuentan para el criterio.');
         }

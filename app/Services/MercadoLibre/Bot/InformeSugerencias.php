@@ -86,7 +86,35 @@ class InformeSugerencias
             'costo_juez' => $juez?->costo() ?? 0.0,
             'juzgado' => $juez !== null,
             'detalle' => $detalle,
+            'fuera_horario' => $caso === null || $caso === MercadoLibreSugerencia::PREGUNTA ? $this->fueraHorario($desde, $hasta) : [],
         ];
+    }
+
+    /**
+     * Spec 131 (FR-012): qué pasó con la respuesta automática fuera de horario. No entra en los cuadros
+     * ni en el criterio: es un texto fijo, no una decisión del bot.
+     *
+     * @return array<string, int>
+     */
+    private function fueraHorario(CarbonInterface $desde, CarbonInterface $hasta): array
+    {
+        $resueltas = MercadoLibreSugerencia::query()
+            ->whereNotNull('fuera_horario')->where('fuera_horario', '!=', MercadoLibreSugerencia::FH_PROGRAMADA)
+            ->whereBetween('fuera_horario_en', [$desde, $hasta])
+            ->get(['id', 'ml_conversacion_id', 'fuera_horario', 'fuera_horario_en']);
+
+        if ($resueltas->isEmpty()) {
+            return [];
+        }
+
+        $enviadas = $resueltas->where('fuera_horario', MercadoLibreSugerencia::FH_ENVIADA);
+        $volvieron = $enviadas->filter(fn ($s) => MercadoLibreMensaje::where('ml_conversacion_id', $s->ml_conversacion_id)
+            ->where('origen', 'comprador')
+            ->where('enviado_en', '>', $s->fuera_horario_en)
+            ->where('enviado_en', '<=', $s->fuera_horario_en->copy()->addDays(7))
+            ->exists())->count();
+
+        return $resueltas->countBy('fuera_horario')->all() + ['volvieron' => $volvieron];
     }
 
     public function resultado(MercadoLibreSugerencia $s): string

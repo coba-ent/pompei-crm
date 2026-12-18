@@ -3806,7 +3806,7 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     directo en Mercado Libre. Muestra las últimas 5; no incluye las descartadas ni las reemplazadas, y con el bot
     apagado no aparece. Motivo: las primeras preguntas reales se contestaron en Mercado Libre y ya no se podía ver qué
     había encontrado.
-- **Spec 131 — respuesta automática fuera de horario para preguntas (📝 lista para implementar, 18/12/2026)**: pedido
+- **Spec 131 — respuesta automática fuera de horario para preguntas (✅ implementada 18/12/2026, sin deployar; llega apagada)**: pedido
   del usuario. Cambia la regla de la spec 128 "nunca propone recibimos tu consulta", sólo fuera de horario. Es el
   **primer envío del bot sin que una persona apriete enviar**. Reglas:
   - Sale sólo en **preguntas de publicaciones** que el bot **no supo contestar** (dato útil o sin respuesta), que
@@ -3825,6 +3825,13 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     volvieron a preguntar en 7 días; no cuentan para pasar un caso a automático.
   - **Costo aceptado**: esa pregunta ya no la puede contestar una persona; si el comprador no vuelve a preguntar, se
     pierde. Detalle en `specs/131-respuesta-fuera-horario-ml/`.
+  - Implementación: el estado de cada pregunta queda en la sugerencia (`programada` → `enviada`/`simulada`/
+    `no_hizo_falta`/`en_horario`/`tope`/`repetida`/`fallida`). Se arma en la cola con la demora configurada y, al
+    salir, revisa todo de nuevo (sigue sin respuesta en la bandeja y en Mercado Libre, sigue fuera de horario, tope y
+    regla de 12 h). Los feriados se leen de la misma fuente que la Agenda (ArgentinaDatos), ahora compartida; si la
+    fuente no responde, el día cuenta como normal. La configuración no acepta teléfonos, mails ni links en el texto.
+    Línea nueva en `mensajeria:bot-informe`: "Fuera de horario: enviadas · habrían salido · no hizo falta · ya en
+    horario · por tope · repetidas · fallidas · volvieron a preguntar N de N (7 días)".
 - **Spec 129 — filtros de la bandeja (✅ en producción desde el 16/12/2026)**: pedido del
   usuario. Reglas:
   - **Estado** siempre a la vista: Todas (al entrar), Pendientes con su número y Respondidas. Siempre va primero la

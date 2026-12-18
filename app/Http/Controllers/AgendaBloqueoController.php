@@ -4,13 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\AgendaBloqueo;
 use App\Models\Planificacion;
+use App\Services\FeriadosNacionales;
 use App\Services\Planificaciones\DisponibilidadAgenda;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -20,8 +19,6 @@ use Illuminate\Validation\ValidationException;
  */
 class AgendaBloqueoController extends Controller
 {
-    private const FUENTE_FERIADOS = 'https://api.argentinadatos.com/v1/feriados/';
-
     public function eventos(Request $request): JsonResponse
     {
         $desde = substr((string) $request->input('start', now()->startOfMonth()->toDateString()), 0, 10);
@@ -113,20 +110,8 @@ class AgendaBloqueoController extends Controller
         $anio = (int) $request->validate(['anio' => 'required|integer|min:2020|max:2100'])['anio'];
 
         try {
-            $lista = Cache::remember('feriados_ar_'.$anio, now()->addDay(), function () use ($anio) {
-                $resp = Http::timeout(10)->connectTimeout(5)->acceptJson()->get(self::FUENTE_FERIADOS.$anio);
-                if (! $resp->successful() || ! is_array($resp->json())) {
-                    throw new \RuntimeException('respuesta inválida');
-                }
-
-                return collect($resp->json())
-                    ->filter(fn ($f) => is_array($f) && ! empty($f['fecha']) && ! empty($f['nombre']))
-                    ->map(fn ($f) => ['fecha' => substr((string) $f['fecha'], 0, 10), 'nombre' => (string) $f['nombre'], 'tipo' => (string) ($f['tipo'] ?? '')])
-                    ->values()->all();
-            });
-        } catch (\Throwable $e) {
-            Cache::forget('feriados_ar_'.$anio);
-
+            $lista = app(FeriadosNacionales::class)->delAnio($anio);
+        } catch (\RuntimeException) {
             return response()->json(['ok' => false, 'mensaje' => 'No se pudo obtener la lista de feriados. Probá más tarde o cargalos a mano con "Bloquear días".'], 502);
         }
 

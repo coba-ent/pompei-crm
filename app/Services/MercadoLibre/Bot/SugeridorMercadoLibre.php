@@ -5,6 +5,7 @@ namespace App\Services\MercadoLibre\Bot;
 use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreGestion;
 use App\Models\Integraciones\MercadoLibreSugerencia;
+use App\Services\MercadoLibre\Bot\FueraHorario\RespuestaFueraHorario;
 use App\Services\MercadoLibre\Bot\Preguntas\ResultadoPregunta;
 use App\Services\MercadoLibre\Bot\Preguntas\SugeridorPreguntas;
 use Illuminate\Support\Facades\DB;
@@ -206,7 +207,7 @@ class SugeridorMercadoLibre
             return $sugerencia;
         }
 
-        return DB::transaction(function () use ($conversacion, $sugerencia, $r, $ids, $comunes) {
+        $guardada = DB::transaction(function () use ($conversacion, $sugerencia, $r, $ids, $comunes) {
             $this->reemplazarAnteriores($sugerencia, $ids);
             $responde = $r->resultado === ResultadoPregunta::RESPONDE;
             $sugerencia->update([
@@ -218,6 +219,16 @@ class SugeridorMercadoLibre
 
             return $sugerencia;
         });
+
+        // Spec 131: si no supo contestar y es fuera de horario, queda programada la respuesta automática.
+        // Una falla acá no puede tocar la sugerencia ya guardada (FR-008).
+        try {
+            app(RespuestaFueraHorario::class)->programar($guardada);
+        } catch (Throwable $e) {
+            Log::warning('[bot-ml] no se pudo programar la respuesta fuera de horario', ['sugerencia' => $guardada->id, 'error' => class_basename($e)]);
+        }
+
+        return $guardada;
     }
 
     /** @return array{0: string, 1: ?string, 2: ?string} estado, texto y aviso */

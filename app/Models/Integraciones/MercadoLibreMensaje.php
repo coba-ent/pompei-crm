@@ -16,11 +16,12 @@ class MercadoLibreMensaje extends Model
     protected $table = 'ml_mensajes';
 
     protected $fillable = [
-        'ml_conversacion_id', 'ml_id', 'origen', 'texto', 'adjuntos', 'enviado_en',
+        'ml_conversacion_id', 'ml_id', 'origen', 'texto', 'adjuntos', 'enviado_en', 'automatica',
     ];
 
     protected $casts = [
         'enviado_en' => 'datetime',
+        'automatica' => 'boolean', // la mandó el bot fuera de horario (spec 131)
         'adjuntos' => 'array', // [{id, nombre, tipo, tamano, peligroso}] (spec 127); el archivo está en ML
     ];
 
