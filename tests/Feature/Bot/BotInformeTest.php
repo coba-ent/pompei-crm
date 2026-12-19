@@ -244,4 +244,56 @@ class BotInformeTest extends TestCase
         Artisan::call('mensajeria:bot-informe');
         $this->assertStringContainsString('Fuera de horario: enviadas 2 · habrían salido 1 · no hizo falta 1 · ya en horario 1 · por tope 1 · repetidas 1 · fallidas 1 · volvieron a preguntar 1 de 2 (7 días)', Artisan::output());
     }
+
+    // ---- Spec 133 ----
+
+    public function test_las_preguntas_automaticas_van_en_su_linea_con_los_que_volvieron_a_escribir(): void
+    {
+        foreach (['enviada', 'enviada', 'no_hizo_falta', 'tope', 'fallida', 'programada'] as $estado) {
+            $this->sugerencia('sin_cambios', ['caso' => 'pregunta', 'modo' => 'sugerencia', 'automatica' => $estado, 'automatica_en' => now()]);
+        }
+        $primera = MercadoLibreSugerencia::where('automatica', 'enviada')->first();
+        MercadoLibreMensaje::create(['ml_conversacion_id' => $primera->ml_conversacion_id, 'ml_id' => 'volvio', 'origen' => 'comprador', 'texto' => 'otra', 'enviado_en' => now()->addHours(3)]);
+
+        $r = $this->informe();
+        $this->assertSame(['enviada' => 2, 'no_hizo_falta' => 1, 'tope' => 1, 'fallida' => 1, 'volvieron' => 1], $r['automaticas']);
+
+        Artisan::call('mensajeria:bot-informe', ['--sin-ia' => true]);
+        $this->assertStringContainsString('Preguntas automáticas: enviadas 2 · no hizo falta 1 · por tope 1 · fallidas 1 · volvieron a escribir 1 de 2 (24 h)', Artisan::output());
+    }
+
+    public function test_sin_preguntas_automaticas_no_hay_linea(): void
+    {
+        $this->varias('sin_cambios', 1);
+
+        $this->assertSame([], $this->informe()['automaticas']);
+        Artisan::call('mensajeria:bot-informe', ['--sin-ia' => true]);
+        $this->assertStringNotContainsString('Preguntas automáticas', Artisan::output());
+    }
+
+    public function test_corrido_completo_con_juez_guarda_el_resultado_de_las_preguntas(): void
+    {
+        for ($i = 0; $i < 15; $i++) {
+            $this->sugerencia('sin_cambios', ['caso' => 'pregunta', 'modo' => 'sugerencia']);
+        }
+        $this->juez(true);
+
+        Artisan::call('mensajeria:bot-informe');
+
+        $this->assertStringContainsString('Resultado guardado para la pantalla del bot.', Artisan::output());
+        $c = \App\Models\Integraciones\MercadoLibreBotConfiguracion::actual();
+        $this->assertNotNull($c->ultimo_informe_en);
+        $this->assertEquals(['medidas' => 15, 'buenas' => 15, 'proporcion' => 1, 'cumple' => true], $c->ultimo_informe['pregunta']);
+    }
+
+    public function test_sin_juez_o_con_un_caso_no_guarda(): void
+    {
+        $this->varias('sin_cambios', 2);
+
+        Artisan::call('mensajeria:bot-informe', ['--sin-ia' => true]);
+        $this->juez(true);
+        Artisan::call('mensajeria:bot-informe', ['--caso' => 'factura']);
+
+        $this->assertNull(\App\Models\Integraciones\MercadoLibreBotConfiguracion::actual()->ultimo_informe_en);
+    }
 }

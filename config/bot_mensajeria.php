@@ -89,6 +89,8 @@ return [
     'preguntas' => [
         'modelo' => env('BOT_IA_MODELO_PREGUNTAS', env('BOT_IA_MODELO', 'anthropic/claude-haiku-5.5')),
         'umbral' => 0.7,
+        // Spec 133: con el interruptor de preguntas automáticas, tope de seguridad de respuestas por día.
+        'automaticas' => ['tope_por_dia' => 100],
         'max_caracteres' => 500, // con saludo y cierre; Mercado Libre acepta 2000
         'saludo' => 'Hola, ¿cómo estás? ',
         'cierre' => ' ¡Saludos!',

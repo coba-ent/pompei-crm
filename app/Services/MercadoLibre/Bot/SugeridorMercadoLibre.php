@@ -5,6 +5,7 @@ namespace App\Services\MercadoLibre\Bot;
 use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreGestion;
 use App\Models\Integraciones\MercadoLibreSugerencia;
+use App\Services\MercadoLibre\Bot\Automatico\RespuestaAutomaticaPreguntas;
 use App\Services\MercadoLibre\Bot\FueraHorario\RespuestaFueraHorario;
 use App\Services\MercadoLibre\Bot\Preguntas\ResultadoPregunta;
 use App\Services\MercadoLibre\Bot\Preguntas\SugeridorPreguntas;
@@ -14,7 +15,8 @@ use Throwable;
 
 /**
  * Decide la última tanda de una conversación y guarda el resultado como sugerencia (spec 126).
- * NUNCA envía nada: el envío es siempre de una persona, por EnvioRespuestaMercadoLibre.
+ * No envía nada por sí mismo: el envío es de una persona, por EnvioRespuestaMercadoLibre, salvo las
+ * respuestas automáticas programadas (specs 131 y 133), que pasan por el mismo circuito.
  */
 class SugeridorMercadoLibre
 {
@@ -226,6 +228,14 @@ class SugeridorMercadoLibre
             app(RespuestaFueraHorario::class)->programar($guardada);
         } catch (Throwable $e) {
             Log::warning('[bot-ml] no se pudo programar la respuesta fuera de horario', ['sugerencia' => $guardada->id, 'error' => class_basename($e)]);
+        }
+
+        // Spec 133: con el interruptor de preguntas automáticas, la respuesta encontrada sale sola. Una
+        // falla acá tampoco toca la sugerencia.
+        try {
+            app(RespuestaAutomaticaPreguntas::class)->programar($guardada);
+        } catch (Throwable $e) {
+            Log::warning('[bot-ml] no se pudo programar la respuesta automática', ['sugerencia' => $guardada->id, 'error' => class_basename($e)]);
         }
 
         return $guardada;

@@ -835,6 +835,8 @@ Route::middleware('auth')->group(function () {
             Route::put('bot', [MercadoLibreBotConfiguracionController::class, 'guardar'])->name('bot.guardar');
             // Spec 131: respuesta automática fuera de horario para las preguntas.
             Route::put('bot/fuera-horario', [MercadoLibreBotConfiguracionController::class, 'guardarFueraHorario'])->name('bot.fuera-horario');
+            // Spec 133: el bot responde solo las preguntas cuya respuesta encontró.
+            Route::put('bot/preguntas-automaticas', [MercadoLibreBotConfiguracionController::class, 'guardarPreguntasAutomaticas'])->name('bot.preguntas-automaticas');
 
             // Previa del cambio de Lista de Precios configurada (spec 084, US2). Las retenciones
             // en sí viven con Vinculaciones, que es la pantalla donde se resuelven.

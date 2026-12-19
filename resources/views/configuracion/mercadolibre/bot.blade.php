@@ -16,8 +16,9 @@
 
         <div class="alert alert-info small">
             <strong>El bot no envía nada solo:</strong> una persona revisa cada sugerencia en Mensajería y aprieta
-            enviar. La única excepción es la respuesta fuera de horario de más abajo, y sólo si la encendés. Apagarlo
-            no afecta la bandeja ni las gestiones que ya estaban pendientes.
+            enviar. Hay dos excepciones, cada una con su interruptor y sólo si la prendés: las preguntas con respuesta
+            encontrada y la respuesta fuera de horario, las dos más abajo. Apagar el bot apaga todo, y no afecta la
+            bandeja ni las gestiones que ya estaban pendientes.
         </div>
 
         @if ($faltaClave)
@@ -43,7 +44,7 @@
             </div>
         </div>
 
-        <div class="card">
+        <div class="card" id="card-preguntas">
             <div class="card-header">
                 <h6 class="mb-0 fw-bold">Preguntas en las publicaciones</h6>
             </div>
@@ -53,10 +54,71 @@
                     ahí. Si la encuentra, propone un texto y muestra de dónde salió cada dato; si no, lo dice y se contesta
                     a mano.
                 </p>
-                <p class="mb-0">
+                <p class="mb-3">
                     No usa costos, proveedores, clientes ni ventas. No promete fechas ni descuentos, y nunca propone un
                     “recibimos tu consulta”: Mercado Libre permite una sola respuesta por pregunta.
                 </p>
+
+                {{-- Spec 133: con esto prendido, la respuesta encontrada sale sola; lo que no sabe sigue para una persona. --}}
+                <div class="border rounded p-3 preguntas-auto-caja">
+                    <div class="form-check form-switch mb-1">
+                        <input class="form-check-input" type="checkbox" role="switch" id="preguntas-automaticas" {{ $preguntasAuto['activa'] ? 'checked' : '' }}>
+                        <label class="form-check-label fw-bold" for="preguntas-automaticas">Responder solas las preguntas</label>
+                    </div>
+                    <div class="text-muted">
+                        Cuando el bot encuentra la respuesta, la manda sola apenas la tiene, a cualquier hora, sin que nadie
+                        apriete enviar. Si no la encuentra, queda para una persona como siempre. Hasta {{ config('bot_mensajeria.preguntas.automaticas.tope_por_dia') }} por día.
+                    </div>
+                    <div class="text-muted mt-1" id="preguntas-automaticas-cambiado">{{ $preguntasAuto['cambiado'] }}</div>
+                    <div class="alert alert-warning py-2 mt-2 mb-0 {{ $preguntasAuto['activa'] && ! $configuracion->activo ? '' : 'd-none' }}" id="preguntas-automaticas-aviso">
+                        El bot está apagado: no va a salir nada hasta encenderlo.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="modal-preguntas-automaticas" tabindex="-1" aria-labelledby="modal-preguntas-automaticas-titulo" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="modal-preguntas-automaticas-titulo"><i class="fas fa-robot me-1"></i>Responder solas las preguntas</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body small">
+                        <p class="mb-2">
+                            Desde ahora, cada pregunta nueva en la que el bot encuentre la respuesta se va a contestar sola,
+                            apenas esté lista y a cualquier hora. Las que no sepa siguen quedando para una persona.
+                        </p>
+                        <p class="mb-3">
+                            <strong>Ojo:</strong> Mercado Libre admite una sola respuesta por pregunta y no se puede borrar.
+                            Las preguntas que ya estaban en la bandeja no salen solas.
+                        </p>
+                        @php
+                            $informe = $preguntasAuto['informe'];
+                            $criterio = $preguntasAuto['criterio'];
+                        @endphp
+                        @if (! $informe)
+                            <div class="alert alert-warning py-2 mb-0">
+                                Todavía no hay un informe guardado del bot: no se puede saber cómo vienen las respuestas. Se puede prender igual.
+                            </div>
+                        @else
+                            <div class="fw-semibold mb-1">Último informe del bot ({{ $informe['guardado'] }}, del {{ $informe['desde'] }} al {{ $informe['hasta'] }}):</div>
+                            <p class="mb-2">
+                                {{ $informe['medidas'] }} {{ $informe['medidas'] === 1 ? 'decisión medida' : 'decisiones medidas' }}
+                                en preguntas, {{ $informe['medidas'] ? number_format($informe['proporcion'] * 100, 0) . ' % buenas' : 'sin proporción' }}.
+                            </p>
+                            @if ($informe['cumple'])
+                                <div class="alert alert-success py-2 mb-0">Llega al criterio ({{ $criterio['min_medidas'] }} decisiones medidas y {{ (int) round($criterio['min_proporcion'] * 100) }} % buenas).</div>
+                            @else
+                                <div class="alert alert-warning py-2 mb-0">No llega al criterio ({{ $criterio['min_medidas'] }} decisiones medidas y {{ (int) round($criterio['min_proporcion'] * 100) }} % buenas). Se puede prender igual.</div>
+                            @endif
+                        @endif
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="button" class="btn btn-primary" id="btn-confirmar-preguntas-automaticas"><i class="fas fa-robot me-1"></i>Prender</button>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -151,6 +213,7 @@
         rutas: {
             guardar: @json(route('configuracion.mercadolibre.bot.guardar')),
             fueraHorario: @json(route('configuracion.mercadolibre.bot.fuera-horario')),
+            preguntasAutomaticas: @json(route('configuracion.mercadolibre.bot.preguntas-automaticas')),
         },
         fueraHorario: @json($fueraHorario),
     };
@@ -193,6 +256,46 @@
                 $boton.prop('disabled', false);
             });
         });
+
+        // Spec 133: el interruptor se guarda al tocarlo; prenderlo pide confirmación en el modal.
+        const $auto = $('#preguntas-automaticas');
+        const modalAuto = document.getElementById('modal-preguntas-automaticas');
+        let autoActiva = $auto.is(':checked');
+
+        function guardarAuto(activa) {
+            $auto.prop('disabled', true);
+            $.ajax({
+                url: window.BotMercadoLibreConfig.rutas.preguntasAutomaticas,
+                method: 'PUT',
+                data: { activa: activa ? 1 : 0 },
+            }).done(function (resp) {
+                autoActiva = !!resp.activa;
+                $('#preguntas-automaticas-cambiado').text(resp.cambiado || '');
+                $('#preguntas-automaticas-aviso').toggleClass('d-none', !resp.aviso);
+                toast('success', resp.mensaje || 'Guardado.');
+                if (resp.aviso) { toast('warning', resp.aviso); }
+            }).fail(function (xhr) {
+                toast('error', (xhr.responseJSON && xhr.responseJSON.message) || 'No se pudo guardar.');
+            }).always(function () {
+                $auto.prop('checked', autoActiva).prop('disabled', false);
+            });
+        }
+
+        $auto.on('change', function () {
+            const quiere = $auto.is(':checked');
+            if (quiere === autoActiva) { return; }
+            if (quiere) {
+                $auto.prop('checked', false); // se prende recién al confirmar
+                window.bootstrap.Modal.getOrCreateInstance(modalAuto).show();
+                return;
+            }
+            guardarAuto(false);
+        });
+
+        $('#btn-confirmar-preguntas-automaticas').on('click', function () {
+            window.bootstrap.Modal.getOrCreateInstance(modalAuto).hide();
+            guardarAuto(true);
+        });
     })();
 </script>
 <style>
@@ -202,6 +305,10 @@
     [data-theme-version="dark"] #card-fuera-horario .btn-outline-primary:hover { background: #28ACE3; color: #0F1237; }
     [data-theme-version="dark"] #fh-vista-previa { background: #131829 !important; color: #dfe5ee; }
     [data-theme-version="dark"] #card-fuera-horario .text-muted { color: #adb8c6 !important; }
+    /* Spec 133: interruptor de preguntas automáticas. */
+    #card-preguntas .preguntas-auto-caja { background: rgba(40, 172, 227, .06); border-color: rgba(40, 172, 227, .4) !important; }
+    [data-theme-version="dark"] #card-preguntas, [data-theme-version="dark"] #modal-preguntas-automaticas .modal-body { color: #dfe5ee; }
+    [data-theme-version="dark"] #card-preguntas .text-muted, [data-theme-version="dark"] #modal-preguntas-automaticas .text-muted { color: #adb8c6 !important; }
 </style>
 @vite(['resources/js/configuracion-bot-fuera-horario.js'])
 @endsection

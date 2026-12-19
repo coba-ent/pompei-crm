@@ -18,11 +18,16 @@ class MercadoLibreBotConfiguracion extends Model
     protected $fillable = [
         'instrucciones_tono', 'activo', 'actualizada_por', 'actualizada_en',
         'fuera_horario_activa', 'horario_atencion', 'fuera_horario_espera_minutos', 'fuera_horario_texto',
+        'preguntas_automaticas', 'preguntas_automaticas_por', 'preguntas_automaticas_en', 'ultimo_informe', 'ultimo_informe_en',
     ];
 
     protected $casts = [
         'activo' => 'boolean',
         'fuera_horario_activa' => 'boolean',
+        'preguntas_automaticas' => 'boolean',
+        'preguntas_automaticas_en' => 'datetime',
+        'ultimo_informe' => 'array',
+        'ultimo_informe_en' => 'datetime',
         'horario_atencion' => 'array',
         'fuera_horario_espera_minutos' => 'integer',
         'actualizada_en' => 'datetime',
@@ -57,6 +62,27 @@ class MercadoLibreBotConfiguracion extends Model
     public function esperaFueraHorario(): int
     {
         return (int) ($this->fuera_horario_espera_minutos ?: config('bot_mensajeria.fuera_horario.espera_minutos', 10));
+    }
+
+    public function preguntasAutomaticasPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'preguntas_automaticas_por');
+    }
+
+    /** Spec 133: el bot responde solo las preguntas que sabe. Exige los dos: nunca un interruptor "dormido". */
+    public function preguntasAutomaticas(): bool
+    {
+        return (bool) $this->activo && (bool) $this->preguntas_automaticas;
+    }
+
+    /** Quién y cuándo quedan propios: otros guardados de la pantalla no los pisan (research D1). */
+    public function cambiarPreguntasAutomaticas(bool $activa, ?int $usuarioId): void
+    {
+        $this->update([
+            'preguntas_automaticas' => $activa,
+            'preguntas_automaticas_por' => $usuarioId,
+            'preguntas_automaticas_en' => now(),
+        ]);
     }
 
     public static function actual(): self

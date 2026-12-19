@@ -3806,7 +3806,30 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     directo en Mercado Libre. Muestra las últimas 5; no incluye las descartadas ni las reemplazadas, y con el bot
     apagado no aparece. Motivo: las primeras preguntas reales se contestaron en Mercado Libre y ya no se podía ver qué
     había encontrado.
-- **Spec 131 — respuesta automática fuera de horario para preguntas (✅ implementada 18/12/2026, sin deployar; llega apagada)**: pedido
+- **Spec 133 — respuesta automática de preguntas (✅ en producción desde 18/12/2026, llega apagada)**: pedido de Pompei: ir
+  por partes, **un interruptor por área**. (La spec 132, un modo único para todo el bot, se descartó el mismo día
+  sin llegar a producción.) Reglas:
+  - Interruptor propio **"Responder solas las preguntas"** en la tarjeta de preguntas de la configuración del bot,
+    independiente del encendido y del de fuera de horario (131). Llega apagado. Sólo administradores; queda quién
+    y cuándo lo cambió.
+  - Prendido (y con el bot encendido), toda pregunta de publicación en la que el bot **encontró la respuesta** sale
+    sola, apenas está lista, a cualquier hora. Si no la encontró, queda para una persona como hoy (y fuera de
+    horario sale el aviso de la 131, si su interruptor está prendido). Nunca los dos en la misma pregunta.
+  - Antes de mandar vuelve a comprobar: interruptor y bot prendidos, sugerencia vigente y no pedida a mano, nacida
+    después de prender el interruptor, conversación no resuelta, tope de 100 por día, y que Mercado Libre informe la
+    pregunta sin responder. Si algo falla, queda como sugerencia con el motivo anotado; sin reintentos.
+    Además (agregado al implementar) no sale si después de la pregunta contestó alguien o el comprador volvió a
+    escribir. El tope de 100 cuenta sólo estas respuestas, no los avisos de la 131 (que tienen su propio tope).
+  - Prenderlo pide confirmación en un modal con el último resultado del informe para las preguntas frente al
+    criterio (≥ 15 medidas, ≥ 95 % buenas): si no cumple, advierte pero deja prenderlo. Apagarlo no pide nada.
+  - En la bandeja, todo lo que mandó el bot solo dice "Respuesta automática del bot" (también el aviso de la 131).
+    Sin campanita ni toasts.
+  - Informe del bot: línea "Preguntas automáticas" con enviadas, no hizo falta, por tope, fallidas y cuántos
+    compradores volvieron a escribir en 24 h. El informe completo corre solo a las 6:30 y guarda el resultado
+    para la confirmación.
+  - La post-venta no cambia: sigue sugiriendo; tendrá su propia spec. Detalle en
+    `specs/133-respuesta-automatica-preguntas-ml/`.
+- **Spec 131 — respuesta automática fuera de horario para preguntas (✅ en producción desde el 18/12/2026, apagada)**: pedido
   del usuario. Cambia la regla de la spec 128 "nunca propone recibimos tu consulta", sólo fuera de horario. Es el
   **primer envío del bot sin que una persona apriete enviar**. Reglas:
   - Sale sólo en **preguntas de publicaciones** que el bot **no supo contestar** (dato útil o sin respuesta), que

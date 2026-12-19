@@ -78,4 +78,85 @@ class MercadoLibreBotConfiguracionTest extends TestCase
 
         $this->guardar(1)->assertForbidden();
     }
+
+    // ---- Spec 133: interruptor de preguntas automáticas ----
+
+    private function guardarAuto(mixed $activa)
+    {
+        return $this->putJson(route('configuracion.mercadolibre.bot.preguntas-automaticas'), $activa === null ? [] : ['activa' => $activa]);
+    }
+
+    public function test_preguntas_automaticas_arrancan_apagadas_y_la_pantalla_muestra_el_interruptor_y_la_advertencia_sin_informe(): void
+    {
+        $this->autenticarAdmin();
+
+        $configuracion = MercadoLibreBotConfiguracion::actual();
+        $this->assertFalse($configuracion->preguntas_automaticas);
+        $this->assertNull($configuracion->preguntas_automaticas_en);
+        $this->assertFalse($configuracion->preguntasAutomaticas());
+
+        $this->get(route('configuracion.mercadolibre.bot'))
+            ->assertOk()
+            ->assertSee('id="preguntas-automaticas"', false)
+            ->assertSee('Responder solas las preguntas')
+            ->assertSee('id="modal-preguntas-automaticas"', false)
+            ->assertSee('Todavía no hay un informe guardado del bot');
+    }
+
+    public function test_prender_y_apagar_anota_quien_y_cuando(): void
+    {
+        $this->autenticarAdmin();
+        MercadoLibreBotConfiguracion::actual()->update(['activo' => true]);
+
+        $this->guardarAuto(true)->assertOk()->assertJson([
+            'ok' => true, 'activa' => true,
+            'mensaje' => 'Preguntas automáticas prendidas: el bot responde solo las que sabe.',
+        ])->assertJsonMissingPath('aviso');
+
+        $configuracion = MercadoLibreBotConfiguracion::actual();
+        $this->assertTrue($configuracion->preguntasAutomaticas());
+        $this->assertSame(auth()->id(), $configuracion->preguntas_automaticas_por);
+        $this->assertNotNull($configuracion->preguntas_automaticas_en);
+
+        $this->get(route('configuracion.mercadolibre.bot'))->assertSee('Cambiado por '.auth()->user()->name);
+
+        $this->guardarAuto(false)->assertOk()->assertJson([
+            'activa' => false, 'mensaje' => 'Preguntas automáticas apagadas: vuelven a quedar como sugerencia.',
+        ]);
+        $this->assertFalse(MercadoLibreBotConfiguracion::actual()->preguntas_automaticas);
+    }
+
+    public function test_con_el_bot_apagado_avisa_que_no_va_a_salir_nada(): void
+    {
+        $this->autenticarAdmin();
+
+        $this->guardarAuto(true)->assertOk()->assertJson(['aviso' => 'El bot está apagado: no va a salir nada hasta encenderlo.']);
+        $this->assertFalse(MercadoLibreBotConfiguracion::actual()->preguntasAutomaticas());
+    }
+
+    public function test_la_confirmacion_muestra_el_ultimo_informe_frente_al_criterio(): void
+    {
+        $this->autenticarAdmin();
+        MercadoLibreBotConfiguracion::actual()->update([
+            'ultimo_informe' => ['desde' => '18/11/2026', 'hasta' => '18/12/2026', 'pregunta' => ['medidas' => 20, 'buenas' => 18, 'proporcion' => 0.9, 'cumple' => false]],
+            'ultimo_informe_en' => now(),
+        ]);
+
+        $this->get(route('configuracion.mercadolibre.bot'))
+            ->assertOk()
+            ->assertSee('del 18/11/2026 al 18/12/2026')
+            ->assertSee('20 decisiones medidas')
+            ->assertSee('90 % buenas')
+            ->assertSee('No llega al criterio');
+    }
+
+    public function test_preguntas_automaticas_validacion_y_permiso(): void
+    {
+        $this->autenticarAdmin();
+        $this->guardarAuto(null)->assertStatus(422)->assertJson(['ok' => false]);
+
+        $this->actingAs(User::factory()->create());
+        $this->guardarAuto(true)->assertForbidden();
+        $this->assertFalse(MercadoLibreBotConfiguracion::actual()->preguntas_automaticas);
+    }
 }

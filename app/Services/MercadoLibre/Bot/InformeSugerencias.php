@@ -87,6 +87,58 @@ class InformeSugerencias
             'juzgado' => $juez !== null,
             'detalle' => $detalle,
             'fuera_horario' => $caso === null || $caso === MercadoLibreSugerencia::PREGUNTA ? $this->fueraHorario($desde, $hasta) : [],
+            'automaticas' => $caso === null || $caso === MercadoLibreSugerencia::PREGUNTA ? $this->automaticas($desde, $hasta) : [],
+        ];
+    }
+
+    /**
+     * Spec 133 (FR-013): las respuestas a preguntas que el bot mandó solo, y de esas, cuántos compradores
+     * volvieron a escribir dentro de las 24 horas. Vacío si no hubo ninguna.
+     *
+     * @return array<string, int>
+     */
+    private function automaticas(CarbonInterface $desde, CarbonInterface $hasta): array
+    {
+        $resueltas = MercadoLibreSugerencia::query()
+            ->whereNotNull('automatica')->where('automatica', '!=', MercadoLibreSugerencia::AUTO_PROGRAMADA)
+            ->whereBetween('automatica_en', [$desde, $hasta])
+            ->get(['id', 'ml_conversacion_id', 'automatica', 'automatica_en']);
+
+        if ($resueltas->isEmpty()) {
+            return [];
+        }
+
+        $volvieron = $resueltas->where('automatica', MercadoLibreSugerencia::AUTO_ENVIADA)
+            ->filter(fn ($s) => MercadoLibreMensaje::where('ml_conversacion_id', $s->ml_conversacion_id)
+                ->where('origen', 'comprador')
+                ->where('enviado_en', '>', $s->automatica_en)
+                ->where('enviado_en', '<=', $s->automatica_en->copy()->addDay())
+                ->exists())->count();
+
+        // array_merge y no "+": con "+" los ceros de la izquierda ganan y se pierden los conteos.
+        return array_merge(array_fill_keys(['enviada', 'no_hizo_falta', 'tope', 'fallida'], 0), $resueltas->countBy('automatica')->all())
+            + ['volvieron' => $volvieron];
+    }
+
+    /**
+     * Spec 133 (FR-007): cómo vienen las respuestas a preguntas frente al criterio, para la confirmación del
+     * interruptor de preguntas automáticas.
+     *
+     * @param  array<string, mixed>  $informe  lo que devuelve armar()
+     * @return array{medidas: int, buenas: int, proporcion: ?float, cumple: bool}
+     */
+    public function resumenPreguntas(array $informe): array
+    {
+        $criterio = (array) config('bot_mensajeria.criterio_automatico');
+        $fila = $informe['casos'][MercadoLibreSugerencia::PREGUNTA] ?? [];
+        $medidas = (int) ($fila['medidas'] ?? 0);
+        $buenas = (int) ($fila['buenas'] ?? 0);
+        $proporcion = $medidas > 0 ? $buenas / $medidas : null;
+
+        return [
+            'medidas' => $medidas, 'buenas' => $buenas, 'proporcion' => $proporcion,
+            'cumple' => $medidas >= (int) $criterio['min_medidas'] && $proporcion >= (float) $criterio['min_buenas']
+                && (int) ($fila['descartada'] ?? 0) === 0,
         ];
     }
 

@@ -76,6 +76,13 @@ return Application::configure(basePath: dirname(__DIR__))
             ->everyFiveMinutes()
             ->withoutOverlapping();
 
+        // spec 133: el informe del bot (últimos 30 días) guarda cómo vienen las respuestas a preguntas
+        // para la confirmación del interruptor de preguntas automáticas. El juez de IA cuesta centavos.
+        $schedule->command('mensajeria:bot-informe')
+            ->dailyAt('06:30')
+            ->timezone((string) config('app.display_timezone', 'America/Argentina/Buenos_Aires'))
+            ->withoutOverlapping();
+
         // spec 116: la revisión de tipos de publicación ya no tiene schedule propio. La dispara
         // `mercadolibre:sincronizar-stock` en cada corrida, frenada por la misma
         // `frecuencia_sync_minutos`, para detectar en minutos —no en un día— los cambios
