@@ -34,7 +34,7 @@ class ConfiguracionFueraHorarioTest extends TestCase
 
     public function test_la_pantalla_muestra_la_tarjeta_apagada_con_los_valores_por_defecto(): void
     {
-        $this->get(route('configuracion.mercadolibre.bot'))->assertOk()
+        $this->get(route('configuracion.index'))->assertOk()
             ->assertSee('Respuesta automática fuera de horario')
             ->assertSee('lunes a viernes de 9 a 19 y sábados de 9 a 13')
             ->assertSee('Esa pregunta ya no la puede')

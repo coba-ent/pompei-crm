@@ -13,11 +13,12 @@ use App\Models\Integraciones\TiendanubeConexionRest;
 use App\Models\ListaPrecio;
 use App\Models\PuntoVenta;
 use App\Models\Vendedor;
+use App\Services\MercadoLibre\Bot\DatosConfiguracionBot;
 
-/** Configuración & Ajustes (spec 043): pantalla única con tabs (Depósitos, Mercado Libre, Tiendanube, Facturación Electrónica, Ventas). */
+/** Configuración & Ajustes (spec 043): pantalla única con tabs (Depósitos, Mercado Libre, Bot de Mercado Libre, Tiendanube, Facturación Electrónica, WhatsApp, Ventas, Agenda, Vendedores). */
 class ConfiguracionController extends Controller
 {
-    public function index()
+    public function index(DatosConfiguracionBot $datosBot)
     {
         $CurrentPage = 'configuracion-index';
 
@@ -52,7 +53,10 @@ class ConfiguracionController extends Controller
             ? Vendedor::where('id', $configuracionVentas->vendedor_id)->where('activo', false)->exists()
             : false;
 
-        return view('configuracion.index', compact(
+        // Tab Bot de Mercado Libre: configuracion, faltaClave, casos, fueraHorario, preguntasAuto.
+        $bot = $datosBot->paraVista();
+
+        return view('configuracion.index', $bot + compact(
             'CurrentPage',
             'depositos',
             'categoriasVenta',

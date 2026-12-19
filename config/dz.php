@@ -2676,16 +2676,6 @@ return [
 				'js/custom.js',
 			],
 		],
-		'configuracion-mercadolibre-bot' => [
-			'title' => 'Bot de Mercado Libre',
-			'css' => [
-				'vendor/toastr/css/toastr.min.css',
-			],
-			'js' => [
-				'vendor/toastr/js/toastr.min.js',
-				'js/custom.js',
-			],
-		],
 		'configuracion-tiendanube' => [
 			'title' => 'Tiendanube',
 			'css' => [

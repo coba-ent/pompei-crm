@@ -23,6 +23,11 @@
                     <i class="fas fa-store me-1"></i> Mercado Libre
                 </button>
             </li>
+            <li class="nav-item" role="presentation" data-tab-clave="bot_mercadolibre">
+                <button class="nav-link" id="tab-bot-mercadolibre-btn" data-bs-toggle="tab" data-bs-target="#tab-bot-mercadolibre" type="button" role="tab">
+                    <i class="fas fa-robot me-1"></i> Bot de Mercado Libre
+                </button>
+            </li>
             <li class="nav-item" role="presentation" data-tab-clave="tiendanube">
                 <button class="nav-link" id="tab-tiendanube-btn" data-bs-toggle="tab" data-bs-target="#tab-tiendanube" type="button" role="tab">
                     <i class="fas fa-shopping-bag me-1"></i> Tiendanube
@@ -61,6 +66,9 @@
             </div>
             <div class="tab-pane fade" id="tab-mercadolibre" role="tabpanel" data-tab-pane-clave="mercadolibre">
                 @include('configuracion.mercadolibre._tab')
+            </div>
+            <div class="tab-pane fade" id="tab-bot-mercadolibre" role="tabpanel" data-tab-pane-clave="bot_mercadolibre">
+                @include('configuracion.mercadolibre._tab_bot')
             </div>
             <div class="tab-pane fade" id="tab-tiendanube" role="tabpanel" data-tab-pane-clave="tiendanube">
                 @include('configuracion.tiendanube._tab')
@@ -268,4 +276,16 @@
     };
 </script>
 @vite(['resources/js/configuracion-agenda.js'])
+
+<script>
+    window.BotMercadoLibreConfig = {
+        rutas: {
+            guardar: @json(route('configuracion.mercadolibre.bot.guardar')),
+            fueraHorario: @json(route('configuracion.mercadolibre.bot.fuera-horario')),
+            preguntasAutomaticas: @json(route('configuracion.mercadolibre.bot.preguntas-automaticas')),
+        },
+        fueraHorario: @json($fueraHorario),
+    };
+</script>
+@vite(['resources/js/configuracion-bot.js', 'resources/js/configuracion-bot-fuera-horario.js'])
 @endsection

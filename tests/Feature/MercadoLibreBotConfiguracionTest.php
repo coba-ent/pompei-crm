@@ -39,7 +39,7 @@ class MercadoLibreBotConfiguracionTest extends TestCase
 
         $this->assertFalse(MercadoLibreBotConfiguracion::actual()->activo);
 
-        $this->get(route('configuracion.mercadolibre.bot'))
+        $this->get(route('configuracion.index'))
             ->assertOk()
             ->assertSee('id="bot-activo"', false)
             ->assertSee('Bot activo')
@@ -95,7 +95,7 @@ class MercadoLibreBotConfiguracionTest extends TestCase
         $this->assertNull($configuracion->preguntas_automaticas_en);
         $this->assertFalse($configuracion->preguntasAutomaticas());
 
-        $this->get(route('configuracion.mercadolibre.bot'))
+        $this->get(route('configuracion.index'))
             ->assertOk()
             ->assertSee('id="preguntas-automaticas"', false)
             ->assertSee('Responder solas las preguntas')
@@ -118,7 +118,7 @@ class MercadoLibreBotConfiguracionTest extends TestCase
         $this->assertSame(auth()->id(), $configuracion->preguntas_automaticas_por);
         $this->assertNotNull($configuracion->preguntas_automaticas_en);
 
-        $this->get(route('configuracion.mercadolibre.bot'))->assertSee('Cambiado por '.auth()->user()->name);
+        $this->get(route('configuracion.index'))->assertSee('Cambiado por '.auth()->user()->name);
 
         $this->guardarAuto(false)->assertOk()->assertJson([
             'activa' => false, 'mensaje' => 'Preguntas automáticas apagadas: vuelven a quedar como sugerencia.',
@@ -142,7 +142,7 @@ class MercadoLibreBotConfiguracionTest extends TestCase
             'ultimo_informe_en' => now(),
         ]);
 
-        $this->get(route('configuracion.mercadolibre.bot'))
+        $this->get(route('configuracion.index'))
             ->assertOk()
             ->assertSee('del 18/11/2026 al 18/12/2026')
             ->assertSee('20 decisiones medidas')
@@ -158,5 +158,18 @@ class MercadoLibreBotConfiguracionTest extends TestCase
         $this->actingAs(User::factory()->create());
         $this->guardarAuto(true)->assertForbidden();
         $this->assertFalse(MercadoLibreBotConfiguracion::actual()->preguntas_automaticas);
+    }
+
+    public function test_el_bot_tiene_su_pestana_en_configuracion_y_la_direccion_vieja_lleva_ahi(): void
+    {
+        $this->autenticarAdmin();
+
+        $this->get(route('configuracion.index'))
+            ->assertOk()
+            ->assertSee('data-tab-clave="bot_mercadolibre"', false)
+            ->assertSee('Bot de Mercado Libre');
+
+        $this->get(route('configuracion.mercadolibre.bot'))
+            ->assertRedirect(route('configuracion.index', ['tab' => 'bot_mercadolibre']));
     }
 }

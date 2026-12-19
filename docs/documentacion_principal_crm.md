@@ -2787,7 +2787,7 @@ Qué pasó con cada función (`specs/119-sin-funciones-avanzadas/`):
 | Mercado Libre | Su conexión (§5.2): cuenta conectada; escrituras además sujetas al **modo sólo lectura**. Para cortarla: desconectar o sólo lectura. |
 | Tiendanube | Su conexión (§5.3): completa y no caída; escrituras sujetas al **modo sólo lectura**. |
 | WhatsApp | Su configuración (§5.4): con credenciales cargadas aparecen "Enviar por WhatsApp" y Mensajería → Seguimientos (§5.5); sin ellas, ocultos y rutas 404. |
-| Bot de Mercado Libre | Interruptor **"Bot activo"** en su propia pantalla (Configuración → Mercado Libre → Bot, `ml_bot_configuracion.activo`), apagado. La bandeja sigue oculta mientras el webhook de ML esté desconectado. |
+| Bot de Mercado Libre | Interruptor **"Bot activo"** en su propia pestaña (Configuración & Ajustes → **Bot de Mercado Libre**, `ml_bot_configuracion.activo`), apagado. La bandeja sigue oculta mientras el webhook de ML esté desconectado. |
 | Abonos, Retenciones, Depósitos | Siempre disponibles (sus switches no controlaban nada). |
 | IA, Reportes por email, Lector de código de barras | **Borradas**: nunca se construyeron y no están planificadas. |
 | Ventas sin stock | Ya se había quitado el 02/08/2026 (switch decorativo). |
@@ -3806,6 +3806,14 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     directo en Mercado Libre. Muestra las últimas 5; no incluye las descartadas ni las reemplazadas, y con el bot
     apagado no aparece. Motivo: las primeras preguntas reales se contestaron en Mercado Libre y ya no se podía ver qué
     había encontrado.
+- **Pestaña "Bot de Mercado Libre" en Configuración & Ajustes (18/12/2026, arreglo de navegación)**: la
+  configuración del bot (Bot activo, preguntas automáticas, fuera de horario y los casos de post-venta) era una
+  pantalla aparte (`/configuracion/mercadolibre/bot`) **sin link en ningún menú**: sólo se llegaba escribiendo la
+  dirección. Ahora es una pestaña propia de Configuración & Ajustes, al lado de "Mercado Libre"
+  (`?tab=bot_mercadolibre`); la dirección vieja redirige ahí. Los datos los arma
+  `App\Services\MercadoLibre\Bot\DatosConfiguracionBot`, la vista es `configuracion/mercadolibre/_tab_bot` y el
+  comportamiento `resources/js/configuracion-bot.js` (+ `configuracion-bot-fuera-horario.js`). Sólo administradores,
+  igual que el resto de Configuración.
 - **Spec 133 — respuesta automática de preguntas (✅ en producción desde 18/12/2026, llega apagada)**: pedido de Pompei: ir
   por partes, **un interruptor por área**. (La spec 132, un modo único para todo el bot, se descartó el mismo día
   sin llegar a producción.) Reglas:
