@@ -103,3 +103,21 @@ que no se hayan usado para ajustar. Los de stock y precio no puntúan: los datos
   Pompei contesta "número 8").
 - **Límites**: las corrigió la misma persona que ajustó el bot; la misma pregunta puede dar "respuesta" una vez y
   "dato útil" otra; el stock usado es el de la copia local. La medida real sale de `mensajeria:bot-informe --caso=pregunta`.
+
+## Descripción de los productos parecidos — 20/12/2026
+
+El mismo lote 4 (94 preguntas, ya usado antes: sirve para ver que nada empeore, no como nota nueva), con las
+descripciones bajadas a `descripciones.jsonl` para no salir a la red.
+
+| Corrida | Con texto | Dato útil | Nada |
+|---|---|---|---|
+| Antes (15/12, dos corridas) | 19 y 14 | 44 y 48 | 31 y 32 |
+| Con el cambio, 1 | 16 | 47 | 31 |
+| Con el cambio, 2 | 16 | 48 | 30 |
+
+- Ningún texto propuesto cita la descripción de otro producto. Una vez la IA lo intentó (#7) y el sistema lo descartó.
+- La pregunta que motivó el cambio (soporte del kit Arizona) pasó de "nada" a "dato útil" en 3 de 3 intentos.
+- **Aporta poco en cantidad**: aparece como pista en 2 de 94 preguntas por corrida.
+- **Límite**: el control mira las citas y los números. Si la IA usara esa descripción sin citarla y sin números, no se
+  detectaría; en los 32 textos propuestos, revisados uno por uno, no se vio un dato equivocado por esa vía.
+- Sigue la contradicción de los tarugos (la publicación dice SX de 10; Pompei contesta "número 8").

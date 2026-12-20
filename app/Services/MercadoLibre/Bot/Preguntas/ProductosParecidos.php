@@ -18,6 +18,8 @@ class ProductosParecidos
         'hola', 'buenas', 'buenos', 'buen', 'dia', 'dias', 'tardes', 'noches', 'gracias', 'tenes', 'tienen', 'tiene', 'esta', 'este', 'esto', 'queria', 'saber',
         'como', 'cuanto', 'cual', 'sale', 'mas', 'muy', 'pero', 'si', 'no', 'me', 'te', 'color', 'producto', 'modelo', 'misma', 'mismo', 'medidas', 'mide', 'cm', 'x'];
 
+    public function __construct(private readonly DescripcionesPublicadas $descripciones) {}
+
     /** @return list<Fuente> */
     public function buscar(string $publicacion, string $pregunta, ?Producto $propio = null): array
     {
@@ -58,9 +60,23 @@ class ProductosParecidos
         $stocks = Stock::whereIn('producto_id', $ids)->groupBy('producto_id')->selectRaw('producto_id, SUM(cantidad) as total')->pluck('total', 'producto_id');
         $proveedores = \App\Models\Proveedor::whereKey($mejores->pluck('p.proveedor_id')->filter()->unique())->pluck('nombre', 'id');
 
-        return $mejores->map(fn ($m) => $this->fuente(
+        $fuentes = $mejores->map(fn ($m) => $this->fuente(
             $m['p'], (float) ($stocks[$m['p']->id] ?? 0), $publicados[$m['p']->id] ?? collect(), (string) ($proveedores[$m['p']->proveedor_id] ?? '')
         ))->values()->all();
+
+        return [...$fuentes, ...$this->descripcionesDe($mejores->pluck('p.id')->map(fn ($id) => ($publicados[$id] ?? collect())->first())->filter())];
+    }
+
+    /** Lo que dice la publicación de los más parecidos. @return list<Fuente> */
+    private function descripcionesDe(Collection $publicaciones): array
+    {
+        return $publicaciones->take((int) config('bot_mensajeria.preguntas.descripciones.cuantas', 5))
+            ->map(function ($p) {
+                $texto = $this->descripciones->de((string) $p->ml_item_id);
+
+                return $texto === '' ? null : new Fuente(Fuente::PARECIDO_DESCRIPCION, "Descripción de otro producto publicado: {$p->titulo_ml}",
+                    $texto, url: self::url((string) $p->ml_item_id));
+            })->filter()->values()->all();
     }
 
     /** El producto vinculado a la publicación, con su stock en el CRM. */
@@ -86,11 +102,14 @@ class ProductosParecidos
         $primera = $publicaciones->first();
         $precio = $primera->precio_publicado !== null && ! $primera->precio_pendiente
             ? ' — '.LectorPublicacion::precio($primera->precio_publicado) : '';
-        $url = preg_match('/^([A-Z]{3})(\d+)$/', (string) $primera->ml_item_id, $m) ? "https://articulo.mercadolibre.com.ar/{$m[1]}-{$m[2]}" : null;
-
         return new Fuente(Fuente::PARECIDO, 'Otro producto publicado',
             "{$primera->titulo_ml}{$precio} — {$hay} (nombre interno: {$nombre})",
-            "{$primera->titulo_ml}{$precio} — stock ".self::cantidad($stock), $stock > 0, $url);
+            "{$primera->titulo_ml}{$precio} — stock ".self::cantidad($stock), $stock > 0, self::url((string) $primera->ml_item_id));
+    }
+
+    private static function url(string $itemId): ?string
+    {
+        return preg_match('/^([A-Z]{3})(\d+)$/', $itemId, $m) ? "https://articulo.mercadolibre.com.ar/{$m[1]}-{$m[2]}" : null;
     }
 
     /** @param array<string, true> $buscadas @param array<string, true> $propias */

@@ -41,6 +41,9 @@ class AppServiceProvider extends ServiceProvider
         // Spec 125: clasificador del bot (OpenRouter u otra API compatible con OpenAI).
         $this->app->bind(\App\Services\MercadoLibre\Bot\ClasificadorIa::class, \App\Services\MercadoLibre\Bot\ClasificadorIaCompatibleOpenAi::class);
 
+        // Una por pedido o trabajo: cuenta el tiempo gastado en leer descripciones de otras publicaciones.
+        $this->app->scoped(\App\Services\MercadoLibre\Bot\Preguntas\DescripcionesPublicadas::class);
+
         // Singleton obligatorio (spec 074): el modo buffer de la auditoría es estado de
         // instancia. El importador lo enciende y el Observer que registra los eventos lo
         // lee — si cada uno resolviera su propia instancia, el buffer nunca se aplicaría.

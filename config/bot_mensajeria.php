@@ -95,6 +95,14 @@ return [
         'saludo' => 'Hola, ¿cómo estás? ',
         'cierre' => ' ¡Saludos!',
         'parecidos' => 30,
+        // De los parecidos publicados que más coinciden se lee también la descripción: sólo como pista para el vendedor.
+        'descripciones' => [
+            'cuantas' => 5,
+            'max_caracteres' => 600,
+            'segundos_max' => 8,
+            // Donde empieza el texto institucional que se repite en todas las publicaciones.
+            'cortes' => ['(-\\.){5}', '¨{5}', '\\bpompei sanitarios\\b', 'formas de env[ií]o', 'preguntas frecuentes', 'estamos en el mercado', 'grifer[ií]as, sanitarios, accesorios', '\\d\\.\\s*¿hacen factura'],
+        ],
         'anteriores' => 20,
         // El contestador automático que ya tiene la cuenta: sus respuestas no son de fiar.
         'firmas_ignoradas' => ['griferias y muebleria de bano'],

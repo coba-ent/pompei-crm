@@ -61,6 +61,7 @@ class ComprobadorRespuesta
             CatalogoCasos::tieneContacto($this->sinPrecios($cuerpo)) => 'tiene un dato de contacto',
             $prohibida !== null => "promete algo ('{$prohibida}')",
             in_array(Fuente::SIN_PUBLICAR, $tipos, true) => 'usa un producto sin publicar',
+            in_array(Fuente::PARECIDO_DESCRIPCION, $tipos, true) => 'usa la descripción de otro producto',
             in_array($datos['sobre'], self::SOBRE_HOY, true) && $tipos === [Fuente::ANTERIOR] => 'stock o precio de una respuesta vieja',
             $this->numeroSinRespaldo($cuerpo, $citadas, $delComprador) => 'un número no está en las fuentes',
             // En el examen, la mitad de estas medidas contradecía otra respuesta de Pompei: el vendedor ve la vieja y decide.

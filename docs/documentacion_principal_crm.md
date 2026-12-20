@@ -3800,6 +3800,12 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
   - Sube a producción sólo si aprueba un examen con 60 o más preguntas reales: 0 datos inventados y 90 % de textos
     correctos. Aprobado con 94 preguntas sin usar (0 inventados, 92 %): ver `docs/bot_mensajeria_ml/laboratorio.md`.
     Detalle en `specs/128-sugerencias-preguntas-ml/`.
+  - **También lee la descripción de los productos parecidos** (20/12/2026): de los 5 publicados que más coinciden, sin el
+    texto institucional (envíos, preguntas frecuentes) y guardada 24 h. Es **sólo una pista para el vendedor** ("dato
+    útil"): si la respuesta se apoya en la descripción de otro producto, el sistema descarta el texto y nunca sale sola.
+    Motivo: preguntaron si el soporte del kit de ducha Arizona es regulable; la publicación del kit no lo dice, pero la
+    del soporte suelto sí, y el bot contestó que no había encontrado nada. `DescripcionesPublicadas`, topes en
+    `bot_mensajeria.preguntas.descripciones`.
   - **Después de contestar** (✅ en producción desde el 16/12/2026): la sugerencia deja de poder usarse, pero queda en
     la conversación un bloque plegado, **"Lo que había encontrado el bot"**, con el mensaje del comprador, lo propuesto,
     de dónde salió y si se envió tal cual o con cambios. Vale para preguntas y post-venta, también si se contestó

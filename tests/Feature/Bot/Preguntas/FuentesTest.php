@@ -20,6 +20,7 @@ class FuentesTest extends TestCase
     {
         parent::setUp();
         $this->prepararPregunta();
+        app(\App\Services\MercadoLibre\Bot\Preguntas\DescripcionesPublicadas::class)->fijar([]);
     }
 
     /** @return list<Fuente> */

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\MercadoLibre\Bot\MensajeTanda;
+use App\Services\MercadoLibre\Bot\Preguntas\DescripcionesPublicadas;
 use App\Services\MercadoLibre\Bot\Preguntas\LectorPublicacion;
 use App\Services\MercadoLibre\Bot\Preguntas\ResultadoPregunta;
 use App\Services\MercadoLibre\Bot\Preguntas\SugeridorPreguntas;
@@ -33,6 +34,12 @@ class BotPreguntas extends Command
     {
         $ruta = rtrim((string) ($this->option('ruta') ?: config('bot_mensajeria.laboratorio.ruta_datos')), '/\\');
         $publicaciones = $this->publicaciones($ruta);
+
+        // Con las descripciones ya bajadas, la copia local no le pide nada a Mercado Libre.
+        if (is_file("{$ruta}/descripciones.jsonl")) {
+            app(DescripcionesPublicadas::class)->fijar(collect(file("{$ruta}/descripciones.jsonl", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES))
+                ->map(fn ($l) => json_decode($l, true))->pluck('descripcion', 'id')->all());
+        }
 
         try {
             return $this->option('examen')

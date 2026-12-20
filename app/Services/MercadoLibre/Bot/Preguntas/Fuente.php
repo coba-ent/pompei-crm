@@ -8,6 +8,8 @@ final class Fuente
     public const PUBLICACION = 'publicacion';
     public const PRODUCTO = 'producto';
     public const PARECIDO = 'parecido';
+    /** La descripción de otro producto publicado: pista para el vendedor, nunca respuesta al comprador. */
+    public const PARECIDO_DESCRIPCION = 'parecido_descripcion';
     public const SIN_PUBLICAR = 'sin_publicar';
     public const ANTERIOR = 'anterior';
 
