@@ -64,10 +64,10 @@ return [
 
     // Pendientes que deja un caso detectado (cada caso los referencia con `gestion`).
     'gestiones' => [
-        'factura' => ['etiqueta' => 'Factura pedida', 'icono' => 'fa-file-invoice'],
-        'cambio' => ['etiqueta' => 'Cambio pendiente', 'icono' => 'fa-rotate'],
-        'entrega' => ['etiqueta' => 'Indicación de entrega', 'icono' => 'fa-truck'],
-        'embalaje' => ['etiqueta' => 'Embalaje extra', 'icono' => 'fa-box'],
+        'factura' => ['etiqueta' => 'Factura pedida', 'resuelta' => 'Factura resuelta', 'reabrir' => 'Reabrir la factura', 'icono' => 'fa-file-invoice'],
+        'cambio' => ['etiqueta' => 'Cambio pendiente', 'resuelta' => 'Cambio resuelto', 'reabrir' => 'Reabrir el cambio', 'icono' => 'fa-rotate'],
+        'entrega' => ['etiqueta' => 'Indicación de entrega', 'resuelta' => 'Entrega resuelta', 'reabrir' => 'Reabrir la entrega', 'icono' => 'fa-truck'],
+        'embalaje' => ['etiqueta' => 'Embalaje extra', 'resuelta' => 'Embalaje resuelto', 'reabrir' => 'Reabrir el embalaje', 'icono' => 'fa-box'],
     ],
 
     // Spec 128: preguntas de publicaciones. La IA redacta con las fuentes y ComprobadorRespuesta revisa.

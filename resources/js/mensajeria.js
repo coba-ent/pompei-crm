@@ -447,7 +447,7 @@
         }
         actualizarCuadro();
         pintarSugerencias(conversacion);
-        pintarGestiones(conversacion.gestiones || []);
+        pintarGestiones(conversacion.gestiones || [], conversacion.estado === 'resuelta');
 
         // Al final: los paneles de arriba del cuadro achican el chat y taparían el último mensaje.
         const $chat = $('#mensajeria-mensajes');
@@ -609,7 +609,7 @@
         return lista.length > 0;
     }
 
-    function pintarGestiones(gestiones) {
+    function pintarGestiones(gestiones, conversacionResuelta) {
         $('#mensajeria-gestiones').toggleClass('d-none', !gestiones.length)
             .toggleClass('sin-pendientes', !gestiones.some((g) => g.estado === 'abierta')).html(gestiones.map(function (g) {
             const abierta = g.estado === 'abierta';
@@ -625,9 +625,9 @@
                         '<div class="mensajeria-gestion-detalle">' + escapeHtml(g.detalle) + '</div></details>' : '') +
                     (abierta && g.aviso ? '<div class="mensajeria-gestion-aviso"><i class="fas fa-info-circle me-1"></i>' + escapeHtml(g.aviso) + '</div>' : '') +
                 '</div>' +
-                // Resolver hay uno solo, arriba. Reabrir, sólo si no alcanza con "Volver a pendiente".
-                (cfg.puedeResponder && !abierta && !g.con_la_conversacion
-                    ? '<button type="button" class="btn btn-sm text-nowrap mensajeria-btn-secundario js-gestion" data-id="' + Number(g.id) + '">Reabrir</button>'
+                // Con la conversación resuelta el único botón para deshacer es "Volver a pendiente".
+                (cfg.puedeResponder && !abierta && !conversacionResuelta
+                    ? '<button type="button" class="btn btn-sm text-nowrap mensajeria-btn-secundario js-gestion" data-id="' + Number(g.id) + '">' + escapeHtml(g.reabrir) + '</button>'
                     : '') +
             '</div>';
         }).join(''));

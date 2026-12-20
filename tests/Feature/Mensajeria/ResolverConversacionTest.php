@@ -90,8 +90,8 @@ class ResolverConversacionTest extends TestCase
         $this->assertSame(['resuelta', 'resuelta', 'abierta'], [$this->c->refresh()->estado, $factura->refresh()->estado, $cambio->refresh()->estado]);
         $this->assertSame(auth()->id(), $factura->cerrada_por);
         $gestiones = collect($this->getJson("/mensajeria/{$this->c->id}")->json('conversacion.gestiones'))->keyBy('tipo');
-        $this->assertTrue($gestiones['factura']['con_la_conversacion']);
-        $this->assertFalse($gestiones['cambio']['con_la_conversacion']);
+        $this->assertSame(['Factura resuelta', 'Reabrir la factura'], [$gestiones['factura']['etiqueta'], $gestiones['factura']['reabrir']]);
+        $this->assertSame('Cambio pendiente', $gestiones['cambio']['etiqueta']);
 
         // Lo que falta se cierra después con el mismo botón, y no es parte de lo que se deshace.
         $this->travel(5)->minutes();

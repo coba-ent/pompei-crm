@@ -59,7 +59,9 @@ class MercadoLibreGestion extends Model
         return [
             'id' => $this->id,
             'tipo' => $this->tipo,
-            'etiqueta' => $this->etiqueta(),
+            'etiqueta' => $this->estado === self::RESUELTA
+                ? config("bot_mensajeria.gestiones.{$this->tipo}.resuelta", $this->etiqueta()) : $this->etiqueta(),
+            'reabrir' => config("bot_mensajeria.gestiones.{$this->tipo}.reabrir", 'Reabrir'),
             'icono' => $this->icono(),
             'detalle' => $this->detalle,
             'estado' => $this->estado,

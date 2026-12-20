@@ -3892,8 +3892,10 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
   - **Un solo Resolver** (16/12/2026, pedido del usuario: antes había dos, "Resolver" y "Marcar resuelta"). El de arriba
     cierra la conversación y lo anotado en ella (factura, cambio…). Si hay algo anotado, pregunta qué ya está hecho; lo
     que se destilda sigue pendiente. En una ya contestada, cierra sólo lo anotado.
-  - **Un solo camino para deshacer**: "Volver a pendiente" reabre la conversación y lo que se cerró con ella. "Reabrir"
-    aparece únicamente en lo anotado que se cerró por separado.
+  - **Un solo camino para deshacer**: "Volver a pendiente" reabre la conversación y lo que se cerró con ella. Con la
+    conversación resuelta es el único botón para deshacer (20/12/2026: lo anotado que se había cerrado otro día mostraba
+    además "Reabrir", y parecían el mismo botón repetido). En una pendiente o contestada, lo anotado ya cerrado tiene el
+    suyo con nombre propio ("Reabrir el cambio"), y su etiqueta dice **"Cambio resuelto"**, no "Cambio pendiente".
   - El bloque naranja de lo anotado ocupa un renglón; el mensaje completo se despliega. Detalle en
     `specs/130-resolver-conversacion-ml/`.
 - **Arreglos del 16/12/2026**, por una conversación real:

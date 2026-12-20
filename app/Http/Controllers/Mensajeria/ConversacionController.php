@@ -121,9 +121,6 @@ class ConversacionController extends Controller
                 ->orderBy('estado')->orderByDesc('id')->get()
                 ->map(fn (MercadoLibreGestion $g) => $g->paraPantalla() + [
                     'aviso' => $this->posteriores->motivo($g),
-                    // Se cerró con la conversación: la reabre "Volver a pendiente", sin otro botón.
-                    'con_la_conversacion' => $conversacion->estado === 'resuelta' && $g->cerrada_en
-                        && $conversacion->resuelta_en?->equalTo($g->cerrada_en),
                 ])->all(),
         ])]);
     }
