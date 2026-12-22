@@ -4877,6 +4877,116 @@ solo vanitory real → el resto. Presupuestos, ventas manuales y Mercado Libre s
 2. Si falta una de las dos piezas, ¿se muestra sin stock o se vende igual y se pide al proveedor? Si
    venden a pedido, publicar sólo lo disponible dejaría casi todo sin stock.
 
+**Planilla de combos de Pompei ("Alternativas vanitorys.xlsx", recibida el 21/12/2026).** Lista los
+combos que arman hoy: 28 combinaciones de 14 muebles y 10 bachas. Columnas: ID del mueble, Modelo,
+Medidas, Color, ID de la bacha y Trasforo (1 o 3 agujeros). Cruzada contra producción el mismo día,
+sólo con consultas de lectura:
+
+| Modelo | Muebles (código) | Proveedor del mueble | Bachas (código) | Proveedor de la bacha |
+|---|---|---|---|---|
+| Tronador 50 (51x38x79) | 44413 blanco, 44414 wengue | FI-AMOBLAMIENTOS | 28146 (1 ag.), 28145 (3 ag.) | ARDAN |
+| Tronador 60 (63x47x79) | 44415 blanco, 44416 wengue | FI-AMOBLAMIENTOS | 28147 (1 ag.), 28149 (3 ag.) | ARDAN |
+| Colgante Lanín 50 (51x37x45) | 41836 blanco, 41840 wengue | FI-AMOBLAMIENTOS | 36274 (1 ag.), 36273 (3 ag.) | CORDENONS |
+| Colgante Lanín 60 (61x37x45) | 41837 blanco, 41841 wengue | FI-AMOBLAMIENTOS | 36276 (1 ag.), 36275 (3 ag.) | CORDENONS |
+| Maral colgante 50 (48x36x55) | 42360 blanco, 42361 wengue | JPD AMOBLAMIENTO | 28146 (1 ag.), 28145 (3 ag.) | ARDAN |
+| Maral colgante 60 (58x44x55) | 42362 blanco, 42363 wengue | JPD AMOBLAMIENTO | 28147 (1 ag.), 28149 (3 ag.) | ARDAN |
+| Maral colgante 80 (79x44x55) | 42364 blanco, 42365 wengue | JPD AMOBLAMIENTO | 28150 (1 ag.), 28148 (3 ag.) | ARDAN |
+
+- **Las 24 piezas ya existen en el CRM como productos separados**, activos y con precio. No hay que
+  crear ni dividir ningún producto: el combo sólo agregaría la combinación mueble + bacha.
+- **Error en la planilla:** las filas del Tronador 50 blanco usan el código 44416, que en el CRM es el
+  Tronador 60 wengue. El código correcto es **44413**. Además, la planilla dice 61x47x79 para el
+  Tronador 60 y el CRM, 63X47X79. Corregirlo antes de usarla como carga.
+- **La pieza que limita es el mueble, no la bacha.** Stock al 21/12/2026: bachas entre 2 y 7
+  unidades; muebles, 8 de 14 en cero y el resto con 1 o 2. Sólo 12 de los 28 combos tendrían stock.
+- **El riesgo principal de sobreventa es el mueble.** Cada mueble va en dos combos (1 o 3 agujeros),
+  así que vender uno tiene que dejar el otro sin stock en el momento. Las bachas Ardan de 50 y 60 cm
+  también se comparten entre Tronador y Maral: cada una entra en cuatro combos.
+- **Forma sugerida en Tiendanube: variantes, no 28 publicaciones.** Una publicación por modelo y
+  medida (7 en total), con variantes **Color** (blanco / wengue) × **Agujeros** (1 / 3): cada
+  variante es un combo. El stock y el precio de cada variante se calculan como en la opción B.
+- La planilla sirve como formato de carga inicial: mueble + bacha + nombre de variante.
+
+### 7.z Requerimiento pendiente — elegir el depósito de cada venta de Mercado Libre (21/12/2026)
+
+**Estado: pendiente de respuestas de Pompei. Sin spec y sin código.** Diseño propio: no existe en
+Contagram.
+
+**Pedido (Tania, Pompei).** Pompei suma un depósito externo, **Tornus**, que creó en el CRM el
+21/12/2026 (sin stock todavía). Los botiquines nuevos **100680** (tríptico 63 blanco) y **100681**
+(tríptico 63 wengue), del proveedor Poli Álvarez, van a estar en Local y en Tornus a la vez. Cuando se
+vendan por Mercado Libre, Tania decide en cada venta de qué depósito sale. Más adelante la venta Flex
+debería salir de Tornus. Por ahora serían sólo esos dos modelos. Pompei quería verlo la primera semana
+de enero, con Diana.
+
+**Cómo funciona hoy.** Cada canal usa un solo depósito, el mismo para todos los productos:
+
+| Canal | Depósito del que descuenta y cuyo stock publica |
+|---|---|
+| Mercado Libre, ventas no Full (Flex o colecta) | Local |
+| Mercado Libre Full | Full |
+| Tiendanube | Local |
+
+- Un producto que esté sólo en Tornus aparece **sin stock** en Mercado Libre. Si se vende igual,
+  descuenta de Local, que queda en negativo, y Tornus nunca baja.
+- Editar la venta y cambiarle el depósito ya funciona: el stock se devuelve al depósito anterior y se
+  descuenta del nuevo. Tiene tres problemas: es manual, mueve el stock dos veces (con una
+  sincronización intermedia a Mercado Libre) y, si nadie lo corrige, queda mal sin que nadie se
+  entere.
+- Las ventas **Full** quedan afuera de esta decisión: las despacha Mercado Libre y ya se descuentan
+  del depósito Full.
+
+**Propuesta.**
+
+1. Una marca en el producto, **"depósito a elegir"**, sólo para los productos que lo necesitan. Los
+   demás siguen como hoy.
+2. Una venta no Full de Mercado Libre con ese producto se crea igual que hoy, pero **no descuenta
+   stock**. Queda marcada como **"falta elegir depósito"** y avisa por la campanita (no un toast: llega
+   sola).
+3. En la venta y en el listado de ventas, un botón **"¿De dónde sale? Local / Tornus"**. Recién al
+   elegir se descuenta stock, una sola vez y del depósito correcto.
+4. Un filtro en el listado de ventas para ver las que todavía no tienen depósito elegido.
+5. **Stock publicado en Mercado Libre** para esos productos: Local + Tornus, menos las unidades de
+   ventas sin depósito elegido, para no sobrevender mientras tanto.
+6. La venta Flex desde Tornus que Pompei planteaba para enero queda cubierta: si se elige Tornus, sale
+   de Tornus.
+
+**Puntos a tener en cuenta en la spec.**
+
+- El conversor de órdenes de Mercado Libre (`ConversorOrdenAVenta::resolverDeposito`) es el que hoy
+  elige el depósito; el sincronizador de stock (`SincronizadorStock`) publica sólo el del depósito
+  general.
+- Una venta sin depósito elegido no tiene movimientos de stock: revisar remito, nota de crédito,
+  anulación e informes de stock por depósito para ese estado.
+- La creación automática de ventas de Mercado Libre está encendida en producción.
+
+**Reemplazo de los botiquines viejos (relacionado, recomendación del 21/12/2026).** Los nuevos
+reemplazan al **27198** (blanco, de JPD: 34 en Local y 37 en Full, dos publicaciones en Mercado Libre,
+una de ellas Full, más Tiendanube) y al **27286** (wengue, de JPD: sin stock, una publicación más
+Tiendanube).
+
+- **Recomendación:** no tocar las publicaciones en Mercado Libre, porque darlas de baja o crear otras
+  pierde ventas, opiniones y posicionamiento. Cambiar en el CRM a qué producto apunta cada
+  publicación.
+- Cambiar sólo el código en Mercado Libre no le avisa nada al CRM, que descuenta del producto
+  vinculado.
+- **Orden sugerido para no quedarse con stock viejo.** El 27198 vendió 457 unidades entre el 21/09 y
+  el 21/12/2026, unas 150 por mes, así que lo que queda se vende en unas dos semanas.
+  1. Seguir vendiendo el 27198 hasta agotarlo.
+  2. Cuando Local llegue a cero, re-vincular la publicación no Full al 100680.
+  3. Re-vincular la publicación Full cuando se agote Full y entre mercadería nueva.
+  4. El wengue ya está en cero: se re-vincula al 100681 cuando llegue el nuevo.
+
+**A responder por Tania antes de armar la spec.**
+
+1. **Stock publicado:** ¿Mercado Libre tiene que mostrar la suma de Local y Tornus, o sólo uno de los
+   dos?
+2. **Tiendanube:** ¿también vende estos botiquines? ¿Pasa lo mismo ahí, o siempre salen de Local?
+3. **Quién elige:** ¿decide sólo Tania, o cualquiera que vea la venta?
+4. **Remito:** ¿tiene que salir con el depósito elegido? Se supone que sí.
+5. **Otros depósitos:** ¿la elección es siempre entre Local y Tornus, o puede sumarse otro depósito
+   más adelante?
+
 ---
 
 ## 8. Fuentes principales
