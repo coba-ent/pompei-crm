@@ -5062,10 +5062,14 @@ Hoy el CRM sólo muestra ese aviso y hay que contestar desde Mercado Libre. Se p
 
 - **Leer funciona con la aplicación actual, sin permisos nuevos**: búsqueda de reclamos de la cuenta,
   detalle, mensajes, "afecta reputación" y devolución (`returns` v2) respondieron 200.
-- **Contestar no se comprobó**: sólo se sabe mandando un mensaje real a un reclamo real. Es muy probable que
-  funcione, porque la aplicación ya escribe en la mensajería post-venta, y el "falta de permisos" visto antes
-  era el bloqueo de la conversación, no un permiso faltante. Se confirma con la primera respuesta real, que
-  hace el usuario.
+- **Contestar: el permiso está (prueba del 28/12/2026, con OK del usuario).** Se mandó a Mercado Libre una
+  respuesta **con el mensaje vacío** al reclamo 5639812861 (devolución, sin mensajes ni plazo), operación
+  `diagnostico_reclamos_permiso_vacio`:
+  - Mercado Libre respondió **400 "Invalid message input"**, no 403. Pasó el control de permisos y lo
+    rechazó por el contenido.
+  - El reclamo siguió con 0 mensajes antes y después: no le llegó nada al comprador.
+  - Es una señal fuerte, no una garantía: el orden de las validaciones no está documentado. La
+    confirmación definitiva es la primera respuesta real, que manda el usuario.
 - **Los avisos `claims` no están activos**: el webhook actual ignora todo lo que no sea `questions` o
   `messages` y no hay rastro de avisos de reclamos. Hay que marcar los topics en el DevCenter (lo hace el
   usuario) y aceptarlos en el webhook. No hace falta volver a conectar la cuenta.
