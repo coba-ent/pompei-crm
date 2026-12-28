@@ -3921,6 +3921,15 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
   - El envío también lo comprueba antes de subir la factura y de enviar: si está bloqueada, no manda nada ni lo anota
     como respuesta, avisa el motivo y la pantalla pasa al aviso.
   - No aplica a preguntas, que no tienen pack, ni a compras. Responder el reclamo desde el CRM sería una spec aparte.
+  - **La etiqueta dice el motivo en vez de "Pendiente"** (pedido del usuario, 28/12/2026). En la lista de la bandeja y
+    en la cabecera de la conversación, una conversación bloqueada lleva un candado y el motivo corto:
+    - **"Reclamo abierto"** o **"En mediación"** van en rojo, porque bajan la reputación;
+    - "Venta cancelada", "Full sin entregar", "Plazo vencido" o "Bloqueada" (motivo desconocido) van en gris.
+    - Sale de lo guardado en `bloqueo_ml`. Al abrir la conversación se vuelve a consultar y la cabecera se corrige
+      sola.
+    - Sigue contando en "Pendientes", porque nadie la contestó. Las etiquetas de gestiones ("Cambio pendiente")
+      siguen igual.
+    - La ficha completa del reclamo es §7.aa.
 - **Arreglos del 16/12/2026**, por una conversación real:
   - **La bandeja reconoce las compras.** Mercado Libre también avisa de los mensajes de las **compras** que hace la
     cuenta: el vendedor aparecía como comprador y el bot le proponía una respuesta. Se reconocen porque el vendedor del

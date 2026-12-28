@@ -401,6 +401,9 @@
     /* Más oscuro que la fila elegida (celeste): si no, la etiqueta se pierde. */
     .mensajeria-badge-resuelta { background: #8fbfe8; color: #0b2540; }
     .mensajeria-badge-cerrada { background: #d5dce5; color: #3b4654; }
+    /* Conversación bloqueada por Mercado Libre: el reclamo va en rojo porque baja la reputación. */
+    .mensajeria-badge-reclamo { background: #c62828; color: #fff; }
+    .mensajeria-badge-bloqueada { background: #5f6b7a; color: #fff; }
 
     .mensajeria-panel { max-height: 78vh; }
 

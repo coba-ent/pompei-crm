@@ -56,6 +56,7 @@
     let tabla = null;
     let conversacionActualId = null;
     let conversacionActualTipo = null;
+    let conversacionActualEstado = null;
     let ultimaActualizacion = null;
     // Spec 124: ids de mensajes ya vistos (el cursor se solapa 2 s y puede repetir alguno) y
     // conversaciones con novedades todavía no abiertas (se resaltan en la lista).
@@ -325,10 +326,25 @@
                         ? '<div class="mensajeria-fila-gestiones"><span class="badge mensajeria-badge-factura"><i class="fas fa-file-invoice me-1"></i>Factura lista para enviar</span></div>' : '') +
                 '</div>' +
                 '<div class="mensajeria-fila-meta">' +
-                    '<span class="badge ' + claseBadgeEstado(row.estado) + ' mensajeria-badge-estado">' + etiquetaEstado(row.estado) + '</span>' +
+                    badgeEstado(row.estado, row.bloqueo_ml, row.bloqueo_etiqueta) +
                     '<span class="mensajeria-fila-fecha">' + escapeHtml(row.ultimo_mensaje_en || '') + '</span>' +
                 '</div>' +
             '</div>';
+    }
+
+    /** Si Mercado Libre bloqueó la conversación, eso dice más que "Pendiente": reclamo, venta cancelada… */
+    function badgeEstado(estado, motivoBloqueo, etiquetaBloqueo) {
+        if (etiquetaBloqueo) {
+            return '<span class="badge mensajeria-badge-estado ' + claseBadgeBloqueo(motivoBloqueo) + '"><i class="fas fa-lock me-1"></i>' + escapeHtml(etiquetaBloqueo) + '</span>';
+        }
+        return '<span class="badge ' + claseBadgeEstado(estado) + ' mensajeria-badge-estado">' + etiquetaEstado(estado) + '</span>';
+    }
+    /** Reclamo y mediación son urgentes (bajan la reputación); el resto es informativo. */
+    function claseBadgeBloqueo(motivo) {
+        return ['blocked_by_claim', 'blocked_by_mediation'].includes(motivo) ? 'mensajeria-badge-reclamo' : 'mensajeria-badge-bloqueada';
+    }
+    function pintarEstadoCabecera(estado, motivoBloqueo, etiquetaBloqueo) {
+        $('#mensajeria-conversacion-estado').replaceWith($(badgeEstado(estado, motivoBloqueo, etiquetaBloqueo)).attr('id', 'mensajeria-conversacion-estado'));
     }
 
     function claseBadgeEstado(estado) {
@@ -398,12 +414,16 @@
     /** Lo guardado puede tener unos minutos: se vuelve a preguntar sin demorar la apertura. */
     function consultarBloqueo(id) {
         $.get(rutas.show + '/' + id + '/bloqueo').done(function (resp) {
-            if (resp.ok && id === conversacionActualId && conversacionActualTipo !== 'compra') { pintarBloqueo(resp.bloqueo, false); }
+            if (resp.ok && id === conversacionActualId && conversacionActualTipo !== 'compra') {
+                pintarBloqueo(resp.bloqueo, false);
+                pintarEstadoCabecera(conversacionActualEstado, resp.motivo, resp.etiqueta);
+            }
         });
     }
 
     function renderizarConversacion(conversacion) {
         conversacionActualTipo = conversacion.tipo;
+        conversacionActualEstado = conversacion.estado;
         $('#btn-mensajeria-contexto')
             .html({ pregunta: '<i class="fas fa-box-open me-1"></i> Ver producto', compra: '<i class="fas fa-truck me-1"></i> Ver compra' }[conversacion.tipo]
                 || '<i class="fas fa-receipt me-1"></i> Ver venta');
@@ -428,9 +448,7 @@
         $('#mensajeria-conversacion-avatar').attr('class', 'mensajeria-avatar ' + tonoAvatar(nombre)).text(iniciales(nombre));
         $('#mensajeria-conversacion-titulo').text(nombre);
         $('#mensajeria-conversacion-subtitulo').text(referencia || '');
-        $('#mensajeria-conversacion-estado')
-            .attr('class', 'badge mensajeria-badge-estado ' + claseBadgeEstado(conversacion.estado))
-            .text(etiquetaEstado(conversacion.estado));
+        pintarEstadoCabecera(conversacion.estado, conversacion.bloqueo_ml, conversacion.bloqueo_etiqueta);
 
         ultimoMensajeId = conversacion.ultimo_mensaje_id;
         conversacionPendiente = conversacion.estado === 'pendiente';

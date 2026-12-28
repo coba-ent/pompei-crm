@@ -29,6 +29,15 @@ class BloqueoConversacionMercadoLibre
         'blocked_by_time' => 'pasó el plazo para seguir escribiendo en esta venta.',
     ];
 
+    /** Lo que se ve en la etiqueta de la conversación, en lugar de "Pendiente" (28/12/2026). */
+    private const ETIQUETAS = [
+        'blocked_by_claim' => 'Reclamo abierto',
+        'blocked_by_mediation' => 'En mediación',
+        'blocked_by_cancelled_order' => 'Venta cancelada',
+        'blocked_by_fulfillment' => 'Full sin entregar',
+        'blocked_by_time' => 'Plazo vencido',
+    ];
+
     public function __construct(private readonly ClienteMercadoLibre $cliente) {}
 
     /** Sólo las ventas: las preguntas no tienen pack y en las compras ya no se responde. */
@@ -90,5 +99,15 @@ class BloqueoConversacionMercadoLibre
         }
 
         return 'Mercado Libre bloqueó esta conversación: '.(self::MOTIVOS[$bloqueo] ?? 'no deja escribir en esta venta. Revisala desde Mercado Libre.');
+    }
+
+    /** La etiqueta corta para la bandeja, o null si se puede escribir. */
+    public static function etiqueta(?string $bloqueo): ?string
+    {
+        if ($bloqueo === null || $bloqueo === '') {
+            return null;
+        }
+
+        return self::ETIQUETAS[$bloqueo] ?? 'Bloqueada';
     }
 }

@@ -109,4 +109,25 @@ class ConversacionBloqueadaTest extends TestCase
         $this->getJson("/mensajeria/{$pregunta->id}/bloqueo")->assertOk()->assertJsonPath('bloqueo', null);
         Http::assertNothingSent();
     }
+
+    /** En la bandeja dice el motivo del bloqueo en lugar de "Pendiente" (pedido del 28/12/2026). */
+    public function test_la_bandeja_y_la_cabecera_dicen_el_motivo_en_vez_de_pendiente(): void
+    {
+        $fila = fn () => $this->getJson('/mensajeria/datatable?draw=1&start=0&length=10')->assertOk()->json('data.0');
+
+        $this->assertNull($fila()['bloqueo_etiqueta']);
+
+        $this->conversacion->update(['bloqueo_ml' => 'blocked_by_claim']);
+        $this->assertSame('Reclamo abierto', $fila()['bloqueo_etiqueta']);
+        $this->assertSame('blocked_by_claim', $fila()['bloqueo_ml']);
+        $this->getJson("/mensajeria/{$this->conversacion->id}")->assertJsonPath('conversacion.bloqueo_etiqueta', 'Reclamo abierto');
+
+        $this->conversacion->update(['bloqueo_ml' => 'blocked_by_cancelled_order', 'bloqueo_ml_revisado_en' => now()]);
+        $this->assertSame('Venta cancelada', $fila()['bloqueo_etiqueta']);
+        $this->getJson("/mensajeria/{$this->conversacion->id}/bloqueo")
+            ->assertJsonPath('etiqueta', 'Venta cancelada')->assertJsonPath('motivo', 'blocked_by_cancelled_order');
+
+        $this->conversacion->update(['bloqueo_ml' => 'blocked_by_algo_nuevo']);
+        $this->assertSame('Bloqueada', $fila()['bloqueo_etiqueta']);
+    }
 }

@@ -87,6 +87,7 @@ class ConversacionController extends Controller
             })
             ->addColumn('gestiones', fn (MercadoLibreConversacion $c) => $c->gestionesAbiertas
                 ->map(fn (MercadoLibreGestion $g) => ['tipo' => $g->tipo, 'etiqueta' => $g->etiqueta()])->values()->all())
+            ->addColumn('bloqueo_etiqueta', fn (MercadoLibreConversacion $c) => BloqueoConversacionMercadoLibre::etiqueta($c->bloqueo_ml))
             ->removeColumn('gestiones_abiertas')
             ->editColumn('ultimo_mensaje_en', fn (MercadoLibreConversacion $c) => $c->ultimo_mensaje_en?->local()->format('d/m/Y H:i'))
             ->filterColumn('comprador', fn ($query, $palabra) => FiltrosBandeja::buscar($query, (string) $palabra))
@@ -112,6 +113,7 @@ class ConversacionController extends Controller
             'resuelta_por' => $conversacion->resueltaPor?->name,
             // Lo último que se sabe; la pantalla lo vuelve a preguntar aparte (bloqueo()) sin demorar la apertura.
             'bloqueo' => BloqueoConversacionMercadoLibre::texto($conversacion->bloqueo_ml),
+            'bloqueo_etiqueta' => BloqueoConversacionMercadoLibre::etiqueta($conversacion->bloqueo_ml),
             'sugerencias' => $sugerencias->map(fn (MercadoLibreSugerencia $s) => $s->paraPantalla($facturas))->all(),
             'factura' => $this->facturaParaAdjuntar($conversacion),
             'sugerencias_contestadas' => $bot ? $conversacion->sugerencias()->yaContestadas()
@@ -133,7 +135,8 @@ class ConversacionController extends Controller
     {
         $bloqueo->actualizar($conversacion);
 
-        return response()->json(['ok' => true, 'bloqueo' => BloqueoConversacionMercadoLibre::texto($conversacion->bloqueo_ml)]);
+        return response()->json(['ok' => true, 'bloqueo' => BloqueoConversacionMercadoLibre::texto($conversacion->bloqueo_ml),
+            'motivo' => $conversacion->bloqueo_ml, 'etiqueta' => BloqueoConversacionMercadoLibre::etiqueta($conversacion->bloqueo_ml)]);
     }
 
     /**
