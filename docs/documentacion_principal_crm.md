@@ -3939,7 +3939,9 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     disponibles (y la obligatoria), efecto en la reputación, estado de la devolución y resolución al cerrar.
   - **Sincronización**: `mercadolibre:sincronizar-reclamos` cada 10 minutos (abiertos, actualizados recientemente, y los
     que el CRM tenía abiertos para registrar el cierre) y relectura al abrir la ficha si pasaron más de 2 minutos. Si
-    Mercado Libre falla, queda lo último guardado. Carga inicial con `--inicial`. **Mejora futura anotada**: activar los
+    Mercado Libre falla, queda lo último guardado. Carga inicial con `--inicial`. La búsqueda de los cerrados lleva
+    `status=closed`: sin un `status`, Mercado Libre contesta 400 "at least one filter parameter must be provided"
+    (`players.*` y `range` no cuentan como filtro; visto en la primera carga en producción, 28/12/2026). **Mejora futura anotada**: activar los
     avisos inmediatos `claims`/`claims_actions` en el DevCenter y aceptarlos en el webhook.
   - **"Espera a Pompei"**: abierto, que no sea cancelación (`cancel_purchase`, `cancel_sale`, `ml_case`, `service`), y
     que le toque a Pompei según Mercado Libre, o tenga una acción obligatoria, o esté en mediación.

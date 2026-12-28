@@ -63,6 +63,9 @@ trait SimulaReclamosMl
 
             if (str_ends_with($ruta, '/claims/search')) {
                 parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $q);
+                if (! isset($q['status'])) {
+                    return Http::response(['message' => 'atLeastOneFilterProvided: at least one filter parameter must be provided'], 400);
+                }
                 $lista = array_values(array_filter($this->mlReclamos, fn ($c) => ! isset($q['status']) || $c['status'] === $q['status']));
 
                 return Http::response(['data' => $lista, 'paging' => ['total' => count($lista), 'offset' => 0, 'limit' => 100]]);

@@ -60,7 +60,9 @@ class SincronizadorReclamos
         $desde = $inicial
             ? ['range' => 'date_created:after:'.$this->fechaMl(now()->subDays(self::DIAS_CARGA_INICIAL))]
             : ['range' => 'last_updated:after:'.$this->fechaMl($this->ultimaCorrida()->subMinutes(self::MARGEN_MINUTOS))];
-        $recientes = $this->buscar($base + $desde + ['sort' => 'last_updated:desc']);
+        // Los abiertos ya vinieron arriba: acá los cerrados. Sin `status` Mercado Libre contesta 400 "at least one
+        // filter parameter must be provided" (comprobado en producción el 28/12/2026: `players.*` y `range` no cuentan).
+        $recientes = $this->buscar($base + ['status' => MercadoLibreReclamo::CERRADO] + $desde + ['sort' => 'last_updated:desc']);
 
         $vistos = [];
         foreach (array_merge($abiertos ?? [], $recientes ?? []) as $datos) {

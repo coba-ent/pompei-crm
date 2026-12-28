@@ -34,9 +34,11 @@ class SincronizarReclamosTest extends TestCase
                 'attachments' => [['filename' => 'foto_1.jpg', 'original_filename' => 'IMG.jpg', 'type' => 'image/jpeg', 'size' => 10]]],
         ];
 
+        $this->mlReclamos[5600000001] = $this->reclamoMl(5600000001, ['status' => 'closed', 'resource_id' => 1]);
         $this->sincronizar(true);
+        $this->assertSame(2, MercadoLibreReclamo::count());
 
-        $r = MercadoLibreReclamo::firstOrFail();
+        $r = MercadoLibreReclamo::where('ml_claim_id', 5643016430)->firstOrFail();
         $this->assertSame($orden->id, $r->ml_orden_id);
         $this->assertSame($conv->id, $r->ml_conversacion_id);
         $this->assertTrue($r->espera_a_pompei);
@@ -54,7 +56,7 @@ class SincronizarReclamosTest extends TestCase
         $this->assertTrue($novedad->equalTo($r->fresh()->novedad_en));
 
         // La carga inicial pide los de 90 días; ninguna escritura hacia Mercado Libre.
-        Http::assertSent(fn (Request $q) => str_contains(urldecode($q->url()), 'range=date_created:after:'));
+        Http::assertSent(fn (Request $q) => str_contains(urldecode($q->url()), 'range=date_created:after:') && str_contains($q->url(), 'status=closed'));
         Http::assertNotSent(fn (Request $q) => $q->method() !== 'GET');
     }
 
