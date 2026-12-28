@@ -3930,6 +3930,33 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     - Sigue contando en "Pendientes", porque nadie la contestó. Las etiquetas de gestiones ("Cambio pendiente")
       siguen igual.
     - La ficha completa del reclamo es §7.aa.
+- **Spec 134 — reclamos de Mercado Libre (📝 especificada el 28/12/2026, sin implementar)**: los reclamos pasan a ser una
+  entidad propia del CRM. Análisis previo y comprobaciones en producción en §7.aa. Decisiones del usuario: permisos de
+  mensajería (ver/responder), cancelaciones del comprador guardadas pero ocultas por defecto y sin alerta, carga inicial
+  de abiertos + cerrados de los últimos 90 días, y sólo consulta periódica. Reglas:
+  - **Entidad** `ml_reclamos` (+ `ml_reclamo_mensajes`), vinculada a la orden/venta y a la conversación cuando existen.
+    Guarda tipo, etapa, estado, motivo legible, a quién le toca, vencimiento, textos de Mercado Libre, acciones
+    disponibles (y la obligatoria), efecto en la reputación, estado de la devolución y resolución al cerrar.
+  - **Sincronización**: `mercadolibre:sincronizar-reclamos` cada 10 minutos (abiertos, actualizados recientemente, y los
+    que el CRM tenía abiertos para registrar el cierre) y relectura al abrir la ficha si pasaron más de 2 minutos. Si
+    Mercado Libre falla, queda lo último guardado. Carga inicial con `--inicial`. **Mejora futura anotada**: activar los
+    avisos inmediatos `claims`/`claims_actions` en el DevCenter y aceptarlos en el webhook.
+  - **"Espera a Pompei"**: abierto, que no sea cancelación (`cancel_purchase`, `cancel_sale`, `ml_case`, `service`), y
+    que le toque a Pompei según Mercado Libre, o tenga una acción obligatoria, o esté en mediación.
+  - **Barra superior**: ícono propio de reclamos (aparte de la campanita y de Monitoreo) con la cantidad de reclamos que
+    esperan a Pompei. No se apaga con "visto": baja cuando deja de tocarle a Pompei. Orden: acción obligatoria con
+    vencimiento (cuenta regresiva), luego reputación, luego el resto. Lo nuevo (reclamo nuevo, mensaje del comprador o
+    del mediador, cambio de etapa o de responsable) se resalta por usuario hasta abrir la ficha. Nunca un toast.
+  - **Ficha**: en la conversación bloqueada por reclamo reemplaza al aviso; los reclamos sin conversación se abren con
+    `/mensajeria?reclamo={id}`, y desde la pantalla en un modal. Muestra los textos de Mercado Libre, mensajes y
+    adjuntos, y —con permiso de responder y sólo si Mercado Libre lo habilita— un cuadro para contestar al comprador
+    (etapa reclamo) o al mediador (mediación): texto hasta 2000 caracteres, hasta 5 adjuntos JPG/PNG/PDF de 5 MB, y la
+    factura de la venta con un clic. Si falla un adjunto no se manda nada; antes de enviar se relee si sigue
+    habilitado. Cada respuesta queda auditada.
+  - **Pantalla "Reclamos de Mercado Libre"** en el desplegable Mensajería: DataTable con filtros Me toca / Abiertos /
+    Cerrados / tipo, y menú de fila (ficha, venta, conversación, Mercado Libre). La venta muestra "Reclamo abierto" o
+    "Tuvo reclamo".
+  - **Fuera de alcance**: acciones que mueven plata o mercadería (paso 2) y cualquier participación del bot.
 - **Arreglos del 16/12/2026**, por una conversación real:
   - **La bandeja reconoce las compras.** Mercado Libre también avisa de los mensajes de las **compras** que hace la
     cuenta: el vendedor aparecía como comprador y el bot le proponía una respuesta. Se reconocen porque el vendedor del
@@ -5020,6 +5047,9 @@ Tiendanube).
    más adelante?
 
 ### 7.aa Requerimiento — reclamos de Mercado Libre como entidad propia, con alerta en la barra superior (28/12/2026)
+
+> **Pasó a la spec 134** (`specs/134-reclamos-ml/`), resumida en la sección de mensajería. Este apartado queda como
+> análisis previo.
 
 **Pedido del usuario (28/12/2026):** los reclamos se tratan como una **entidad nueva** del CRM, no como un
 detalle de la conversación. Van en las **alertas de la barra superior** porque son importantes: hay que

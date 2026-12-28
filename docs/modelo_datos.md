@@ -1834,6 +1834,27 @@ para impedir dos respuestas exitosas al mismo mensaje (condición de carrera ent
 'exito' THEN ml_mensaje_id ELSE NULL END`) con índice único sobre ella, porque MySQL no soporta índices
 únicos parciales nativos.
 
+### `ml_reclamos` (spec 134, 28/12/2026)
+
+Un reclamo de Mercado Libre en que Pompei es la parte reclamada (`respondent`), de cualquier tipo. Se sincroniza cada 10
+minutos. Columnas: `ml_claim_id` (único), `tipo` (`mediations`, `returns`, `fulfillment`, `ml_case`, `cancel_purchase`,
+`cancel_sale`, `change`, `service`), `etapa` (`claim`, `dispute`, `recontact`, `stale`, `none`), `estado`
+(`opened`/`closed`), `motivo_id` (`reason_id`) y `motivo_texto` (texto legible, guardado una vez), `recurso` y
+`recurso_id_ml` (normalmente la orden de ML), `ml_orden_id` (FK nullable → `ml_ordenes`), `ml_conversacion_id` (FK
+nullable → `ml_conversaciones`), `comprador_ml_id`, `responsable_accion`, `vence_en`, `titulo`, `descripcion`,
+`problema` (de `/detail`), `acciones` (json, acciones disponibles para Pompei), `accion_obligatoria` y
+`accion_obligatoria_vence_en`, `afecta_reputacion`, `con_incentivo`, `devolucion_estado` (sólo `returns`), `resolucion`
+(json), `espera_a_pompei` (booleano calculado al guardar, indexado: alimenta la barra y el filtro "Me toca"),
+`novedad_en`, `abierto_en`, `actualizado_ml_en`, `cerrado_en`, `sincronizado_en`. Fechas `dateTime` en UTC.
+
+### `ml_reclamo_mensajes` (spec 134)
+
+Mensajes de un reclamo (canal distinto de `ml_mensajes`: hay mediador y otros roles). Columnas: `ml_reclamo_id` (FK,
+cascade), `hash` (único; el de ML o uno armado), `remitente_rol`, `destinatario_rol`, `texto`, `adjuntos` (json),
+`etapa`, `estado`, `moderacion`, `enviado_en`, `leido_en`, `enviado_por_user_id` (FK nullable → `users`, cuando salió
+del CRM). La auditoría de cada respuesta va por `AuditoriaService` y `ml_operaciones_log`. El "visto" de la barra usa
+`notificaciones_leidas` con claves `reclamo:{id}:{novedad}`.
+
 ### `permisos` (módulo nuevo)
 
 Se agrega el módulo `mensajeria` con acciones `ver` y `responder` (separadas, para poder dar acceso de
