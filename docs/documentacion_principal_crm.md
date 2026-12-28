@@ -3898,6 +3898,20 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     suyo con nombre propio ("Reabrir el cambio"), y su etiqueta dice **"Cambio resuelto"**, no "Cambio pendiente".
   - El bloque naranja de lo anotado ocupa un renglón; el mensaje completo se despliega. Detalle en
     `specs/130-resolver-conversacion-ml/`.
+- **Conversación bloqueada por Mercado Libre (arreglo del 28/12/2026)**: con un **reclamo abierto** o la **venta
+  cancelada**, Mercado Libre cierra la mensajería de la venta y rechaza cualquier envío. El CRM lo mostraba como "Mercado
+  Libre rechazó la operación por falta de permisos", y en un caso real se intentó 7 veces seguidas. Reglas:
+  - Al abrir una conversación de post-venta, la pantalla consulta aparte, sin demorar la apertura, el estado del pack en
+    Mercado Libre (`conversation_status`, sin marcar nada como leído). Si está bloqueada, en lugar del cuadro de
+    respuesta se ve **"Mercado Libre bloqueó esta conversación: hay un reclamo abierto. Respondé desde el reclamo en
+    Mercado Libre (Ventas → Reclamos)"**, o el motivo que corresponda: venta cancelada, mediación, Full no entregado,
+    plazo vencido; un motivo desconocido muestra un texto general.
+  - El motivo se guarda en la conversación (`ml_conversaciones.bloqueo_ml`) y se vuelve a consultar si pasaron más de
+    2 minutos: cuando el reclamo se cierra y Mercado Libre la libera, el cuadro vuelve solo. Si Mercado Libre no
+    contesta, queda lo último que se sabía.
+  - El envío también lo comprueba antes de subir la factura y de enviar: si está bloqueada, no manda nada ni lo anota
+    como respuesta, avisa el motivo y la pantalla pasa al aviso.
+  - No aplica a preguntas, que no tienen pack, ni a compras. Responder el reclamo desde el CRM sería una spec aparte.
 - **Arreglos del 16/12/2026**, por una conversación real:
   - **La bandeja reconoce las compras.** Mercado Libre también avisa de los mensajes de las **compras** que hace la
     cuenta: el vendedor aparecía como comprador y el bot le proponía una respuesta. Se reconocen porque el vendedor del

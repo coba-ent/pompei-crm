@@ -385,6 +385,23 @@
         }
     }
 
+    /**
+     * Mercado Libre bloquea la mensajería de una venta con reclamo abierto o cancelada: se avisa y
+     * no se deja escribir, en vez de dejar mandar algo que vuelve con "falta de permisos".
+     */
+    function pintarBloqueo(bloqueo, esCompra) {
+        $('#form-responder-mensajeria').toggleClass('d-none', esCompra || !!bloqueo);
+        $('#mensajeria-aviso-bloqueo').toggleClass('d-none', !bloqueo);
+        $('#mensajeria-aviso-bloqueo-texto').text(bloqueo || '');
+    }
+
+    /** Lo guardado puede tener unos minutos: se vuelve a preguntar sin demorar la apertura. */
+    function consultarBloqueo(id) {
+        $.get(rutas.show + '/' + id + '/bloqueo').done(function (resp) {
+            if (resp.ok && id === conversacionActualId && conversacionActualTipo !== 'compra') { pintarBloqueo(resp.bloqueo, false); }
+        });
+    }
+
     function renderizarConversacion(conversacion) {
         conversacionActualTipo = conversacion.tipo;
         $('#btn-mensajeria-contexto')
@@ -392,8 +409,9 @@
                 || '<i class="fas fa-receipt me-1"></i> Ver venta');
         // En una compra del otro lado hay un vendedor: Mercado Libre sólo deja contestarle desde allá.
         const esCompra = conversacion.tipo === 'compra';
-        $('#form-responder-mensajeria').toggleClass('d-none', esCompra);
         $('#mensajeria-aviso-compra').toggleClass('d-none', !esCompra);
+        pintarBloqueo(conversacion.bloqueo, esCompra);
+        if (!esCompra && conversacion.tipo !== 'pregunta') { consultarBloqueo(conversacion.id); }
         (conversacion.mensajes || []).forEach((m) => mensajesVistos.add(m.id));
         $('#mensajeria-sin-seleccion').addClass('d-none');
         $('#mensajeria-conversacion').removeClass('d-none mensajeria-cargando').addClass('d-flex');
@@ -883,7 +901,8 @@
                     const mensaje = (xhr.responseJSON && xhr.responseJSON.message) || 'No se pudo enviar la respuesta.';
                     toast('error', mensaje);
                     // Lo escrito queda; lo que se puede mandar pudo haber cambiado.
-                    if (datos.adjuntar_factura && conversacionActualId === id) { abrirConversacion(id); }
+                    const bloqueada = !!(xhr.responseJSON && xhr.responseJSON.bloqueada);
+                    if ((datos.adjuntar_factura || bloqueada) && conversacionActualId === id) { abrirConversacion(id); }
                 })
                 .always(function () {
                     enviando.delete(id);

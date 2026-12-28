@@ -15,6 +15,7 @@ use App\Services\Documentos\GeneradorPdf;
 use App\Services\MercadoLibre\Bot\FacturasDeLaCompra;
 use App\Services\MercadoLibre\Bot\GestionesMercadoLibre;
 use App\Services\MercadoLibre\Bot\SugerenciasDeFactura;
+use App\Services\MercadoLibre\Mensajeria\BloqueoConversacionMercadoLibre;
 use App\Services\MercadoLibre\Mensajeria\ContextoConversacion;
 use App\Services\MercadoLibre\Mensajeria\EnvioRespuestaMercadoLibre;
 use App\Services\MercadoLibre\Mensajeria\FiltrosBandeja;
@@ -109,6 +110,8 @@ class ConversacionController extends Controller
             ] + $m->makeHidden('adjuntos')->toArray())->all(),
             'ultimo_mensaje_id' => $conversacion->ultimoMensaje()?->id,
             'resuelta_por' => $conversacion->resueltaPor?->name,
+            // Lo último que se sabe; la pantalla lo vuelve a preguntar aparte (bloqueo()) sin demorar la apertura.
+            'bloqueo' => BloqueoConversacionMercadoLibre::texto($conversacion->bloqueo_ml),
             'sugerencias' => $sugerencias->map(fn (MercadoLibreSugerencia $s) => $s->paraPantalla($facturas))->all(),
             'factura' => $this->facturaParaAdjuntar($conversacion),
             'sugerencias_contestadas' => $bot ? $conversacion->sugerencias()->yaContestadas()
@@ -123,6 +126,14 @@ class ConversacionController extends Controller
                     'aviso' => $this->posteriores->motivo($g),
                 ])->all(),
         ])]);
+    }
+
+    /** Si Mercado Libre bloqueó la conversación (reclamo, venta cancelada): se consulta al abrirla. */
+    public function bloqueo(MercadoLibreConversacion $conversacion, BloqueoConversacionMercadoLibre $bloqueo): JsonResponse
+    {
+        $bloqueo->actualizar($conversacion);
+
+        return response()->json(['ok' => true, 'bloqueo' => BloqueoConversacionMercadoLibre::texto($conversacion->bloqueo_ml)]);
     }
 
     /**

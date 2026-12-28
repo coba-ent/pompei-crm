@@ -38,6 +38,7 @@ class EnvioRespuestaMercadoLibre
         private readonly FacturasDeLaCompra $facturas,
         private readonly GeneradorPdf $pdf,
         private readonly GestionesMercadoLibre $gestiones,
+        private readonly BloqueoConversacionMercadoLibre $bloqueo,
     ) {}
 
     /**
@@ -105,6 +106,16 @@ class EnvioRespuestaMercadoLibre
             $posterior = true;
         }
 
+        // Con un reclamo abierto o la venta cancelada, Mercado Libre rechaza el envío con un 403 que
+        // se veía como "falta de permisos". Se pregunta antes de subir la factura y de enviar.
+        $lecturaPack = null;
+        if ($conversacion->tipo !== 'pregunta') {
+            $lecturaPack = $this->bloqueo->leer($conversacion);
+            if ($aviso = BloqueoConversacionMercadoLibre::texto($conversacion->bloqueo_ml)) {
+                return $this->rechazo($aviso) + ['bloqueada' => true];
+            }
+        }
+
         $adjuntos = [];
 
         if ($adjuntarFactura) {
@@ -120,7 +131,7 @@ class EnvioRespuestaMercadoLibre
                 'question_id' => (int) $mensaje->ml_id,
                 'text' => $texto,
             ])
-            : $this->enviarPostVenta($conversacion, $texto, array_column($adjuntos, 'ml_adjunto_id'));
+            : $this->enviarPostVenta($conversacion, $texto, array_column($adjuntos, 'ml_adjunto_id'), $lecturaPack);
 
         $resultado = $respuestaMl->exito ? 'exito' : 'error';
 
@@ -270,7 +281,7 @@ class EnvioRespuestaMercadoLibre
      * puede ser NULL si la orden todavía no se sincronizó al CRM, lo que armaba
      * `/messages/packs//sellers/...` → 404 de ML; bug real detectado 02/08/2026).
      */
-    private function enviarPostVenta(MercadoLibreConversacion $conversacion, string $texto, array $adjuntos = []): RespuestaMercadoLibre
+    private function enviarPostVenta(MercadoLibreConversacion $conversacion, string $texto, array $adjuntos = [], ?RespuestaMercadoLibre $lectura = null): RespuestaMercadoLibre
     {
         // Sin adjuntos la clave no se manda: Mercado Libre pide sacarla.
         $extra = $adjuntos ? ['attachments' => $adjuntos] : [];
@@ -282,7 +293,8 @@ class EnvioRespuestaMercadoLibre
         // por el agente de ML, `conversation_status.path` trae `/conversations/{type}` y hay que
         // enviar por esa ruta con el agente del sitio como destinatario (la ruta estándar da 409).
         // `mark_as_read=false`: leer el pack no puede marcar como leído lo que Pompei ve en ML.
-        $lectura = $this->cliente->obtener('mensajeria_post_venta_pack', "/messages/packs/{$packId}/sellers/{$sellerId}", [
+        // La lectura ya la hizo el control de bloqueo antes de enviar: no se repite.
+        $lectura ??= $this->cliente->obtener('mensajeria_post_venta_pack', "/messages/packs/{$packId}/sellers/{$sellerId}", [
             'tag' => 'post_sale', 'mark_as_read' => 'false', 'limit' => 1,
         ]);
         $ruta = $lectura->fallo() ? '' : (string) ($lectura->datos['conversation_status']['path'] ?? '');

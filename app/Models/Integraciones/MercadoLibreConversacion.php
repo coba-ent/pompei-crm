@@ -25,12 +25,13 @@ class MercadoLibreConversacion extends Model
     protected $fillable = [
         'tipo', 'comprador_ml_id', 'comprador_nickname', 'publicacion_id_ml',
         'ml_publicacion_producto_id', 'ml_orden_id', 'pack_id_ml', 'estado', 'ultimo_mensaje_en',
-        'resuelta_en', 'resuelta_por', 'resuelta_mensaje_id',
+        'resuelta_en', 'resuelta_por', 'resuelta_mensaje_id', 'bloqueo_ml', 'bloqueo_ml_revisado_en',
     ];
 
     protected $casts = [
         'ultimo_mensaje_en' => 'datetime',
         'resuelta_en' => 'datetime',
+        'bloqueo_ml_revisado_en' => 'datetime',
     ];
 
     public function esCompra(): bool

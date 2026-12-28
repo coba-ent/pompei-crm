@@ -134,6 +134,11 @@
                                 <i class="fas fa-truck me-1"></i> Esta es una compra nuestra: al vendedor se le contesta desde Mercado Libre, y la respuesta aparece acá sola.
                             </div>
 
+                            {{-- Reclamo abierto o venta cancelada: Mercado Libre cerró la mensajería de la venta. --}}
+                            <div id="mensajeria-aviso-bloqueo" class="mensajeria-solo-lectura d-none">
+                                <i class="fas fa-lock me-1"></i> <span id="mensajeria-aviso-bloqueo-texto"></span>
+                            </div>
+
                             @can('mensajeria.responder')
                                 <form id="form-responder-mensajeria" class="mensajeria-form-responder">
                                     {{-- La venta está facturada: se puede adjuntar sin depender de la sugerencia. --}}
