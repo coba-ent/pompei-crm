@@ -5010,6 +5010,210 @@ Tiendanube).
 5. **Otros depósitos:** ¿la elección es siempre entre Local y Tornus, o puede sumarse otro depósito
    más adelante?
 
+### 7.aa Requerimiento — reclamos de Mercado Libre como entidad propia, con alerta en la barra superior (28/12/2026)
+
+**Pedido del usuario (28/12/2026):** los reclamos se tratan como una **entidad nueva** del CRM, no como un
+detalle de la conversación. Van en las **alertas de la barra superior** porque son importantes: hay que
+resolverlos cuanto antes porque bajan la reputación en Mercado Libre. Cuando una conversación pasa a
+reclamo, Mercado Libre la bloquea (ver "Conversación bloqueada por Mercado Libre", arreglo del 28/12/2026).
+Hoy el CRM sólo muestra ese aviso y hay que contestar desde Mercado Libre. Se prevé hacer la spec el
+28/12/2026. Este apartado es el análisis previo.
+
+#### Qué es un reclamo para Mercado Libre (documentación oficial, `post-purchase/v1/claims`)
+
+- **Tipo** (`type`): `mediations` (reclamo entre comprador y vendedor), `returns` (devolución; no tiene
+  mensajes), `fulfillment` (comprador contra Mercado Libre, ventas Full), `ml_case`, `cancel_purchase`
+  (cancela el comprador), `cancel_sale` (cancela el vendedor), `change` (cambio de producto) y `service`.
+- **Etapa** (`stage`): `claim` (comprador y vendedor), `dispute` (mediación con un representante de
+  Mercado Libre), `recontact` (alguien vuelve a escribir después del cierre), `stale` y `none`.
+- **Estado** (`status`): `opened` o `closed`. Al cerrarse trae `resolution`: motivo (`payment_refunded`,
+  `item_returned`, `respondent_timeout` = el vendedor no respondió, …), quién cerró, a favor de quién y si
+  Mercado Libre aplicó cobertura.
+- **Motivo** (`reason_id`): prefijo PNR (no recibido), PDD (distinto o defectuoso) o CS (cancelada). El
+  texto legible sale de `/claims/reasons/{id}`. Ejemplo: PDD9939 = "llegó en buenas condiciones pero no lo
+  quiero".
+- **Recurso** (`resource` + `resource_id`): normalmente `order` con el id de la **orden de Mercado Libre**.
+  Así se cruza con `ml_ordenes.ml_order_id`, y desde ahí con la venta y la conversación.
+- **A quién le toca y hasta cuándo**:
+  - `/detail` trae `action_responsible` (seller, buyer o mediator), `due_date`, un título y una
+    descripción ya redactados por Mercado Libre, y el problema.
+  - En `players[respondent].available_actions` vienen las acciones que puede hacer Pompei. Cada una trae
+    `mandatory` y `due_date`, y en todo el reclamo **una sola** acción es obligatoria.
+- **Reputación** (`/affects-reputation`): `affected`, `not_affected` o `not_applies`. Con
+  `has_incentive=true`, contestar bien dentro de las 48 h evita que afecte la reputación.
+- **Historial**: `/actions-history` y `/status-history`.
+- **Mensajes del reclamo**: se leen con `GET /claims/{id}/messages`. Cada mensaje trae un `hash` único
+  para no duplicar, roles de remitente y destinatario, adjuntos, etapa y moderación. Los mensajes de la
+  contraparte moderados no llegan.
+- **Contestar**:
+  - Se contesta con `POST /claims/{id}/actions/send-message`, indicando `receiver_role`: `complainant`
+    en etapa claim, `mediator` en etapa dispute.
+  - Sólo se puede si la acción `send_message_to_*` figura en `available_actions`.
+  - Los adjuntos se suben antes con `POST /claims/{id}/attachments`: JPG, PNG o PDF, hasta 5 MB, nombre
+    de hasta 125 caracteres con `a-zA-Z0-9._-`.
+  - Los adjuntos recibidos se bajan con `/attachments/{archivo}/download`.
+- **Acciones de resolución**: `refund`, `allow_partial_refund`, `allow_return` / `allow_return_label`,
+  `open_dispute`, `send_potential_shipping`, `add_shipping_evidence`, `send_tracking_number` y
+  `return_review`. La devolución en sí se sigue en `/post-purchase/v2/claims/{id}/returns`.
+- **Avisos**: topics `claims` (se abre o cambia un reclamo) y `claims_actions` (alguien hizo una acción).
+  Se activan en la aplicación del DevCenter, sección Post Purchase.
+
+#### Qué se comprobó en producción (28/12/2026, sólo lectura, operación `diagnostico_reclamos_lectura`)
+
+- **Leer funciona con la aplicación actual, sin permisos nuevos**: búsqueda de reclamos de la cuenta,
+  detalle, mensajes, "afecta reputación" y devolución (`returns` v2) respondieron 200.
+- **Contestar no se comprobó**: sólo se sabe mandando un mensaje real a un reclamo real. Es muy probable que
+  funcione, porque la aplicación ya escribe en la mensajería post-venta, y el "falta de permisos" visto antes
+  era el bloqueo de la conversación, no un permiso faltante. Se confirma con la primera respuesta real, que
+  hace el usuario.
+- **Los avisos `claims` no están activos**: el webhook actual ignora todo lo que no sea `questions` o
+  `messages` y no hay rastro de avisos de reclamos. Hay que marcar los topics en el DevCenter (lo hace el
+  usuario) y aceptarlos en el webhook. No hace falta volver a conectar la cuenta.
+- **Cómo buscarlos**:
+  - Funciona `players.user_id` + `players.role=respondent` (+ `status`, `sort`, `limit`, `range`).
+  - La búsqueda por `pack_id` devuelve 400 ("at least one filter parameter must be provided").
+  - Para cruzar con el CRM alcanza con `resource_id` contra `ml_ordenes.ml_order_id`. Así cruzaron los
+    dos abiertos.
+  - Una prueba anterior por `order_id` dio 0 resultados, pero se le pasó por error el id interno del CRM,
+    no el de Mercado Libre.
+- **Volumen**:
+  - 1.131 reclamos cerrados en la historia de la cuenta.
+  - Los 50 más recientes cubren del 27/10 al 21/12/2026, unos 25 por mes: 21 `cancel_purchase` (PNR),
+    19 `mediations` en `dispute`, 3 en `recontact`, 4 `mediations` en `claim` y 3 `returns`.
+  - Es poco volumen: se puede traer el historial reciente sin problema.
+- **Los 2 abiertos hoy**:
+  - **5643016430** — `mediations`, etapa `claim`, PDD. Es la venta 27350 (orden CRM 1756, que ya figuraba
+    `en_mediacion`) y la conversación 181, bloqueada por reclamo.
+    - **Le toca a Pompei**: tiene la acción obligatoria `send_message_to_complainant`, que **vence el
+      29/12/2026 22:43 (hora -04:00 de Mercado Libre = 23:43 de Argentina)**. Mercado Libre lo titula
+      "Reclamo abierto para resolver hasta mañana al final del día".
+    - El comprador mandó 2 mensajes, uno con adjunto.
+    - Hoy figura `not_affected` en reputación.
+    - Otras acciones posibles: `refund`, `open_dispute`, `allow_return` y `allow_partial_refund`.
+  - **5639812861** — `returns`, PDD9939 (no lo quiere). Es la venta 27216 (orden CRM 1701), **sin
+    conversación en el CRM**.
+    - La devolución está en `label_generated`, total.
+    - Le toca al comprador (`action_responsible=complainant`).
+    - No tiene mensajes.
+- **Lo que ya existía**: `ml_ordenes.en_mediacion` sale de que algún pago esté `in_mediation`. Lo muestran
+  la bandeja ("En mediación") y Monitoreo (motivo `orden_en_mediacion`). Sólo marca la orden: no dice
+  motivo, etapa, plazo ni a quién le toca. **La devolución 5639812861 no aparece en ningún lado del CRM.**
+
+#### Análisis y propuesta
+
+**1. Entidad propia `ml_reclamos`** (una fila por reclamo de Mercado Libre, de cualquier tipo). Campos:
+
+- **Identificación y clasificación**: `ml_claim_id` (único), `tipo`, `etapa`, `estado`, `motivo_id` y
+  `motivo_texto` (de `/reasons`, guardado para no consultarlo cada vez), `recurso`, `recurso_id_ml`.
+- **Vínculos**: `ml_orden_id` (FK a `ml_ordenes`; la venta sale por la orden) y `conversacion_id`
+  (nullable, porque puede no haber conversación, como en 5639812861).
+- **Estado de la atención**:
+  - `responsable_accion`, `vence_en` (de `/detail`), `titulo` y `descripcion` (los textos de Mercado Libre).
+  - `accion_obligatoria` y `accion_obligatoria_vence_en`, más `acciones_disponibles` (json) de Pompei.
+  - `afecta_reputacion` y `con_incentivo`.
+- **Devolución y cierre**: `devolucion_estado` (sólo para `returns`) y `resolucion` (json: motivo, quién
+  cerró, a favor de quién, cobertura).
+- **Fechas**: `abierto_en`, `actualizado_ml_en`, `cerrado_en` y `sincronizado_en`.
+- Las fechas de Mercado Libre vienen en -04:00: se guardan en UTC como el resto (ver §7.x).
+
+**2. Mensajes `ml_reclamo_mensajes`**, separados de `ml_mensajes`. Son otro canal: otros roles, un
+mediador y otra API.
+
+- Campos: `reclamo_id`, `hash` (único, el que da Mercado Libre), `remitente_rol`, `destinatario_rol`,
+  `texto`, `adjuntos` (json), `etapa`, `estado` y moderación, `enviado_en`, `leido_en`, y
+  `enviado_por_usuario_id` cuando sale del CRM.
+- Cada respuesta enviada queda auditada, como las de post-venta.
+
+**3. Sincronización** (lectura; nunca escribe sin que una persona apriete "Enviar"):
+
+- **Avisos**: el webhook de Mercado Libre acepta también `claims` y `claims_actions`. Cada aviso relee ese
+  reclamo completo (reclamo, detalle, reputación, mensajes). El formato exacto del `resource` se confirma
+  con el primer aviso real, como pasó con `messages` (§ spec 124).
+- **Red de seguridad periódica** (cada ~10 minutos):
+  - busca los abiertos de la cuenta y los actualizados recientemente (`range=last_updated:after`);
+  - relee los que tenía abiertos y ya no figuran, para registrar el cierre y su resolución.
+  - Así no se pierde nada aunque falle un aviso o el topic no esté activo.
+- **Al abrir un reclamo en pantalla**: relectura si pasaron más de 2 minutos, igual que el bloqueo de
+  conversaciones.
+- **Carga inicial**: todos los abiertos más los cerrados de los últimos 90 días, para que la venta muestre
+  su historial. Los 1.131 históricos no hacen falta.
+
+**4. Qué reclamos alertan.** Se guardan todos, pero no todos son tareas:
+
+- **Alertan** los **abiertos donde Pompei tiene algo que hacer**: le toca (`action_responsible =
+  respondent`), o tiene una acción obligatoria, o están en `dispute` (mediación: el mediador decide y
+  conviene estar encima).
+- **Los informativos no alertan**: `cancel_purchase`, `cancel_sale`, `ml_case`, y los abiertos donde le
+  toca al comprador o al mediador sin acción obligatoria de Pompei. Se ven en la pantalla y en la venta.
+- **Urgencia**, por orden: acción obligatoria con vencimiento (rojo, con cuenta regresiva "vence en 5 h"),
+  luego `affected` o `con_incentivo` en reputación, luego el resto.
+
+**5. Barra superior — un ícono propio de Reclamos**, separado de la campanita de mensajes y del indicador de
+Monitoreo. Un reclamo no es una novedad para leer, es una tarea pendiente.
+
+- **Insignia roja con la cantidad de reclamos que esperan a Pompei.** No se apaga con "marcar como leído":
+  baja sólo cuando deja de tocarle a Pompei (contestó, cambió de etapa o se cerró).
+- Lo que sí se puede marcar como visto es el **"nuevo"** (reclamo nuevo o novedad en uno existente), con
+  `notificaciones_leidas` y un prefijo propio (`reclamo:{id}:{último cambio}`). Mismo mecanismo que la
+  campanita de mensajes (`NotificacionesMensajes`).
+- **El panel lista cada reclamo**: comprador, producto, motivo legible, etapa, "vence en…", la marca
+  "afecta reputación" si corresponde y un enlace que lo abre.
+- Se refresca solo, como el resto de la barra. Sigue la regla de la casa: **lo que llega solo va a la
+  barra, nunca a un toast**.
+- **Los abiertos que ya existan al ponerlo en marcha sí se muestran**, a diferencia de los mensajes, donde
+  lo viejo no avisa: son tareas vigentes, no novedades.
+
+**6. Dónde se atienden.**
+
+- **En la bandeja de mensajes** (lo que pidió el usuario): la conversación bloqueada por reclamo muestra
+  arriba la ficha del reclamo (motivo, etapa, a quién le toca, vencimiento, reputación, textos de Mercado
+  Libre). Debajo van los mensajes del reclamo y el cuadro para contestar:
+  - al comprador o al mediador, según lo que habilite `available_actions`;
+  - con adjuntos, y la opción de adjuntar la factura de la venta (reutiliza el armado de PDF de la
+    spec 127).
+- **Reclamos sin conversación** (como 5639812861): se abren igual desde la barra y desde la pantalla de
+  reclamos. El mismo panel funciona sin el chat de post-venta.
+- **Pantalla "Reclamos"** dentro de Mercado Libre en el menú. Es un DataTable server-side con las reglas de
+  la casa:
+  - columnas: N° de reclamo, fecha, comprador, venta, producto, tipo, motivo, etapa, a quién le toca,
+    vence, reputación y estado;
+  - filtros: "Me toca", Abiertos, Cerrados y por tipo;
+  - menú de fila: ver, ir a la venta, ir a la conversación y abrir en Mercado Libre.
+- **En la venta**: una insignia "Reclamo abierto" o "Tuvo reclamo", con enlace.
+- **Monitoreo**: el motivo `orden_en_mediacion` puede pasar a usar el reclamo real (más preciso que el
+  `in_mediation` del pago). Es opcional.
+
+**7. Permisos**: nuevos `reclamos.ver` y `reclamos.responder`, porque contestar un reclamo pesa más que un
+mensaje común. Las acciones que mueven plata, en el paso 2, llevarían `reclamos.resolver`.
+
+**8. Por pasos:**
+
+1. **Paso 1 (la spec de hoy)**: entidad, sincronización, alerta en la barra, pantalla, ficha, y leer y
+   contestar con adjuntos. Ninguna acción que mueva plata o mercadería.
+2. **Paso 2, después y por separado**: devolver dinero total o parcial, autorizar la devolución, pedir
+   mediación, cargar seguimiento o prueba de envío, y revisar la devolución recibida. Equivocarse cuesta
+   caro: cada acción pediría confirmación con el importe a la vista. Mientras tanto se hacen desde Mercado
+   Libre. Que el producto devuelto vuelva al stock (y la nota de crédito) se analiza ahí.
+3. **El bot no interviene en los reclamos**, ni sugiriendo respuestas: contesta siempre una persona.
+
+**9. Riesgos y reglas:**
+
+- Las escrituras pasan por el kill-switch `modo_solo_lectura` como todas las de Mercado Libre.
+- Las pruebas son con `Http::fake`. **Nunca se prueba mandando un mensaje a un reclamo real**: la primera
+  respuesta real la manda el usuario.
+- Una persona sola contesta la acción obligatoria. Si dos abren el mismo reclamo, antes de enviar se
+  relee `available_actions`: si la acción ya no está, se avisa en vez de mandar.
+- Las fechas que muestra Mercado Libre (-04:00) se pasan a hora argentina.
+
+**Preguntas para hacer al arrancar la spec:**
+
+1. ¿Quiénes ven y contestan reclamos? ¿Permisos nuevos, o los mismos de mensajería?
+2. ¿Las cancelaciones del comprador (`cancel_purchase`, la mayoría de los reclamos cerrados) se listan en la
+   pantalla, o se ocultan por defecto?
+3. ¿Cuánto historial se trae al arrancar? Se propone 90 días.
+4. ¿El usuario marca los topics `claims` y `claims_actions` en el DevCenter, o se arranca sólo con la
+   consulta periódica?
+
 ---
 
 ## 8. Fuentes principales
