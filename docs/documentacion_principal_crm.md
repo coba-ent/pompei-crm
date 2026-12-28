@@ -3843,6 +3843,15 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     para la confirmación.
   - La post-venta no cambia: sigue sugiriendo; tendrá su propia spec. Detalle en
     `specs/133-respuesta-automatica-preguntas-ml/`.
+  - **Primera respuesta automática real (23/12/2026)**: en la publicación del botiquín blanco 27198, a "¿Y en blanco te
+    quedó alguno?" contestó en un minuto "Sí, en blanco todavía hay stock…", y era correcto. A la pregunta siguiente
+    (pasar a buscarlo en un rato) no contestó y lo hizo una persona. Antes, el control de la descripción de otro producto
+    descartó una respuesta armada con la del botiquín wengue.
+  - **Saluda sólo en el primer mensaje (28/12/2026, pedido del usuario)**: esa respuesta arrancaba con "Hola, ¿cómo
+    estás?" en medio de una charla ya empezada. Ahora, si el negocio ya escribió en la conversación (una persona o el
+    bot), el texto propuesto se guarda sin el saludo inicial ("Hola, ¿cómo estás?", "¡Hola!") y arranca directo. Vale
+    para preguntas y post-venta, incluida la factura que se manda después (`SaludoInicial`). Si el texto era sólo un
+    saludo, queda como estaba.
 - **Spec 131 — respuesta automática fuera de horario para preguntas (✅ en producción desde el 18/12/2026, apagada)**: pedido
   del usuario. Cambia la regla de la spec 128 "nunca propone recibimos tu consulta", sólo fuera de horario. Es el
   **primer envío del bot sin que una persona apriete enviar**. Reglas:

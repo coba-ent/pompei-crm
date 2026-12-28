@@ -107,6 +107,7 @@ class SugeridorMercadoLibre
 
             [$estado, $texto, $aviso] = $this->paraPantalla($d, $datos['estado_envio'], $sugerencia->pedida_por !== null);
             [$estado, $texto, $aviso, $adjuntos] = $this->conFactura($conversacion, $d, $estado, $texto, $aviso);
+            $texto = SaludoInicial::ajustar($conversacion, $texto);
 
             $sugerencia->update([
                 'estado' => $estado, 'texto_sugerido' => $texto, 'aviso' => $aviso, 'generada_en' => now(), 'adjuntos' => $adjuntos,
@@ -215,7 +216,7 @@ class SugeridorMercadoLibre
             $sugerencia->update([
                 'estado' => $responde ? MercadoLibreSugerencia::LISTA : MercadoLibreSugerencia::PERSONA,
                 'modo' => $responde ? Decision::SUGERENCIA : Decision::PERSONA,
-                'texto_sugerido' => $r->texto, 'fuentes' => $r->fuentes ?: null, 'generada_en' => now(),
+                'texto_sugerido' => SaludoInicial::ajustar($conversacion, $r->texto), 'fuentes' => $r->fuentes ?: null, 'generada_en' => now(),
             ] + $comunes);
             $conversacion->touch();
 

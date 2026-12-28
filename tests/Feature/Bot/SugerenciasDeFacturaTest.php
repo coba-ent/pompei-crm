@@ -7,6 +7,7 @@ use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreSugerencia;
 use App\Models\NotaCreditoDebito;
 use App\Services\MercadoLibre\Bot\SugeridorMercadoLibre;
+use App\Services\MercadoLibre\Bot\SaludoInicial;
 use App\Services\MercadoLibre\Bot\SugerenciasDeFactura;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -68,7 +69,8 @@ class SugerenciasDeFacturaTest extends TestCase
         $s = $this->vigentes()->sole();
         $this->assertSame(['factura_posterior', 'lista', [$venta->comprobanteFiscal->id], 0.0],
             [$s->origen, $s->estado, $s->idsAdjuntos(), (float) $s->costo_usd]);
-        $this->assertSame(config('bot_mensajeria.casos.factura.textos.con_factura'), $s->texto_sugerido);
+        // Ya se le había contestado: el saludo va sólo en el primer mensaje (28/12/2026).
+        $this->assertSame(SaludoInicial::sinSaludo(config('bot_mensajeria.casos.factura.textos.con_factura')), $s->texto_sugerido);
         $this->assertCount($pedidos, Http::recorded());
 
         $this->gestionFactura()->update(['estado' => 'resuelta']);

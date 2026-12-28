@@ -96,7 +96,7 @@ class SugerenciasDeFactura
                 'origen' => $primera ? MercadoLibreSugerencia::DE_MENSAJE : MercadoLibreSugerencia::DE_FACTURA,
                 'estado' => MercadoLibreSugerencia::LISTA, 'modo' => Decision::AUTOMATICO, 'caso' => 'factura',
                 'motivo' => 'la factura pedida ya está aprobada', 'confianza' => $primera?->confianza, 'pedida_por' => $primera?->pedida_por,
-                'texto_sugerido' => $this->sugeridor->textoConFactura($r), 'adjuntos' => $r->ids(), 'generada_en' => now(),
+                'texto_sugerido' => SaludoInicial::ajustar($conversacion, $this->sugeridor->textoConFactura($r)), 'adjuntos' => $r->ids(), 'generada_en' => now(),
             ]);
 
             // "No corresponde" sobre la nueva tiene que cerrar la misma gestión que cerraba la anterior.
