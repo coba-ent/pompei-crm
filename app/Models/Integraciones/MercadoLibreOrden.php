@@ -50,6 +50,12 @@ class MercadoLibreOrden extends Model
         'sincronizada_en' => 'datetime',
     ];
 
+    /** Spec 134: reclamos de Mercado Libre sobre esta orden. */
+    public function reclamos(): HasMany
+    {
+        return $this->hasMany(MercadoLibreReclamo::class, 'ml_orden_id')->orderByDesc('abierto_en');
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(MercadoLibreOrdenItem::class, 'ml_orden_id');

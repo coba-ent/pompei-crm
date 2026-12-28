@@ -3930,7 +3930,7 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     - Sigue contando en "Pendientes", porque nadie la contestó. Las etiquetas de gestiones ("Cambio pendiente")
       siguen igual.
     - La ficha completa del reclamo es §7.aa.
-- **Spec 134 — reclamos de Mercado Libre (📝 especificada el 28/12/2026, sin implementar)**: los reclamos pasan a ser una
+- **Spec 134 — reclamos de Mercado Libre (✅ implementada el 28/12/2026)**: los reclamos pasan a ser una
   entidad propia del CRM. Análisis previo y comprobaciones en producción en §7.aa. Decisiones del usuario: permisos de
   mensajería (ver/responder), cancelaciones del comprador guardadas pero ocultas por defecto y sin alerta, carga inicial
   de abiertos + cerrados de los últimos 90 días, y sólo consulta periódica. Reglas:
@@ -3952,7 +3952,15 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     adjuntos, y —con permiso de responder y sólo si Mercado Libre lo habilita— un cuadro para contestar al comprador
     (etapa reclamo) o al mediador (mediación): texto hasta 2000 caracteres, hasta 5 adjuntos JPG/PNG/PDF de 5 MB, y la
     factura de la venta con un clic. Si falla un adjunto no se manda nada; antes de enviar se relee si sigue
-    habilitado. Cada respuesta queda auditada.
+    habilitado. Cada respuesta queda registrada en el propio mensaje (`ml_reclamo_mensajes`: quién la mandó, cuándo, a
+    quién y con qué archivos) y en `ml_operaciones_log`. **Cambio en la implementación**: no va a `logs_auditoria`,
+    porque esa tabla sólo admite operaciones de negocio (venta, cobro, compra…) en un enum; es el mismo criterio que la
+    bandeja, que audita en `ml_respuestas_enviadas`.
+  - **Cómo se ve en la bandeja**: la conversación bloqueada por un reclamo muestra un recuadro rojo con el motivo, a quién
+    le toca, el vencimiento y la reputación, y el botón "Ver reclamo y responder", que abre la ficha completa en un modal
+    (mensajes, adjuntos y cuadro de respuesta). La etapa `claim` se muestra como "Entre las partes" y `dispute` como
+    "Mediación". Si después de enviar no se puede releer, el mensaje queda guardado con una marca propia y toma el
+    identificador de Mercado Libre en la siguiente lectura, sin duplicarse.
   - **Pantalla "Reclamos de Mercado Libre"** en el desplegable Mensajería: DataTable con filtros Me toca / Abiertos /
     Cerrados / tipo, y menú de fila (ficha, venta, conversación, Mercado Libre). La venta muestra "Reclamo abierto" o
     "Tuvo reclamo".

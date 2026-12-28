@@ -51,6 +51,7 @@ use App\Http\Controllers\Mensajeria\AdjuntoController;
 use App\Http\Controllers\Mensajeria\ConversacionController;
 use App\Http\Controllers\Mensajeria\GestionController;
 use App\Http\Controllers\Mensajeria\NotificacionMensajeController;
+use App\Http\Controllers\Mensajeria\ReclamoController;
 use App\Http\Controllers\Mensajeria\SugerenciaController;
 use App\Http\Controllers\MiPerfilController;
 use App\Http\Controllers\Monitoreo\MonitoreoController;
@@ -131,6 +132,20 @@ Route::middleware('auth')->group(function () {
             Route::get('notificaciones', [NotificacionMensajeController::class, 'index'])->name('notificaciones');
             Route::post('notificaciones/leer', [NotificacionMensajeController::class, 'leer'])->name('notificaciones.leer');
             Route::post('releer', [ConversacionController::class, 'releer'])->name('releer');
+            // Spec 134: reclamos. Antes de {conversacion} para que "reclamos" no se tome como id.
+            Route::prefix('reclamos')->name('reclamos.')->group(function () {
+                Route::get('/', [ReclamoController::class, 'index'])->name('index');
+                Route::get('datatable', [ReclamoController::class, 'datatable'])->name('datatable');
+                Route::get('alerta', [ReclamoController::class, 'alerta'])->name('alerta');
+                Route::post('alerta/vistos', [ReclamoController::class, 'vistos'])->name('alerta.vistos');
+                Route::get('{reclamo}', [ReclamoController::class, 'show'])->whereNumber('reclamo')->name('show');
+                Route::post('{reclamo}/releer', [ReclamoController::class, 'releer'])->whereNumber('reclamo')->name('releer');
+                Route::get('{reclamo}/adjuntos/{archivo}', [ReclamoController::class, 'adjunto'])->whereNumber('reclamo')
+                    ->where('archivo', '[A-Za-z0-9._-]+')->name('adjunto');
+                Route::get('{reclamo}/factura/{comprobante}', [ReclamoController::class, 'factura'])->whereNumber('reclamo')->name('factura');
+                Route::post('{reclamo}/responder', [ReclamoController::class, 'responder'])->whereNumber('reclamo')
+                    ->middleware('permiso:mensajeria.responder')->name('responder');
+            });
             Route::get('{conversacion}', [ConversacionController::class, 'show'])->name('show');
             Route::get('{conversacion}/contexto', [ConversacionController::class, 'contexto'])->name('contexto');
             Route::get('{conversacion}/envio', [ConversacionController::class, 'envio'])->name('envio');

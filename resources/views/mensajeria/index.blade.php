@@ -139,6 +139,9 @@
                                 <i class="fas fa-lock me-1"></i> <span id="mensajeria-aviso-bloqueo-texto"></span>
                             </div>
 
+                            {{-- Spec 134: con un reclamo abierto, su recuadro reemplaza el aviso (reclamo-ficha.js). --}}
+                            <div id="mensajeria-reclamo" class="reclamo-resumen d-none"></div>
+
                             @can('mensajeria.responder')
                                 <form id="form-responder-mensajeria" class="mensajeria-form-responder">
                                     {{-- La venta está facturada: se puede adjuntar sin depender de la sugerencia. --}}
@@ -764,5 +767,6 @@
         puedeResponder: @json(auth()->user()->tienePermiso('mensajeria.responder')),
     };
 </script>
-@vite(['resources/js/mensajeria.js'])
+@include('mensajeria.partials.reclamo-ficha')
+@vite(['resources/js/reclamo-ficha.js', 'resources/js/mensajeria.js'])
 @endsection

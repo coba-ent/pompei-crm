@@ -57,6 +57,9 @@
     let conversacionActualId = null;
     let conversacionActualTipo = null;
     let conversacionActualEstado = null;
+    // Spec 134: reclamo abierto de la conversación; su ficha reemplaza el aviso de bloqueo.
+    let reclamoActualId = null;
+    let reclamoPintado = null;
     let ultimaActualizacion = null;
     // Spec 124: ids de mensajes ya vistos (el cursor se solapa 2 s y puede repetir alguno) y
     // conversaciones con novedades todavía no abiertas (se resaltan en la lista).
@@ -399,6 +402,17 @@
             window.history.replaceState(null, '', url);
             abrirDesdeCampanita(id);
         }
+
+        // Spec 134: desde la barra de reclamos o la venta. Si tiene conversación se abre también.
+        const reclamo = Number(url.searchParams.get('reclamo'));
+        if (reclamo && window.ReclamoFicha) {
+            url.searchParams.delete('reclamo');
+            window.history.replaceState(null, '', url);
+            $.getJSON(window.ReclamoFichaConfig.base + '/' + reclamo).done(function (r) {
+                if (r.ficha && r.ficha.conversacion_id) { abrirDesdeCampanita(Number(r.ficha.conversacion_id)); }
+            });
+            window.ReclamoFicha.abrir(reclamo);
+        }
     }
 
     /**
@@ -406,9 +420,22 @@
      * no se deja escribir, en vez de dejar mandar algo que vuelve con "falta de permisos".
      */
     function pintarBloqueo(bloqueo, esCompra) {
-        $('#form-responder-mensajeria').toggleClass('d-none', esCompra || !!bloqueo);
-        $('#mensajeria-aviso-bloqueo').toggleClass('d-none', !bloqueo);
+        const conReclamo = !!reclamoActualId && !esCompra;
+        $('#form-responder-mensajeria').toggleClass('d-none', esCompra || !!bloqueo || conReclamo);
+        $('#mensajeria-aviso-bloqueo').toggleClass('d-none', !bloqueo || conReclamo);
         $('#mensajeria-aviso-bloqueo-texto').text(bloqueo || '');
+        $('#mensajeria-reclamo').toggleClass('d-none', !conReclamo);
+    }
+
+    /** Spec 134: el recuadro del reclamo se pide una vez por conversación (los repintados no lo vuelven a pedir). */
+    function pintarReclamo(conversacionId) {
+        const clave = reclamoActualId ? conversacionId + ':' + reclamoActualId : null;
+        if (!clave || clave === reclamoPintado || !window.ReclamoFicha) { if (!clave) { reclamoPintado = null; } return; }
+        reclamoPintado = clave;
+        const $caja = $('#mensajeria-reclamo').html('<span class="text-muted"><i class="fas fa-spinner fa-spin me-1"></i>Cargando el reclamo…</span>');
+        window.ReclamoFicha.resumen(reclamoActualId, $caja).fail(function () {
+            $caja.html('<i class="fas fa-lock me-1"></i> Esta venta tiene un reclamo abierto: Mercado Libre cerró los mensajes.');
+        });
     }
 
     /** Lo guardado puede tener unos minutos: se vuelve a preguntar sin demorar la apertura. */
@@ -430,7 +457,9 @@
         // En una compra del otro lado hay un vendedor: Mercado Libre sólo deja contestarle desde allá.
         const esCompra = conversacion.tipo === 'compra';
         $('#mensajeria-aviso-compra').toggleClass('d-none', !esCompra);
+        reclamoActualId = conversacion.reclamo_id || null;
         pintarBloqueo(conversacion.bloqueo, esCompra);
+        pintarReclamo(conversacion.id);
         if (!esCompra && conversacion.tipo !== 'pregunta') { consultarBloqueo(conversacion.id); }
         (conversacion.mensajes || []).forEach((m) => mensajesVistos.add(m.id));
         $('#mensajeria-sin-seleccion').addClass('d-none');

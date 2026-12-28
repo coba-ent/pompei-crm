@@ -12,6 +12,7 @@ use App\Http\Requests\UpdateCobroRequest;
 use App\Http\Requests\UpdateVentaRequest;
 use App\Http\Requests\Venta\EnvioMasivoArcaRequest;
 use App\Http\Requests\Venta\EnvioMasivoArcaTandaRequest;
+use App\Models\Integraciones\MercadoLibreReclamo;
 use App\Models\Categoria;
 use App\Models\CertificadoFiscal;
 use App\Models\Cobro;
@@ -709,8 +710,11 @@ class VentaController extends Controller
 
         $descuentoMl = $this->descuentoMercadoLibre($venta);
         $gestionesMl = $venta->mlOrden ? (app(GestionesMercadoLibre::class)->abiertasPorVenta()[$venta->id] ?? collect()) : collect();
+        // Spec 134: reclamo de Mercado Libre de cualquiera de las órdenes de la venta; primero el abierto.
+        $reclamoMl = $venta->mlOrden ? MercadoLibreReclamo::whereHas('orden', fn ($q) => $q->where('venta_id', $venta->id))
+            ->visiblesPorDefecto()->orderByRaw('estado = ? desc', [MercadoLibreReclamo::ABIERTO])->orderByDesc('abierto_en')->first() : null;
 
-        return view('ventas.detalle', compact('CurrentPage', 'venta', 'cuentas', 'depositos', 'depositosDescontados', 'descuentoMl', 'gestionesMl'));
+        return view('ventas.detalle', compact('CurrentPage', 'venta', 'cuentas', 'depositos', 'depositosDescontados', 'descuentoMl', 'gestionesMl', 'reclamoMl'));
     }
 
     /**

@@ -114,6 +114,8 @@ class ConversacionController extends Controller
             // Lo último que se sabe; la pantalla lo vuelve a preguntar aparte (bloqueo()) sin demorar la apertura.
             'bloqueo' => BloqueoConversacionMercadoLibre::texto($conversacion->bloqueo_ml),
             'bloqueo_etiqueta' => BloqueoConversacionMercadoLibre::etiqueta($conversacion->bloqueo_ml),
+            // Spec 134: con un reclamo abierto la pantalla muestra su ficha en lugar del aviso de bloqueo.
+            'reclamo_id' => $conversacion->reclamoAbierto?->id,
             'sugerencias' => $sugerencias->map(fn (MercadoLibreSugerencia $s) => $s->paraPantalla($facturas))->all(),
             'factura' => $this->facturaParaAdjuntar($conversacion),
             'sugerencias_contestadas' => $bot ? $conversacion->sugerencias()->yaContestadas()

@@ -5,6 +5,7 @@ namespace App\Services\MercadoLibre\Bot;
 use App\Models\ComprobanteFiscal;
 use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreMensaje;
+use App\Models\Integraciones\MercadoLibreOrden;
 use App\Models\Integraciones\MercadoLibreRespuestaEnviada;
 use App\Models\Venta;
 use App\Rules\CuitValido;
@@ -61,6 +62,27 @@ class FacturasDeLaCompra
             ->map->comprobanteFiscal->filter(fn (?ComprobanteFiscal $f) => (bool) $f?->aprobado())->values()->all();
 
         return ['facturas' => $facturas, 'aviso' => $facturas ? $this->para($conversacion)->texto : null];
+    }
+
+    /**
+     * Spec 134: facturas aprobadas de la compra de un reclamo (la orden y las de su mismo pack), para adjuntarlas
+     * a mano. Puede no haber conversación. Una nota de crédito no frena: se avisa y decide quien envía.
+     *
+     * @return array{facturas: list<ComprobanteFiscal>, aviso: ?string}
+     */
+    public function paraOrden(?MercadoLibreOrden $orden): array
+    {
+        if (! $orden) {
+            return ['facturas' => [], 'aviso' => null];
+        }
+
+        $ids = ($orden->ml_pack_id ? MercadoLibreOrden::where('ml_pack_id', $orden->ml_pack_id)->pluck('venta_id') : collect([$orden->venta_id]))
+            ->filter()->unique()->values();
+        $ventas = $ids->isEmpty() ? collect() : Venta::with(['comprobanteFiscal', 'notasCreditoDebito'])->whereKey($ids)->orderBy('id')->get();
+        $facturas = $ventas->map->comprobanteFiscal->filter(fn (?ComprobanteFiscal $f) => (bool) $f?->aprobado())->values()->all();
+        $conNota = $ventas->contains(fn (Venta $v) => $v->notasCreditoDebito->contains('tipo', 'credito'));
+
+        return ['facturas' => $facturas, 'aviso' => $facturas && $conNota ? 'Ojo: la venta tiene una nota de crédito.' : null];
     }
 
     /** Comprobantes que ya se le mandaron al comprador desde el CRM. @return list<int> */

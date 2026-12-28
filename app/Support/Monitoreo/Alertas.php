@@ -3,6 +3,7 @@
 namespace App\Support\Monitoreo;
 
 use App\Services\MercadoLibre\Mensajeria\NotificacionesMensajes;
+use App\Services\MercadoLibre\Reclamos\AlertaReclamos;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -247,9 +248,10 @@ class Alertas
      */
     public function limpiarMarcasHuerfanas(int $userId, array $vigentes): void
     {
-        // Las de la campanita de mensajes tienen su propia limpieza.
+        // Las de la campanita de mensajes y las de reclamos (spec 134) tienen su propia limpieza.
         $query = DB::table('notificaciones_leidas')->where('user_id', $userId)
-            ->where('clave', 'not like', NotificacionesMensajes::PREFIJO.'%');
+            ->where('clave', 'not like', NotificacionesMensajes::PREFIJO.'%')
+            ->where('clave', 'not like', AlertaReclamos::PREFIJO.'%');
 
         if ($vigentes !== []) {
             $query->whereNotIn('clave', $vigentes);

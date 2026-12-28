@@ -225,6 +225,26 @@ return [
 				'js/custom.js',
 			],
 		],
+		// Spec 134: pantalla Reclamos de Mercado Libre.
+		'mensajeria-reclamos' => [
+			'title' => 'Reclamos de Mercado Libre',
+			'css' => [
+				'vendor/datatables/css/jquery.dataTables.min.css',
+				'vendor/datatables/css/buttons.dataTables.min.css',
+				'vendor/datatables/css/colReorder.dataTables.min.css',
+				'vendor/toastr/css/toastr.min.css',
+				'vendor/select2/css/select2.min.css',
+			],
+			'js' => [
+				'vendor/datatables/js/jquery.dataTables.min.js',
+				'vendor/datatables/js/dataTables.buttons.min.js',
+				'vendor/datatables/js/buttons.colVis.min.js',
+				'vendor/datatables/js/dataTables.colReorder.min.js',
+				'vendor/toastr/js/toastr.min.js',
+				'vendor/select2/js/select2.full.min.js',
+				'js/custom.js',
+			],
+		],
 		'ingresos-mercadolibre' => [
 			'title' => 'Mercado Libre',
 			'css' => [

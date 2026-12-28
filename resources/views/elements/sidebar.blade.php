@@ -30,7 +30,8 @@
 						@endcan
 						{{-- Mensajería: desplegable propio con lo que habla con clientes por chat.
 						     - Seguimientos por WhatsApp (spec 118): con WhatsApp configurado (spec 119).
-						     - Mensajes de Mercado Libre (specs 032/033/124): bandeja en tiempo real, con mensajeria.ver. --}}
+						     - Mensajes de Mercado Libre (specs 032/033/124): bandeja en tiempo real, con mensajeria.ver.
+						     - Reclamos de Mercado Libre (spec 134): con mensajeria.ver. --}}
 						@php
 							$bandejaMlVisible = (bool) auth()->user()?->can('mensajeria.ver');
 							$seguimientosVisible = \App\Models\Integraciones\WhatsappConfiguracion::configuradaEnRequest() && auth()->user()?->can('seguimientos.ver');
@@ -50,6 +51,7 @@
 									@endif
 									@if ($bandejaMlVisible)
 										<li><a href="{{ route('mensajeria.index') }}">Mensajes de Mercado Libre</a></li>
+										<li><a href="{{ route('mensajeria.reclamos.index') }}">Reclamos de Mercado Libre</a></li>
 									@endif
 								</ul>
 							</li>

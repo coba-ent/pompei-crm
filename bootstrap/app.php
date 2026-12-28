@@ -70,6 +70,11 @@ return Application::configure(basePath: dirname(__DIR__))
             ->everyTwoMinutes()
             ->withoutOverlapping(10);
 
+        // spec 134: reclamos de Mercado Libre. Sólo lee; por ahora sin avisos inmediatos (topics `claims`).
+        $schedule->command('mercadolibre:sincronizar-reclamos')
+            ->everyTenMinutes()
+            ->withoutOverlapping(15);
+
         // spec 127: facturas pedidas por Mercado Libre que se aprobaron después de contestar. Sólo
         // deja la sugerencia en la bandeja: la envía una persona.
         $schedule->command('mensajeria:bot-facturas')

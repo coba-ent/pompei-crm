@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Hilo de intercambio en Mercado Libre: Pregunta pre-venta o Mensajería post-venta con un comprador
@@ -47,6 +48,13 @@ class MercadoLibreConversacion extends Model
     public function orden(): BelongsTo
     {
         return $this->belongsTo(MercadoLibreOrden::class, 'ml_orden_id');
+    }
+
+    /** Spec 134: el reclamo abierto de esta venta (el más reciente), si lo hay. */
+    public function reclamoAbierto(): HasOne
+    {
+        return $this->hasOne(MercadoLibreReclamo::class, 'ml_conversacion_id')
+            ->ofMany(['id' => 'max'], fn ($q) => $q->where('estado', MercadoLibreReclamo::ABIERTO));
     }
 
     public function mensajes(): HasMany

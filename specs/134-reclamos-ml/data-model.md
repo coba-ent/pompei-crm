@@ -74,8 +74,8 @@ Inversas nuevas: `MercadoLibreOrden::reclamos()` hasMany; `MercadoLibreConversac
 Cada respuesta deja:
 - la llamada en `ml_operaciones_log` (operaciones `reclamo_subir_adjunto`, `reclamo_enviar_mensaje`), como todo lo que
   pasa por `ClienteMercadoLibre`;
-- un evento de auditoría con `AuditoriaService::registrarEvento('responder', 'Reclamo de Mercado Libre', $reclamo, …)`
-  (destinatario, cantidad de adjuntos y resultado);
+- ~~un evento en `logs_auditoria`~~ (descartado al implementar: su `tipo_operacion` es un enum de operaciones de negocio);
+  queda una línea en el log de la aplicación (`[reclamos-ml] respuesta enviada`);
 - el mensaje en `ml_reclamo_mensajes` tras la relectura, con `enviado_por_user_id` (se empareja por texto y rol con el
   mensaje recién leído de rol `respondent` sin usuario).
 

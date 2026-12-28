@@ -231,6 +231,15 @@
     };
 </script>
 @vite(['resources/js/mensajes-topbar.js'])
+<script>
+    window.ReclamosTopbarConfig = {
+        rutas: {
+            lista: @json(route('mensajeria.reclamos.alerta')),
+            vistos: @json(route('mensajeria.reclamos.alerta.vistos')),
+        },
+    };
+</script>
+@vite(['resources/js/reclamos-topbar.js'])
 @endcan
 
 {{-- Barra superior de Monitoreo (spec 073): indicador de problemas. Sólo con permiso, para que sin

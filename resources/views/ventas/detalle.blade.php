@@ -25,6 +25,18 @@
                         <i class="fas fa-store me-1"></i> Origen: Mercado Libre — orden {{ $venta->mlOrden->ml_order_id }}
                     </span>
                 @endif
+                {{-- Spec 134: reclamo de Mercado Libre (abierto o ya cerrado) con enlace a su ficha. --}}
+                @if (! empty($reclamoMl))
+                    @can('mensajeria.ver')
+                        <a href="{{ route('mensajeria.index', ['reclamo' => $reclamoMl->id]) }}" class="badge {{ $reclamoMl->abierto() ? 'bg-danger' : 'bg-secondary' }} ms-2 text-decoration-none" title="{{ $reclamoMl->textoTipo() }} · {{ $reclamoMl->textoMotivo() }}">
+                            <i class="fas fa-triangle-exclamation me-1"></i> {{ $reclamoMl->abierto() ? 'Reclamo abierto' : 'Tuvo reclamo' }}
+                        </a>
+                    @else
+                        <span class="badge {{ $reclamoMl->abierto() ? 'bg-danger' : 'bg-secondary' }} ms-2">
+                            <i class="fas fa-triangle-exclamation me-1"></i> {{ $reclamoMl->abierto() ? 'Reclamo abierto' : 'Tuvo reclamo' }}
+                        </span>
+                    @endcan
+                @endif
             </div>
             <div class="col-sm-6 text-sm-end">
                 @php

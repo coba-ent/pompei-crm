@@ -34,6 +34,32 @@
                       </li>
                       @endcan
 
+                      @can('mensajeria.ver')
+                      {{-- Reclamos de Mercado Libre (spec 134): tareas pendientes, no novedades. El número son los
+                           reclamos que esperan a Pompei y no baja con "visto". Lo pinta reclamos-topbar.js. --}}
+                      <li class="nav-item dropdown notification_dropdown">
+                          <a class="nav-link position-relative" href="javascript:void(0);" data-bs-toggle="dropdown"
+                              data-bs-auto-close="outside" id="reclamos-topbar-toggle" title="Reclamos de Mercado Libre">
+                              <i class="fas fa-triangle-exclamation" style="font-size:1.25rem;color:#000;"></i>
+                              <span class="badge bg-danger rounded-pill position-absolute d-none" id="reclamos-topbar-badge"
+                                  style="top:0; right:0; font-size:.6rem;">0</span>
+                          </a>
+                          <div class="dropdown-menu dropdown-menu-end notif-mensajes-panel">
+                              <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
+                                  <h6 class="mb-0">Reclamos que esperan a Pompei</h6>
+                                  <a href="javascript:void(0);" class="small d-none" id="reclamos-topbar-marcar">Marcar como vistos</a>
+                              </div>
+                              <div class="widget-timeline dz-scroll style-1 p-3 height370">
+                                  <p class="text-muted text-center py-4 mb-0" id="reclamos-topbar-vacio">No hay reclamos pendientes.</p>
+                                  <ul class="timeline" id="reclamos-topbar-lista"></ul>
+                              </div>
+                              <div class="p-2 border-top text-center">
+                                  <a href="{{ route('mensajeria.reclamos.index') }}" class="small">Ver todos los reclamos</a>
+                              </div>
+                          </div>
+                      </li>
+                      @endcan
+
                       @can('monitoreo.ver')
                       {{-- Indicador de Monitoreo (spec 073): se resalta sólo cuando hay algo que atender --}}
                       <li class="nav-item dropdown notification_dropdown">
