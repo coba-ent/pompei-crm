@@ -3812,6 +3812,12 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     directo en Mercado Libre. Muestra las últimas 5; no incluye las descartadas ni las reemplazadas, y con el bot
     apagado no aparece. Motivo: las primeras preguntas reales se contestaron en Mercado Libre y ya no se podía ver qué
     había encontrado.
+  - **Caso real 29/12/2026 (conversación 188, mixer 304AB-7034)**: el comprador preguntó la distancia entre las
+    conexiones, el margen de ajuste del kit y si sirve con una separación no estándar. El bot encontró dos respuestas
+    viejas de Pompei para la misma publicación pero **se contradicen** ("entre 20 y 22 cm" el 14/11 y "entre 13 y 18 cm"
+    el 10/11) y ninguna dice el margen ni la compatibilidad: quedó en "Dato útil" (confianza 0,3), sin proponer. Es lo
+    esperado (una medida de instalación equivocada obliga a romper la pared). Para que la próxima la conteste solo, Pompei
+    tiene que dejar la medida correcta en la ficha o el manual del producto.
 - **Pestaña "Bot de Mercado Libre" en Configuración & Ajustes (18/12/2026, arreglo de navegación)**: la
   configuración del bot (Bot activo, preguntas automáticas, fuera de horario y los casos de post-venta) era una
   pantalla aparte (`/configuracion/mercadolibre/bot`) **sin link en ningún menú**: sólo se llegaba escribiendo la
