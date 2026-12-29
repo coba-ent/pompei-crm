@@ -74,6 +74,21 @@ class MotorDecisionTest extends TestCase
         $this->assertStringNotContainsString('una foto', $this->decidir(['llegó roto el vidrio'], foto: true)->texto);
     }
 
+    /** Spec 136: dañado por cadetería se cambia; por Mercado Envíos la devolución la inicia el comprador en ML. */
+    public function test_danado_segun_el_envio(): void
+    {
+        $cadeteria = $this->decidir(['llegó roto el vidrio'], new ContextoTanda(envio: 'cadeteria'))->texto;
+        $this->assertStringContainsString('cadetería', $cadeteria);
+        $this->assertStringContainsString('una foto', $cadeteria);
+
+        $me = $this->decidir(['llegó roto el vidrio'], new ContextoTanda(envio: 'mercado_envios'))->texto;
+        $this->assertStringContainsString('Tengo un problema', $me);
+        $this->assertStringNotContainsString(config('bot_mensajeria.casos.danado.textos.agregado_sin_foto'), $me);
+
+        $sinEnvio = $this->decidir(['llegó roto el vidrio'])->texto;
+        $this->assertStringContainsString('24 horas', $sinEnvio);
+    }
+
     public function test_instalacion_solo_para_botiquin_y_como_sugerencia(): void
     {
         $this->assertSame(Decision::SUGERENCIA, $this->decidir(['¿cómo lo cuelgo?'], new ContextoTanda(botiquin: true))->modo);

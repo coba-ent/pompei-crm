@@ -4,9 +4,11 @@ namespace App\Services\MercadoLibre\Reclamos;
 
 use App\Models\ComprobanteFiscal;
 use App\Models\Integraciones\MercadoLibreReclamo;
+use App\Models\Integraciones\MercadoLibreReclamoAccion;
 use App\Models\Integraciones\MercadoLibreReclamoMensaje;
 use App\Models\User;
 use App\Services\MercadoLibre\Bot\FacturasDeLaCompra;
+use App\Services\MercadoLibre\ZonaEnvio;
 
 /** Spec 134 — lo que muestra la ficha del reclamo (contracts/endpoints-crm.md § show). */
 class FichaReclamo
@@ -29,12 +31,17 @@ class FichaReclamo
         'found_missing_parts' => 'El comprador encontró las partes', 'seller_asked_to_close_claim' => 'Pompei pidió cerrarlo',
     ];
 
-    public function __construct(private readonly FacturasDeLaCompra $facturas) {}
+    public function __construct(
+        private readonly FacturasDeLaCompra $facturas,
+        private readonly AccionesReclamo $acciones,
+        private readonly ZonaEnvio $zonas,
+    ) {}
 
     /** @return array<string, mixed> */
     public function armar(MercadoLibreReclamo $r, ?User $usuario, bool $vigente): array
     {
-        $r->loadMissing(['orden.items', 'orden.venta', 'conversacion', 'mensajes.enviadoPor']);
+        $r->loadMissing(['orden.items', 'orden.venta', 'conversacion', 'mensajes.enviadoPor', 'accionesHechas.usuario:id,name']);
+        $puedeResolver = (bool) $usuario?->can('mensajeria.reclamos.resolver');
         $puedeEnviar = (bool) $usuario?->can('mensajeria.responder');
         $destino = $r->puedeResponder();
         ['facturas' => $facturas, 'aviso' => $aviso] = $puedeEnviar && $destino ? $this->facturas->paraOrden($r->orden) : ['facturas' => [], 'aviso' => null];
@@ -81,7 +88,8 @@ class FichaReclamo
                 'texto' => $m->texto,
                 'enviado_en' => $m->enviado_en?->toIso8601String(),
                 'enviado_texto' => $m->enviado_en?->local()->format('d/m/Y H:i'),
-                'enviado_por' => $m->enviadoPor?->name,
+                'enviado_por' => $m->del_bot ? 'el bot' : $m->enviadoPor?->name,
+                'del_bot' => (bool) $m->del_bot,
                 'moderado' => in_array($m->estado, ['moderated', 'rejected'], true) || $m->moderacion === 'rejected',
                 'adjuntos' => collect($m->adjuntos ?? [])->map(fn ($a) => [
                     'nombre' => $a['original_filename'] ?: $a['filename'],
@@ -96,7 +104,40 @@ class FichaReclamo
             ], $facturas),
             'factura_aviso' => $aviso,
             'releer' => ! $vigente,
+            // Spec 136.
+            'grupo' => $r->grupo,
+            'grupo_texto' => $r->grupo ? config("bot_mensajeria.reclamos.nombres.{$r->grupo}") : null,
+            'zona' => $this->zona($r),
+            'primer_contacto' => $r->primer_contacto_estado ? [
+                'estado' => $r->primer_contacto_estado,
+                'en' => $r->primer_contacto_en?->local()->format('d/m/Y H:i'),
+                'motivo' => $r->primer_contacto_motivo,
+            ] : null,
+            'puede_resolver' => $puedeResolver,
+            'propuesta' => $puedeResolver ? $this->acciones->propuestas($r) : null,
+            'motivos_revision' => $puedeResolver && $this->acciones->disponible($r, 'revision_falla')
+                ? collect(AccionesReclamo::MOTIVOS_REVISION)->map(fn ($t, $id) => ['id' => $id, 'texto' => $t,
+                    'requiere_foto' => in_array($id, AccionesReclamo::MOTIVOS_CON_FOTO, true)])->values()->all() : [],
+            'acciones_hechas' => $r->accionesHechas->map(fn (MercadoLibreReclamoAccion $a) => [
+                'accion' => $a->accion,
+                'etiqueta' => AccionesReclamo::ETIQUETAS[$a->accion] ?? $a->accion,
+                'detalle' => $a->detalle,
+                'por' => $a->usuario?->name,
+                'en' => $a->created_at?->local()->format('d/m/Y H:i'),
+                'resultado' => $a->resultado,
+                'error' => $a->error,
+            ])->values()->all(),
         ];
+    }
+
+    /** @return array{clave: string, texto: ?string}|null */
+    private function zona(MercadoLibreReclamo $r): ?array
+    {
+        try {
+            return $this->zonas->de($r->orden);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private function resolucion(MercadoLibreReclamo $r): ?string

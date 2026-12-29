@@ -18,8 +18,10 @@ use App\Services\MercadoLibre\Bot\SugerenciasDeFactura;
 use App\Services\MercadoLibre\Mensajeria\BloqueoConversacionMercadoLibre;
 use App\Services\MercadoLibre\Mensajeria\ContextoConversacion;
 use App\Services\MercadoLibre\Mensajeria\EnvioRespuestaMercadoLibre;
+use App\Services\MercadoLibre\Mensajeria\EstadoBandeja;
 use App\Services\MercadoLibre\Mensajeria\FiltrosBandeja;
 use App\Services\MercadoLibre\Mensajeria\RelectorConversaciones;
+use App\Services\MercadoLibre\ZonaEnvio;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -57,12 +59,18 @@ class ConversacionController extends Controller
         $query = MercadoLibreConversacion::query()
             // Spec 127: la factura prometida ya está lista para enviar.
             ->when(MercadoLibreBotConfiguracion::actual()->activo, fn ($q) => $q->withExists(['sugerencias as factura_lista' => fn ($s) => $s->vigentes()->where('origen', MercadoLibreSugerencia::DE_FACTURA)]))
+            ->withExists(['sugerencias as en_camino' => fn ($s) => EstadoBandeja::enCamino($s)])
             ->with(['publicacionProducto.producto:id,nombre', 'orden:id,ml_order_id', 'gestionesAbiertas']);
-        $filtros = FiltrosBandeja::desde($request); // spec 129
+        $filtros = FiltrosBandeja::desde($request); // spec 136: pestañas
+        $pestana = $filtros->elegida();
 
         return DataTables::eloquent($query)
             ->filter(fn ($q) => $filtros->aplicar($q), true)
-            ->with('pendientes', $filtros->pendientes())
+            ->with('pestana', $pestana)
+            ->with('pestana_elegida', $pestana)
+            ->with('contadores', $filtros->contadores())
+            ->addColumn('estado_bandeja', fn (MercadoLibreConversacion $c) => EstadoBandeja::de($c, (bool) $c->en_camino))
+            ->addColumn('nueva', fn (MercadoLibreConversacion $c) => $c->estado === 'pendiente')
             ->addColumn('comprador', fn (MercadoLibreConversacion $c) => $c->comprador_nickname ?: $c->comprador_ml_id)
             ->addColumn('referencia', function (MercadoLibreConversacion $c) {
                 if ($c->tipo === 'pregunta') {
@@ -116,11 +124,11 @@ class ConversacionController extends Controller
             'bloqueo_etiqueta' => BloqueoConversacionMercadoLibre::etiqueta($conversacion->bloqueo_ml),
             // Spec 134: con un reclamo abierto la pantalla muestra su ficha en lugar del aviso de bloqueo.
             'reclamo_id' => $conversacion->reclamoAbierto?->id,
+            // Spec 136: un solo estado y la zona de envío en el encabezado.
+            'estado_bandeja' => EstadoBandeja::de($conversacion, EstadoBandeja::enCamino($conversacion->sugerencias())->exists()),
+            'zona' => $conversacion->tipo === 'pregunta' ? null : $this->zona($conversacion),
             'sugerencias' => $sugerencias->map(fn (MercadoLibreSugerencia $s) => $s->paraPantalla($facturas))->all(),
             'factura' => $this->facturaParaAdjuntar($conversacion),
-            'sugerencias_contestadas' => $bot ? $conversacion->sugerencias()->yaContestadas()
-                ->with(['mensaje:id,texto', 'respuesta'])->orderByDesc('id')->limit(5)->get()
-                ->map(fn (MercadoLibreSugerencia $s) => $s->paraConsulta())->all() : [],
             // También con el bot apagado: lo pendiente hay que hacerlo igual (FR-026).
             'gestiones' => $conversacion->gestiones()->with('cerradaPor:id,name')
                 ->where(fn ($q) => $q->where('estado', MercadoLibreGestion::ABIERTA)
@@ -130,6 +138,16 @@ class ConversacionController extends Controller
                     'aviso' => $this->posteriores->motivo($g),
                 ])->all(),
         ])]);
+    }
+
+    /** @return array{clave: string, texto: ?string}|null */
+    private function zona(MercadoLibreConversacion $conversacion): ?array
+    {
+        try {
+            return app(ZonaEnvio::class)->deConversacion($conversacion);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /** Si Mercado Libre bloqueó la conversación (reclamo, venta cancelada): se consulta al abrirla. */
@@ -203,10 +221,12 @@ class ConversacionController extends Controller
     public function actualizaciones(Request $request): JsonResponse
     {
         $ahora = now();
+        $contadores = FiltrosBandeja::contar();
         $base = [
             'ok' => true,
             'ahora' => $ahora->toJSON(),
-            'pendientes' => MercadoLibreConversacion::pendientes()->count(),
+            'pendientes' => array_sum($contadores),
+            'contadores' => $contadores,
         ];
 
         $desde = $request->input('desde');
@@ -292,8 +312,8 @@ class ConversacionController extends Controller
                 : $gestiones->reabrirCon($c, $c->resuelta_en);
 
             $c->fill($resolver
-                ? ['resuelta_en' => $momento, 'resuelta_por' => $request->user()->id, 'resuelta_mensaje_id' => $ultimo->id]
-                : ['resuelta_en' => null, 'resuelta_por' => null, 'resuelta_mensaje_id' => null]);
+                ? ['resuelta_en' => $momento, 'resuelta_por' => $request->user()->id, 'resuelta_mensaje_id' => $ultimo->id, 'resuelta_por_bot' => false]
+                : ['resuelta_en' => null, 'resuelta_por' => null, 'resuelta_mensaje_id' => null, 'resuelta_por_bot' => false]);
             $c->recalcularEstado();
             $c->save();
 

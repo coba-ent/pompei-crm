@@ -7,7 +7,7 @@
         <div class="row align-items-center mb-4 mensajeria-encabezado">
             <div class="col-sm-12 mb-2">
                 <h4 class="mb-0 text-primary fw-bold">Mensajería</h4>
-                <p class="text-muted mb-0">Preguntas y mensajes post-venta de Mercado Libre, en un solo lugar.</p>
+                <p class="text-muted mb-0">Preguntas, post-venta y reclamos de Mercado Libre, en un solo lugar.</p>
             </div>
         </div>
 
@@ -17,43 +17,16 @@
 
                     <div class="col-lg-4 mensajeria-bandeja">
                         <div class="mensajeria-bandeja-header">
-                            <div class="d-flex align-items-center justify-content-between gap-2">
-                                <h6 class="mb-0 fw-semibold">Conversaciones</h6>
-                                {{-- Spec 129: tipo y gestión; el estado y el buscador quedan siempre a la vista. --}}
-                                <div class="dropdown">
-                                    <button type="button" class="btn btn-sm mensajeria-btn-filtros" id="btn-mensajeria-filtros"
-                                        data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
-                                        <i class="fas fa-filter me-1"></i>Filtros<span class="mensajeria-filtros-cantidad d-none" id="mensajeria-filtros-cantidad"></span>
-                                    </button>
-                                    <div class="dropdown-menu dropdown-menu-end mensajeria-filtros-menu" aria-labelledby="btn-mensajeria-filtros">
-                                        <label class="form-label" for="mensajeria-filtro-tipo">Tipo</label>
-                                        <select class="form-select form-select-sm mb-3" id="mensajeria-filtro-tipo" autocomplete="off">
-                                            <option value="">Todos</option>
-                                            <option value="pregunta">Preguntas de publicaciones</option>
-                                            <option value="post_venta">Mensajes post-venta</option>
-                                            <option value="compra">Compras a vendedores</option>
-                                        </select>
-                                        <label class="form-label" for="mensajeria-filtro-gestion">Gestión pendiente</label>
-                                        <select class="form-select form-select-sm mb-3" id="mensajeria-filtro-gestion" autocomplete="off">
-                                            <option value="">Con o sin gestión</option>
-                                            <option value="1">Cualquier gestión pendiente</option>
-                                            @foreach (config('bot_mensajeria.gestiones') as $tipo => $gestion)
-                                                <option value="{{ $tipo }}">{{ $gestion['etiqueta'] }}</option>
-                                            @endforeach
-                                        </select>
-                                        <button type="button" class="btn btn-sm mensajeria-btn-secundario w-100" id="btn-mensajeria-limpiar">Limpiar filtros</button>
-                                    </div>
-                                </div>
+                            {{-- Spec 136: tres pestañas y nada más. El número es lo que le toca a una persona. --}}
+                            <div class="mensajeria-pestanas" role="tablist" aria-label="Qué mirar">
+                                <button type="button" class="js-pestana" role="tab" data-pestana="preguntas" aria-selected="false">Preguntas<span class="mensajeria-pestana-cantidad d-none" data-cantidad="preguntas"></span></button>
+                                <button type="button" class="js-pestana" role="tab" data-pestana="post_venta" aria-selected="false">Post-venta<span class="mensajeria-pestana-cantidad d-none" data-cantidad="post_venta"></span></button>
+                                <button type="button" class="js-pestana" role="tab" data-pestana="reclamos" aria-selected="false">Reclamos<span class="mensajeria-pestana-cantidad d-none" data-cantidad="reclamos"></span></button>
                             </div>
                             <div class="input-group input-group-sm mensajeria-buscador">
                                 <span class="input-group-text border-end-0"><i class="fas fa-search"></i></span>
                                 <input type="search" id="mensajeria-buscador" class="form-control border-start-0" autocomplete="off"
                                     placeholder="Comprador, N° de venta, producto o texto" aria-label="Buscar conversaciones">
-                            </div>
-                            <div class="mensajeria-estados" role="group" aria-label="Estado de las conversaciones">
-                                <button type="button" class="js-filtro-estado activo" data-estado="" aria-pressed="true">Todas</button>
-                                <button type="button" class="js-filtro-estado" data-estado="pendiente" aria-pressed="false">Pendientes<span class="mensajeria-estados-cantidad d-none" id="mensajeria-pendientes"></span></button>
-                                <button type="button" class="js-filtro-estado" data-estado="respondida" aria-pressed="false">Respondidas</button>
                             </div>
                         </div>
                         <div class="mensajeria-lista-wrapper">
@@ -75,6 +48,8 @@
                             <i class="fas fa-comments"></i>
                             <p class="mb-0">Elegí una conversación de la bandeja para ver el historial.</p>
                         </div>
+                        {{-- Spec 136: la ficha del reclamo elegido en la pestaña Reclamos. --}}
+                        <div id="mensajeria-reclamo-panel" class="mensajeria-reclamo-panel d-none"></div>
                         <div id="mensajeria-conversacion" class="d-none d-flex flex-column flex-grow-1 mensajeria-conversacion">
                             <div class="mensajeria-conversacion-header">
                                 {{-- En el celular la conversación ocupa toda la pantalla: vuelve a la lista. --}}
@@ -121,11 +96,6 @@
                                     <i class="fas fa-robot me-1"></i> Pedir sugerencia
                                 </button>
                                 @endcan
-                                {{-- Lo que encontró para mensajes ya contestados: sólo para consultar. --}}
-                                <details id="mensajeria-contestadas" class="mensajeria-contestadas d-none">
-                                    <summary><i class="fas fa-robot me-1"></i> Lo que había encontrado el bot <span id="mensajeria-contestadas-cantidad"></span></summary>
-                                    <div id="mensajeria-contestadas-lista"></div>
-                                </details>
                             </div>
                             @endif
 
@@ -286,6 +256,29 @@
     }
     .mensajeria-bandeja-header h6 { color: #fff; }
     /* Spec 129: estado siempre a la vista; tipo y gestión en el menú. */
+    /* Spec 136: pestañas de la bandeja. */
+    .mensajeria-pestanas { display: flex; gap: 0.35rem; margin-bottom: 0.6rem; }
+    .mensajeria-pestanas button {
+        flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
+        padding: 0.4rem 0.5rem; font-size: 0.8125rem; color: #fff; background: #3b426f;
+        border: 1px solid transparent; border-radius: 0.5rem;
+    }
+    .mensajeria-pestanas button:hover { border-color: var(--msj-celeste); }
+    .mensajeria-pestanas button.activo { background: var(--msj-celeste); color: var(--msj-navy); font-weight: 700; }
+    .mensajeria-pestanas button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .mensajeria-pestana-cantidad {
+        min-width: 1.25rem; padding: 0 0.35rem; border-radius: 1rem; font-size: 0.7rem; font-weight: 700; line-height: 1.25rem;
+        background: #ffd04d; color: #3d2c00;
+    }
+    .mensajeria-pestanas button[data-pestana="reclamos"] .mensajeria-pestana-cantidad { background: #c62828; color: #fff; }
+    .mensajeria-reclamo-panel { padding: 1rem 1.25rem; overflow-y: auto; max-height: 75vh; }
+    .mensajeria-motivo { display: block; font-size: 0.72rem; color: var(--msj-suave); white-space: normal; }
+    .mensajeria-badge-para_responder { background: #ffd04d; color: #3d2c00; }
+    .mensajeria-badge-bot_respondiendo { background: #dff2fc; color: #0b4f73; }
+    .mensajeria-badge-respondio_bot, .mensajeria-badge-resuelta_bot { background: #cfe9f7; color: #0b4f73; }
+    .mensajeria-badge-espera_comprador { background: #d5dce5; color: #3b4654; }
+    .mensajeria-badge-mediacion { background: #b8400c; color: #fff; }
+    .mensajeria-badge-cerrado { background: #d5dce5; color: #3b4654; }
     .mensajeria-estados { display: flex; gap: 0.35rem; margin-top: 0.6rem; }
     .mensajeria-estados button {
         flex: 1 1 auto; padding: 0.3rem 0.5rem; font-size: 0.8125rem; white-space: nowrap;
@@ -616,12 +609,6 @@
     .mensajeria-fuente-dato { white-space: pre-line; }
     .mensajeria-fuentes a { color: var(--msj-sug-titulo); text-decoration: underline; }
     .mensajeria-sugerencia-item + .mensajeria-sugerencia-item { margin-top: 0.6rem; }
-    .mensajeria-contestadas summary { cursor: pointer; font-weight: 600; color: var(--msj-texto); border-radius: 0.3rem; }
-    .mensajeria-contestadas summary:focus-visible { outline: 2px solid var(--msj-celeste); outline-offset: 2px; }
-    #mensajeria-contestadas-lista { margin-top: 0.6rem; }
-    #mensajeria-sugerencias-lista:not(:empty) ~ .mensajeria-contestadas { margin-top: 0.7rem; }
-    .mensajeria-contestada-mensaje { color: var(--msj-suave); margin-bottom: 0.35rem; overflow-wrap: anywhere; }
-    .mensajeria-contestada-usada { font-weight: 400; }
     .mensajeria-sugerencia-caso { font-weight: 700; margin-bottom: 0.4rem; color: var(--msj-sug-titulo); }
     .es-persona .mensajeria-sugerencia-caso { color: var(--msj-persona-titulo); }
     .mensajeria-sugerencia-acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
@@ -762,6 +749,7 @@
             estado: @json(url('mensajeria')),
             descartar: @json(url('mensajeria/sugerencias')),
             gestiones: @json(url('mensajeria/gestiones')),
+            reclamosBandeja: @json(route('mensajeria.reclamos.bandeja')),
         },
         leyendaAdjunto: @json(trim(\App\Services\MercadoLibre\Mensajeria\RecepcionMensajeMercadoLibre::LEYENDA_ADJUNTO)),
         puedeResponder: @json(auth()->user()->tienePermiso('mensajeria.responder')),

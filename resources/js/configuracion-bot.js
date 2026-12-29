@@ -135,4 +135,67 @@
             $caso.prop('disabled', false);
         });
     });
+
+    // Spec 136: primer contacto del bot en los reclamos (pide confirmación al prenderlo) y sus textos.
+    const $reclamos = $('#reclamos-primer-contacto');
+    const modalReclamos = document.getElementById('modal-reclamos-primer-contacto');
+    let reclamosActiva = $reclamos.is(':checked');
+
+    function guardarReclamos(activa) {
+        $reclamos.prop('disabled', true);
+        $.ajax({
+            url: window.BotMercadoLibreConfig.rutas.reclamosPrimerContacto,
+            method: 'PUT',
+            data: { activa: activa ? 1 : 0 },
+        }).done(function (resp) {
+            reclamosActiva = !!resp.activa;
+            $('#reclamos-primer-contacto-cambiado').text(resp.cambiado || '');
+            $('#reclamos-primer-contacto-aviso').toggleClass('d-none', !resp.aviso);
+            toast('success', resp.mensaje || 'Guardado.');
+            if (resp.aviso) { toast('warning', resp.aviso); }
+        }).fail(function (xhr) {
+            toast('error', (xhr.responseJSON && xhr.responseJSON.message) || 'No se pudo guardar.');
+        }).always(function () {
+            $reclamos.prop('checked', reclamosActiva).prop('disabled', false);
+        });
+    }
+
+    $reclamos.on('change', function () {
+        const quiere = $reclamos.is(':checked');
+        if (quiere === reclamosActiva) { return; }
+        if (quiere) {
+            $reclamos.prop('checked', false); // se prende recién al confirmar
+            window.bootstrap.Modal.getOrCreateInstance(modalReclamos).show();
+            return;
+        }
+        guardarReclamos(false);
+    });
+
+    $('#btn-confirmar-reclamos-primer-contacto').on('click', function () {
+        window.bootstrap.Modal.getOrCreateInstance(modalReclamos).hide();
+        guardarReclamos(true);
+    });
+
+    $('#form-reclamos-textos').on('submit', function (e) {
+        e.preventDefault();
+        const $form = $(this);
+        const $boton = $form.find('button[type="submit"]').prop('disabled', true);
+        $form.find('.is-invalid').removeClass('is-invalid');
+        $.ajax({
+            url: window.BotMercadoLibreConfig.rutas.reclamosTextos,
+            method: 'PUT',
+            data: $form.serialize(),
+        }).done(function (resp) {
+            toast('success', resp.mensaje || 'Guardado.');
+        }).fail(function (xhr) {
+            const errores = (xhr.responseJSON && xhr.responseJSON.errors) || {};
+            Object.keys(errores).forEach(function (clave) {
+                const partes = clave.split('.');
+                $('#reclamo-texto-' + partes[1] + '-' + partes[2]).addClass('is-invalid');
+            });
+            toast('error', (xhr.responseJSON && xhr.responseJSON.message) || 'No se pudieron guardar los textos.');
+        }).always(function () {
+            $boton.prop('disabled', false);
+        });
+    });
 })();

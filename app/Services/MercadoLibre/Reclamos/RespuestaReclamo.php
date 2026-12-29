@@ -50,6 +50,47 @@ class RespuestaReclamo
         }
     }
 
+    /**
+     * Spec 136 (FR-023): primer contacto del bot. Mismo candado que una persona, sólo al comprador, sin adjuntos y sin
+     * usuario; el mensaje queda marcado `del_bot`. Quien llama ya releyó y comprobó todo: acá se manda y se registra.
+     *
+     * @return array{ok: bool, message?: string}
+     */
+    public function enviarComoBot(MercadoLibreReclamo $reclamo, string $texto): array
+    {
+        $candado = Cache::lock("ml:reclamo:responder:{$reclamo->id}", self::CANDADO_SEGUNDOS);
+
+        if (! $candado->get()) {
+            return ['ok' => false, 'message' => 'Ya se estaba enviando una respuesta en este reclamo.'];
+        }
+
+        try {
+            $texto = trim($texto);
+            $r = $this->cliente->enviar('reclamo_enviar_mensaje', 'POST', "/post-purchase/v1/claims/{$reclamo->ml_claim_id}/actions/send-message",
+                ['receiver_role' => 'complainant', 'message' => $texto]);
+
+            if ($r->fallo()) {
+                return ['ok' => false, 'message' => $this->textoError($r)];
+            }
+
+            $this->sincronizador->releer($reclamo);
+            $propio = MercadoLibreReclamoMensaje::where('ml_reclamo_id', $reclamo->id)->whereIn('remitente_rol', ['respondent', 'seller'])
+                ->whereNull('enviado_por_user_id')->where('del_bot', false)->where('texto', $texto)->orderByDesc('id')->first();
+
+            $propio
+                ? $propio->update(['del_bot' => true])
+                : MercadoLibreReclamoMensaje::create([
+                    'ml_reclamo_id' => $reclamo->id, 'hash' => SincronizadorReclamos::PREFIJO_PROPIO.Str::uuid(),
+                    'remitente_rol' => 'respondent', 'destinatario_rol' => 'complainant', 'texto' => $texto, 'adjuntos' => [],
+                    'etapa' => $reclamo->etapa, 'enviado_en' => now(), 'del_bot' => true,
+                ]);
+
+            return ['ok' => true];
+        } finally {
+            $candado->release();
+        }
+    }
+
     /** @param list<UploadedFile> $archivos */
     private function enviarConCandado(MercadoLibreReclamo $reclamo, User $usuario, string $texto, array $archivos, bool $adjuntarFactura): array
     {

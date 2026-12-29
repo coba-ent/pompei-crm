@@ -1927,6 +1927,21 @@ esa tabla copió su valor acá.
 >   (dateTime) y `automatica_detalle`; índice (`automatica`, `automatica_en`).
 > - La etiqueta de `ml_mensajes.automatica` en la bandeja pasa a "Respuesta automática del bot".
 
+> **Spec 136 (reclamos que avanzan solos y bandeja simple — implementada 29/12/2026; migración `2026_12_29_000002`)**.
+> Detalle en `specs/136-reclamos-bot-bandeja-simple/data-model.md`.
+> - `ml_ordenes`: `envio_logistica` (string 30, null; `self_service` = Flex), `envio_provincia`, `envio_localidad`,
+>   `envio_leido_en` (dateTime).
+> - `ml_conversaciones`: `resuelta_por_bot` (boolean, default false).
+> - `ml_reclamos`: `grupo` (string 20, null: `arrepentimiento|danado|diferente|no_recibido`), `primer_contacto_estado`
+>   (`enviado|fallido|no_sale`, null), `primer_contacto_en` (dateTime), `primer_contacto_motivo` (string 255).
+> - `ml_reclamo_mensajes`: `del_bot` (boolean, default false).
+> - **Tabla nueva `ml_reclamo_acciones`**: `ml_reclamo_id` (FK cascade), `accion`
+>   (`aceptar_devolucion|reembolso_parcial|devolver_dinero|revision_ok|revision_falla`), `detalle` (json), `resultado`
+>   (`ok|error`), `error` (string 255), `user_id` (FK users, nullOnDelete), timestamps (dateTime).
+> - `ml_bot_configuracion`: `reclamos_primer_contacto` (boolean, default false), `reclamos_primer_contacto_por` (FK
+>   users), `reclamos_primer_contacto_en` (dateTime; corte), `reclamos_textos` (json).
+> - Permiso nuevo `mensajeria.reclamos.resolver`.
+
 > **Spec 135 (respuesta automática de post-venta — implementada 29/12/2026, apagada; migración `2026_12_29_000001`)**. Detalle en
 > `specs/135-respuesta-automatica-postventa-ml/data-model.md`.
 > - `ml_bot_configuracion`: `postventa_automatica` (boolean, default false), `postventa_automatica_por` (FK users, null),

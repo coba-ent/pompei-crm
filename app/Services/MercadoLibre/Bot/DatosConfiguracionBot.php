@@ -59,7 +59,20 @@ class DatosConfiguracionBot
                     ? 'del '.$configuracion->ultimo_informe['desde'].' al '.$configuracion->ultimo_informe['hasta'] : null,
                 'criterio' => self::criterio(),
             ],
+            // Spec 136: primer contacto del bot en los reclamos nuevos.
+            'reclamosBot' => [
+                'activa' => (bool) $configuracion->reclamos_primer_contacto,
+                'cambiado' => self::cambiadoReclamos($configuracion),
+                'textos' => $configuracion->textosReclamos(),
+                'nombres' => (array) config('bot_mensajeria.reclamos.nombres', []),
+                'tope' => (int) config('bot_mensajeria.reclamos.tope_por_dia', 30),
+            ],
         ];
+    }
+
+    public static function cambiadoReclamos(MercadoLibreBotConfiguracion $configuracion): ?string
+    {
+        return self::cambiado($configuracion->reclamos_primer_contacto_en, $configuracion->reclamosPrimerContactoPor?->name);
     }
 
     /** @return array{min_medidas: int, min_proporcion: float} */

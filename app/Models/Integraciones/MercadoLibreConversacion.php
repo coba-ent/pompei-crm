@@ -26,13 +26,14 @@ class MercadoLibreConversacion extends Model
     protected $fillable = [
         'tipo', 'comprador_ml_id', 'comprador_nickname', 'publicacion_id_ml',
         'ml_publicacion_producto_id', 'ml_orden_id', 'pack_id_ml', 'estado', 'ultimo_mensaje_en',
-        'resuelta_en', 'resuelta_por', 'resuelta_mensaje_id', 'bloqueo_ml', 'bloqueo_ml_revisado_en',
+        'resuelta_en', 'resuelta_por', 'resuelta_mensaje_id', 'bloqueo_ml', 'bloqueo_ml_revisado_en', 'resuelta_por_bot',
     ];
 
     protected $casts = [
         'ultimo_mensaje_en' => 'datetime',
         'resuelta_en' => 'datetime',
         'bloqueo_ml_revisado_en' => 'datetime',
+        'resuelta_por_bot' => 'boolean',
     ];
 
     public function esCompra(): bool
@@ -119,6 +120,11 @@ class MercadoLibreConversacion extends Model
                 default => 'pendiente',
             };
             $this->ultimo_mensaje_en = $ultimo->enviado_en;
+        }
+
+        // Spec 136: la marca vale sólo mientras siga resuelta.
+        if ($this->estado !== 'resuelta') {
+            $this->resuelta_por_bot = false;
         }
     }
 

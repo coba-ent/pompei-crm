@@ -7,6 +7,8 @@ use App\Http\Requests\Mensajeria\GuardarConfiguracionBotMercadoLibreRequest;
 use App\Http\Requests\Mensajeria\GuardarFueraHorarioBotRequest;
 use App\Http\Requests\Mensajeria\GuardarPostventaAutomaticaRequest;
 use App\Http\Requests\Mensajeria\GuardarPreguntasAutomaticasRequest;
+use App\Http\Requests\Mensajeria\GuardarPrimerContactoReclamosRequest;
+use App\Http\Requests\Mensajeria\GuardarTextosReclamosRequest;
 use App\Models\Integraciones\MercadoLibreBotConfiguracion;
 use App\Services\MercadoLibre\Bot\CatalogoCasos;
 use App\Services\MercadoLibre\Bot\DatosConfiguracionBot;
@@ -83,6 +85,40 @@ class MercadoLibreBotConfiguracionController extends Controller
             'cambiado' => DatosConfiguracionBot::cambiadoPreguntas($configuracion),
             'aviso' => $activa && ! $configuracion->activo ? 'El bot está apagado: no va a salir nada hasta encenderlo.' : null,
         ], fn ($v) => $v !== null));
+    }
+
+    /** Spec 136: prender o apagar el primer contacto del bot en los reclamos. Vale para los reclamos que se abran después. */
+    public function guardarPrimerContactoReclamos(GuardarPrimerContactoReclamosRequest $request): JsonResponse
+    {
+        $configuracion = MercadoLibreBotConfiguracion::actual();
+        $configuracion->cambiarPrimerContactoReclamos($request->boolean('activa'), $request->user()->id);
+        $configuracion->refresh();
+        $activa = (bool) $configuracion->reclamos_primer_contacto;
+
+        return response()->json(array_filter([
+            'ok' => true,
+            'activa' => $activa,
+            'mensaje' => $activa
+                ? 'Primer contacto prendido: el bot le escribe al comprador en los reclamos nuevos.'
+                : 'Primer contacto apagado: los reclamos nuevos quedan para responder a mano.',
+            'cambiado' => DatosConfiguracionBot::cambiadoReclamos($configuracion),
+            'aviso' => $activa && ! $configuracion->activo ? 'El bot está apagado: no va a salir nada hasta encenderlo.' : null,
+        ], fn ($v) => $v !== null));
+    }
+
+    /** Spec 136: los textos del primer contacto. */
+    public function guardarTextosReclamos(GuardarTextosReclamosRequest $request): JsonResponse
+    {
+        $configuracion = MercadoLibreBotConfiguracion::actual();
+        $textos = [];
+        foreach ((array) config('bot_mensajeria.reclamos.textos', []) as $grupo => $zonas) {
+            foreach (array_keys((array) $zonas) as $zona) {
+                $textos[$grupo][$zona] = trim((string) $request->input("textos.{$grupo}.{$zona}"));
+            }
+        }
+        $configuracion->update(['reclamos_textos' => $textos]);
+
+        return response()->json(['ok' => true, 'mensaje' => 'Textos de los reclamos guardados.']);
     }
 
     /** Spec 135: prender o apagar la post-venta automática (el general). Queda anotado quién y cuándo. */

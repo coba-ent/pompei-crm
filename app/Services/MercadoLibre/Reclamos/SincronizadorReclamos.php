@@ -7,6 +7,7 @@ use App\Models\Integraciones\MercadoLibreCuenta;
 use App\Models\Integraciones\MercadoLibreOrden;
 use App\Models\Integraciones\MercadoLibreReclamo;
 use App\Models\Integraciones\MercadoLibreReclamoMensaje;
+use App\Jobs\EvaluarPrimerContactoReclamo;
 use App\Services\MercadoLibre\ClienteMercadoLibre;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
@@ -103,6 +104,20 @@ class SincronizadorReclamos
         return true;
     }
 
+    /** Spec 136: aviso de Mercado Libre (webhook `claims`): lee el reclamo por su número, lo crea si es nuevo. */
+    public function releerPorId(int $claimId): bool
+    {
+        $r = $this->cliente->obtener('reclamo_leer', "/post-purchase/v1/claims/{$claimId}");
+
+        if ($r->fallo() || empty($r->datos['id'])) {
+            return false;
+        }
+
+        $this->procesar($r->datos);
+
+        return true;
+    }
+
     public function vigente(MercadoLibreReclamo $reclamo): bool
     {
         return $reclamo->sincronizado_en && $reclamo->sincronizado_en->gt(now()->subMinutes(self::VIGENCIA_MINUTOS));
@@ -183,6 +198,7 @@ class SincronizadorReclamos
             }
 
             $reclamo->espera_a_pompei = ReglaEsperaAPompei::espera($reclamo);
+            $reclamo->grupo = GruposReclamo::de($reclamo); // spec 136
 
             $reabierto = $antes['estado'] === MercadoLibreReclamo::CERRADO && $reclamo->abierto();
             if ($nuevo || $mensajesNuevos || $reabierto || $antes['etapa'] !== $reclamo->etapa || $antes['responsable'] !== $reclamo->responsable_accion) {
@@ -191,6 +207,11 @@ class SincronizadorReclamos
 
             $reclamo->save();
             $this->guardarMensajesPendientes($reclamo);
+
+            // Spec 136: el primer contacto del bot se evalúa una sola vez por reclamo abierto (el job relee y decide).
+            if (PrimerContactoReclamo::candidato($reclamo)) {
+                EvaluarPrimerContactoReclamo::dispatch($reclamo->id)->afterCommit();
+            }
 
             if ($nuevo) {
                 $this->resumen['nuevos']++;

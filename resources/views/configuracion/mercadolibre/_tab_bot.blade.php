@@ -264,6 +264,70 @@
     </div>
 </div>
 
+{{-- Spec 136: el bot escribe el primer mensaje de los reclamos nuevos. Nada que mueva plata: eso lo aprueba una persona. --}}
+<div class="card" id="card-reclamos-bot">
+    <div class="card-header">
+        <h6 class="mb-0 fw-bold">Reclamos</h6>
+    </div>
+    <div class="card-body small">
+        <div class="border rounded p-3 mb-3 reclamos-bot-caja">
+            <div class="form-check form-switch mb-1">
+                <input class="form-check-input" type="checkbox" role="switch" id="reclamos-primer-contacto" {{ $reclamosBot['activa'] ? 'checked' : '' }}>
+                <label class="form-check-label fw-bold" for="reclamos-primer-contacto">El bot escribe el primer mensaje del reclamo</label>
+            </div>
+            <div class="text-muted">
+                Cuando entra un reclamo nuevo, el bot le escribe al comprador con el texto de su motivo (y de su zona de
+                envío). No acepta devoluciones ni devuelve plata: eso lo propone en la ficha y lo aprueba una persona.
+                Si el reclamo no encaja en ningún motivo, o ya le escribió alguien, no sale. Hasta {{ $reclamosBot['tope'] }} por día.
+            </div>
+            <div class="text-muted mt-1" id="reclamos-primer-contacto-cambiado">{{ $reclamosBot['cambiado'] }}</div>
+            <div class="alert alert-warning py-2 mt-2 mb-0 {{ $reclamosBot['activa'] && ! $configuracion->activo ? '' : 'd-none' }}" id="reclamos-primer-contacto-aviso">
+                El bot está apagado: no va a salir nada hasta encenderlo.
+            </div>
+        </div>
+
+        <form id="form-reclamos-textos" novalidate>
+            @foreach ($reclamosBot['textos'] as $grupo => $zonas)
+                <div class="mb-3">
+                    <div class="fw-semibold mb-1">{{ $reclamosBot['nombres'][$grupo] ?? $grupo }}</div>
+                    @foreach ($zonas as $zona => $texto)
+                        <label class="form-label text-muted mb-1" for="reclamo-texto-{{ $grupo }}-{{ $zona }}">
+                            {{ ['cualquiera' => 'Cualquier envío', 'flex' => 'Envío Flex (cadetería de Pompei)', 'mercado_envios' => 'Mercado Envíos'][$zona] ?? $zona }}
+                        </label>
+                        <textarea class="form-control form-control-sm mb-2" rows="2" maxlength="350" id="reclamo-texto-{{ $grupo }}-{{ $zona }}"
+                            name="textos[{{ $grupo }}][{{ $zona }}]">{{ $texto }}</textarea>
+                    @endforeach
+                </div>
+            @endforeach
+            <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-save me-1"></i>Guardar textos</button>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="modal-reclamos-primer-contacto" tabindex="-1" aria-labelledby="modal-reclamos-primer-contacto-titulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modal-reclamos-primer-contacto-titulo"><i class="fas fa-robot me-1"></i>Primer mensaje de los reclamos</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body small">
+                <p class="mb-2">
+                    Desde ahora, en cada reclamo nuevo el bot le va a escribir al comprador con el texto de su motivo.
+                    Los reclamos que ya estaban abiertos no reciben nada.
+                </p>
+                <p class="mb-0">
+                    <strong>Ojo:</strong> un mensaje en un reclamo no se puede borrar y lo lee Mercado Libre si hay mediación.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="btn-confirmar-reclamos-primer-contacto"><i class="fas fa-robot me-1"></i>Prender</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <style>
 /* Spec 131: en modo oscuro el texto suelto de la tarjeta hereda el gris oscuro de Bootstrap. */
 [data-theme-version="dark"] #card-fuera-horario { color: #dfe5ee; }
@@ -276,6 +340,9 @@
 [data-theme-version="dark"] #card-postventa, [data-theme-version="dark"] #modal-postventa-automatica .modal-body { color: #dfe5ee; }
 [data-theme-version="dark"] #card-postventa .text-muted { color: #adb8c6 !important; }
 /* Spec 133: interruptor de preguntas automáticas. */
+#card-reclamos-bot .reclamos-bot-caja { background: rgba(40, 172, 227, .06); border-color: rgba(40, 172, 227, .4) !important; }
+[data-theme-version="dark"] #card-reclamos-bot, [data-theme-version="dark"] #modal-reclamos-primer-contacto .modal-body { color: #dfe5ee; }
+[data-theme-version="dark"] #card-reclamos-bot .text-muted { color: #adb8c6 !important; }
 #card-preguntas .preguntas-auto-caja { background: rgba(40, 172, 227, .06); border-color: rgba(40, 172, 227, .4) !important; }
 [data-theme-version="dark"] #card-preguntas, [data-theme-version="dark"] #modal-preguntas-automaticas .modal-body { color: #dfe5ee; }
 [data-theme-version="dark"] #card-preguntas .text-muted, [data-theme-version="dark"] #modal-preguntas-automaticas .text-muted { color: #adb8c6 !important; }

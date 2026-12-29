@@ -19,13 +19,14 @@ class MercadoLibreReclamoMensaje extends Model
 
     protected $fillable = [
         'ml_reclamo_id', 'hash', 'remitente_rol', 'destinatario_rol', 'texto', 'adjuntos', 'etapa', 'estado',
-        'moderacion', 'enviado_en', 'leido_en', 'enviado_por_user_id',
+        'moderacion', 'enviado_en', 'leido_en', 'enviado_por_user_id', 'del_bot',
     ];
 
     protected $casts = [
         'adjuntos' => 'array',
         'enviado_en' => 'datetime',
         'leido_en' => 'datetime',
+        'del_bot' => 'boolean',
     ];
 
     public function reclamo(): BelongsTo

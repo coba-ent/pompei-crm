@@ -34,6 +34,8 @@ class ClienteMercadoLibre
     /** Lecturas que se repiten cada pocos segundos: sólo se registran si fallan. */
     private const SIN_REGISTRO_SI_SALE_BIEN = ['mensajeria_relectura'];
 
+    private bool $cuerpoObjeto = false;
+
     public function obtener(string $operacion, string $endpoint, array $opciones = []): RespuestaMercadoLibre
     {
         return $this->peticion($operacion, 'GET', $endpoint, $opciones);
@@ -68,7 +70,9 @@ class ClienteMercadoLibre
         // `encabezados` viaja aparte del cuerpo: lo necesita el control de concurrencia
         // de user-products (`x-version`), que va en header y no en el JSON.
         $encabezados = (array) ($opciones['encabezados'] ?? []);
-        unset($opciones['encabezados']);
+        // Spec 136: algunos endpoints exigen `{}` y no `[]` como cuerpo vacío (return-review OK).
+        $this->cuerpoObjeto = (bool) ($opciones['cuerpo_objeto'] ?? false);
+        unset($opciones['encabezados'], $opciones['cuerpo_objeto']);
 
         $metodo = strtoupper($metodo);
         $sentido = $metodo === 'GET' ? 'lectura' : 'escritura';
@@ -121,7 +125,7 @@ class ClienteMercadoLibre
 
                 $respuestaHttp = $archivo !== null
                     ? $pedido->asMultipart()->send($metodo, self::API_BASE.$endpoint, ['multipart' => [$archivo]])
-                    : $pedido->send($metodo, self::API_BASE.$endpoint, $metodo === 'GET' ? ['query' => $opciones] : ['json' => $opciones]);
+                    : $pedido->send($metodo, self::API_BASE.$endpoint, $metodo === 'GET' ? ['query' => $opciones] : ['json' => $opciones === [] && $this->cuerpoObjeto ? new \stdClass : $opciones]);
             } catch (ConnectionException $e) {
                 $intentosTransitorios++;
 

@@ -7,59 +7,84 @@ use App\Models\Integraciones\MercadoLibreMensaje;
 use App\Models\Integraciones\MercadoLibreOrden;
 use App\Models\Integraciones\MercadoLibreOrdenItem;
 use App\Models\Integraciones\MercadoLibrePublicacionProducto;
+use App\Models\Integraciones\MercadoLibreReclamo;
 use App\Models\Producto;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
 /**
- * Filtros, búsqueda y orden de la bandeja (spec 129, contracts/listado.md). Un valor
- * desconocido se ignora: nunca deja la lista vacía sin explicación.
+ * Pestañas, búsqueda y orden de la bandeja (spec 136, contracts/bandeja.md; búsqueda de la spec 129).
+ * Tres pestañas —Preguntas, Post-venta, Reclamos— y nada más: sin filtros de estado, tipo ni gestión.
  */
 class FiltrosBandeja
 {
-    private function __construct(
-        private readonly ?string $estado,
-        private readonly ?string $tipo,
-        private readonly ?string $gestion,
-    ) {}
+    public const PESTANAS = ['preguntas', 'post_venta', 'reclamos'];
+
+    /** Orden en que se elige la pestaña cuando no viene ninguna: lo más urgente primero. */
+    private const PRIORIDAD = ['reclamos', 'post_venta', 'preguntas'];
+
+    private ?array $contadores = null;
+
+    private function __construct(private readonly ?string $pedida) {}
 
     public static function desde(Request $request): self
     {
-        $valido = function (string $campo, array $valores) use ($request): ?string {
-            $valor = $request->input($campo);
+        $valor = $request->input('pestana');
 
-            return is_string($valor) && in_array($valor, $valores, true) ? $valor : null;
-        };
+        return new self(is_string($valor) && in_array($valor, self::PESTANAS, true) ? $valor : null);
+    }
 
-        return new self(
-            $valido('estado', ['pendiente', 'respondida']),
-            $valido('tipo', ['pregunta', 'post_venta', MercadoLibreConversacion::COMPRA]),
-            $valido('gestion', ['1', ...array_keys(config('bot_mensajeria.gestiones', []))]),
-        );
+    /** La pestaña pedida, o la primera con algo para responder (reclamos → post-venta → preguntas). */
+    public function elegida(): string
+    {
+        if ($this->pedida !== null) {
+            return $this->pedida;
+        }
+
+        foreach (self::PRIORIDAD as $pestana) {
+            if (($this->contadores()[$pestana] ?? 0) > 0) {
+                return $pestana;
+            }
+        }
+
+        return 'preguntas';
+    }
+
+    /** @return array{preguntas: int, post_venta: int, reclamos: int} lo que espera a una persona en cada pestaña */
+    public function contadores(): array
+    {
+        return $this->contadores ??= self::contar();
+    }
+
+    /** @return array{preguntas: int, post_venta: int, reclamos: int} */
+    public static function contar(): array
+    {
+        $porTipo = EstadoBandeja::soloParaResponder(MercadoLibreConversacion::query())
+            ->selectRaw("CASE WHEN ml_conversaciones.tipo = 'pregunta' THEN 'preguntas' ELSE 'post_venta' END as pestana, COUNT(*) as total")
+            ->groupByRaw("CASE WHEN ml_conversaciones.tipo = 'pregunta' THEN 'preguntas' ELSE 'post_venta' END")
+            ->toBase()->pluck('total', 'pestana');
+
+        return [
+            'preguntas' => (int) ($porTipo['preguntas'] ?? 0),
+            'post_venta' => (int) ($porTipo['post_venta'] ?? 0),
+            'reclamos' => MercadoLibreReclamo::visiblesPorDefecto()->esperanAPompei()->count(),
+        ];
     }
 
     public function aplicar(Builder $query): void
     {
-        $this->porTipoYGestion($query);
-
-        match ($this->estado) {
-            'pendiente' => $query->pendientes(),
-            // "Cerrada" existe en los datos: no está pendiente, así que va con las respondidas.
-            'respondida' => $query->where('ml_conversaciones.estado', '!=', 'pendiente'),
-            default => null,
-        };
-
-        // La más reciente primero, también en Pendientes (pedido de Tania, 16/12/2026).
-        $query->orderByDesc('ml_conversaciones.ultimo_mensaje_en');
+        $this->dePestana($query, $this->elegida());
+        EstadoBandeja::ordenar($query);
     }
 
-    /** Cuántas hay para contestar con el tipo y la gestión elegidos. */
-    public function pendientes(): int
+    public static function dePestana(Builder $query, string $pestana): void
     {
-        $query = MercadoLibreConversacion::query()->pendientes();
-        $this->porTipoYGestion($query);
-
-        return $query->count();
+        match ($pestana) {
+            'preguntas' => $query->where('ml_conversaciones.tipo', 'pregunta'),
+            'post_venta' => $query->where('ml_conversaciones.tipo', '!=', 'pregunta'),
+            // Los reclamos tienen su propia fuente (ReclamoController::bandeja): acá no trae nada.
+            default => $query->whereRaw('1 = 0'),
+        };
     }
 
     /** Una palabra de la búsqueda; DataTables llama una vez por palabra y exige todas. */
@@ -87,14 +112,6 @@ class FiltrosBandeja
                 self::oDeSusOrdenes($q, fn (Builder $o) => $o->where('ml_order_id', 'like', $como));
             }
         });
-    }
-
-    private function porTipoYGestion(Builder $query): void
-    {
-        $query
-            ->when($this->tipo, fn ($q) => $q->where('ml_conversaciones.tipo', $this->tipo))
-            ->when($this->gestion, fn ($q) => $q->whereHas('gestionesAbiertas',
-                fn ($g) => $this->gestion === '1' ? $g : $g->where('tipo', $this->gestion)));
     }
 
     /** "O alguna de sus órdenes cumple": en un carrito el pack del mensaje no es un número de orden. */

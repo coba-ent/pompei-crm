@@ -88,9 +88,12 @@ class CatalogoCasos
             return $contexto->envio !== null ? ($textos[$contexto->envio] ?? null) : null;
         }
 
-        $texto = $textos['default'] ?? null;
+        // Spec 136: un caso puede tener variante por envío (dañado: cadetería cambia, Mercado Envíos devuelve).
+        $variante = $contexto->envio !== null && isset($textos[$contexto->envio]) ? $contexto->envio : 'default';
+        $texto = $textos[$variante] ?? null;
 
-        if ($texto !== null && isset($textos['agregado_sin_foto']) && ! $contexto->hayFoto($tanda)) {
+        // Por Mercado Envíos la devolución la inicia el comprador en ML: no hace falta pedirle fotos.
+        if ($texto !== null && $variante !== 'mercado_envios' && isset($textos['agregado_sin_foto']) && ! $contexto->hayFoto($tanda)) {
             $texto .= ' '.$textos['agregado_sin_foto'];
         }
 
@@ -122,7 +125,7 @@ class CatalogoCasos
             }
             foreach ($caso['textos'] ?? [] as $variante => $texto) {
                 $armado = str_replace('{estado_envio}', self::ESTADO_ENVIO_MAS_LARGO, (string) $texto);
-                if ($variante === 'default' && isset($caso['textos']['agregado_sin_foto'])) {
+                if (in_array($variante, ['default', 'cadeteria'], true) && ! isset($caso['requiere']) && isset($caso['textos']['agregado_sin_foto'])) {
                     $armado .= ' '.$caso['textos']['agregado_sin_foto'];
                 }
                 if (mb_strlen($armado) > (int) config('bot_mensajeria.max_caracteres', 350)) {

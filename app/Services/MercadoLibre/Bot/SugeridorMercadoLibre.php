@@ -2,9 +2,11 @@
 
 namespace App\Services\MercadoLibre\Bot;
 
+use App\Models\Integraciones\MercadoLibreBotConfiguracion;
 use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreGestion;
 use App\Models\Integraciones\MercadoLibreSugerencia;
+use App\Models\Integraciones\MercadoLibreOperacionLog;
 use App\Services\MercadoLibre\Bot\Automatico\RespuestaAutomaticaPostventa;
 use App\Services\MercadoLibre\Bot\Automatico\RespuestaAutomaticaPreguntas;
 use App\Services\MercadoLibre\Bot\FueraHorario\RespuestaFueraHorario;
@@ -135,7 +137,46 @@ class SugeridorMercadoLibre
 
         self::programarPostventa($guardada);
 
+        // También el "gracias" que llega después de que contestó una persona (regla "ya atendido"): es el caso más común.
+        $cierre = $d->modo === Decision::NO_CONTESTA
+            || ($d->modo === Decision::NO_INTERVIENE && $this->reglas->esCierre($texto = $datos['tanda']->texto()) && $this->reglas->palabraDeRiesgo($texto) === null);
+        if ($guardada->estado === MercadoLibreSugerencia::SIN_ACCION && $cierre
+            && MercadoLibreBotConfiguracion::actual()->postventaAutomatica()) {
+            $this->resolverCierre($conversacion, $guardada);
+        }
+
         return $guardada;
+    }
+
+    /**
+     * Spec 136 (US3): un "gracias" con la automática del área prendida no queda para responder: el bot
+     * da la conversación por resuelta, sin usuario y sin tocar lo pendiente. No le escribe al comprador.
+     * Si vuelve a escribir, recalcularEstado() la devuelve a pendiente y borra la marca.
+     */
+    private function resolverCierre(MercadoLibreConversacion $conversacion, MercadoLibreSugerencia $sugerencia): void
+    {
+        try {
+            DB::transaction(function () use ($conversacion, $sugerencia) {
+                $c = MercadoLibreConversacion::lockForUpdate()->find($conversacion->id);
+                $ultimo = $c?->ultimoMensaje();
+
+                if (! $c || $c->estado !== 'pendiente' || $ultimo?->id !== $sugerencia->ml_mensaje_id) {
+                    return;
+                }
+
+                $c->fill(['resuelta_en' => now()->startOfSecond(), 'resuelta_por' => null, 'resuelta_mensaje_id' => $ultimo->id]);
+                $c->recalcularEstado();
+                $c->resuelta_por_bot = true;
+                $c->save();
+
+                MercadoLibreOperacionLog::registrar([
+                    'operacion' => 'bot_resolvio_conversacion', 'metodo' => 'INTERNO', 'endpoint' => "conversacion/{$c->id}",
+                    'sentido' => 'interno', 'resultado' => 'exito', 'mensaje_error' => "sugerencia {$sugerencia->id}: mensaje de cierre",
+                ]);
+            });
+        } catch (Throwable $e) {
+            Log::warning('[bot-ml] no se pudo resolver el mensaje de cierre', ['sugerencia' => $sugerencia->id, 'error' => class_basename($e)]);
+        }
     }
 
     /** Spec 135: con el caso prendido, la sugerencia de post-venta sale sola. Una falla acá no toca la sugerencia. */
@@ -203,6 +244,10 @@ class SugeridorMercadoLibre
                 'generada_en' => now(),
             ]);
             $conversacion->touch();
+
+            if (! $riesgo && ! $aMano && MercadoLibreBotConfiguracion::actual()->preguntasAutomaticas()) {
+                $this->resolverCierre($conversacion, $sugerencia);
+            }
 
             return $sugerencia;
         }

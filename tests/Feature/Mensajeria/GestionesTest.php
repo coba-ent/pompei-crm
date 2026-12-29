@@ -83,11 +83,12 @@ class GestionesTest extends TestCase
         $this->gestion('1', 'cambio');
         $this->gestion('2', 'factura', 'resuelta');
 
-        $filas = fn (array $q) => collect($this->getJson('/mensajeria/datatable?'.http_build_query(['draw' => 1, 'start' => 0, 'length' => 50] + $q))
+        $filas = fn (array $q) => collect($this->getJson('/mensajeria/datatable?'.http_build_query(['pestana' => 'post_venta', 'draw' => 1, 'start' => 0, 'length' => 50] + $q))
             ->assertOk()->json('data'))->mapWithKeys(fn ($f) => [$f['pack_id_ml'] => array_column($f['gestiones'], 'tipo')])->all();
 
         $this->assertEquals(['1' => ['factura', 'cambio'], '2' => []], $filas([]));
-        $this->assertEquals(['1' => ['factura', 'cambio']], $filas(['gestion' => 1]));
+        // Spec 136: ya no hay filtro de gestión, el parámetro se ignora.
+        $this->assertEquals(['1' => ['factura', 'cambio'], '2' => []], $filas(['gestion' => 1]));
     }
 
     public function test_la_lista_muestra_el_ultimo_mensaje(): void
@@ -97,7 +98,7 @@ class GestionesTest extends TestCase
             $c->mensajes()->create(['ml_id' => $texto, 'origen' => 'comprador', 'texto' => $texto, 'enviado_en' => now()->subMinutes($minutos)]);
         }
 
-        $this->getJson('/mensajeria/datatable?draw=1&start=0&length=10')->assertOk()->assertJsonPath('data.0.ultimo_mensaje', 'necesito factura');
+        $this->getJson('/mensajeria/datatable?pestana=post_venta&draw=1&start=0&length=10')->assertOk()->assertJsonPath('data.0.ultimo_mensaje', 'necesito factura');
     }
 
     public function test_la_venta_creada_despues_muestra_la_gestion_y_no_cambia(): void

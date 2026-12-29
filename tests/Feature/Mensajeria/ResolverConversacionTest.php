@@ -65,8 +65,8 @@ class ResolverConversacionTest extends TestCase
             ->assertJsonPath('conversacion.estado', 'resuelta');
         $this->getJson('/mensajeria/actualizaciones')->assertJsonPath('pendientes', 0);
         $this->getJson('/mensajeria/notificaciones')->assertJsonCount(0, 'items');
-        $this->getJson('/mensajeria/datatable?draw=1&start=0&length=10&estado=pendiente')->assertJsonPath('pendientes', 0)->assertJsonCount(0, 'data');
-        $this->getJson('/mensajeria/datatable?draw=1&start=0&length=10&estado=respondida')->assertJsonPath('data.0.estado', 'resuelta');
+        $this->getJson('/mensajeria/datatable?draw=1&start=0&length=10&pestana=post_venta')->assertJsonPath('contadores.post_venta', 0)
+            ->assertJsonPath('data.0.estado', 'resuelta')->assertJsonPath('data.0.estado_bandeja.clave', 'resuelta');
     }
 
     private function anotar(string $tipo): \App\Models\Integraciones\MercadoLibreGestion

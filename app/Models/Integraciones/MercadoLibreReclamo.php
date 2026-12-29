@@ -56,6 +56,8 @@ class MercadoLibreReclamo extends Model
         'descripcion', 'problema', 'acciones', 'accion_obligatoria', 'accion_obligatoria_vence_en',
         'afecta_reputacion', 'con_incentivo', 'devolucion_estado', 'resolucion', 'espera_a_pompei', 'novedad_en',
         'abierto_en', 'actualizado_ml_en', 'cerrado_en', 'sincronizado_en',
+        // Spec 136
+        'grupo', 'primer_contacto_estado', 'primer_contacto_en', 'primer_contacto_motivo',
     ];
 
     protected $casts = [
@@ -70,6 +72,7 @@ class MercadoLibreReclamo extends Model
         'actualizado_ml_en' => 'datetime',
         'cerrado_en' => 'datetime',
         'sincronizado_en' => 'datetime',
+        'primer_contacto_en' => 'datetime',
     ];
 
     public function orden(): BelongsTo
@@ -85,6 +88,24 @@ class MercadoLibreReclamo extends Model
     public function mensajes(): HasMany
     {
         return $this->hasMany(MercadoLibreReclamoMensaje::class, 'ml_reclamo_id')->orderBy('enviado_en')->orderBy('id');
+    }
+
+    /** Spec 136: acciones de plata o de revisión que una persona ejecutó desde el CRM. */
+    public function accionesHechas(): HasMany
+    {
+        return $this->hasMany(MercadoLibreReclamoAccion::class, 'ml_reclamo_id')->orderByDesc('id');
+    }
+
+    /** ¿Mercado Libre le ofrece a Pompei alguna de estas acciones ahora? */
+    public function tieneAccion(string ...$acciones): bool
+    {
+        return $this->abierto() && array_intersect($acciones, collect($this->acciones ?? [])->pluck('action')->all()) !== [];
+    }
+
+    /** Zona de envío de la venta del reclamo (spec 136). */
+    public function zona(): string
+    {
+        return $this->orden?->zona() ?? 'desconocida';
     }
 
     public function scopeAbiertos(Builder $q): Builder

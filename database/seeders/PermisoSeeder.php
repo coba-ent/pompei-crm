@@ -93,6 +93,7 @@ class PermisoSeeder extends Seeder
             'mensajeria' => [
                 'ver' => 'Ver la bandeja de Mensajería de Mercado Libre',
                 'responder' => 'Responder mensajes de Mercado Libre',
+                'reclamos.resolver' => 'Resolver reclamos de Mercado Libre: aceptar devoluciones, reembolsos y revisar devoluciones',
             ],
             'integraciones' => [
                 'ver' => 'Ver Integraciones (MercadoLibre, TiendaNube)',

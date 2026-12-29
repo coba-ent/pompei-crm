@@ -168,7 +168,7 @@ class SugerenciasDeFacturaTest extends TestCase
     {
         $this->contestada();
         $this->facturar();
-        $lista = fn () => (bool) $this->getJson('/mensajeria/datatable?draw=1&start=0&length=10')->assertOk()->json('data.0.factura_lista');
+        $lista = fn () => (bool) $this->getJson('/mensajeria/datatable?pestana=post_venta&draw=1&start=0&length=10')->assertOk()->json('data.0.factura_lista');
         $this->assertFalse($lista());
 
         $this->revisar();

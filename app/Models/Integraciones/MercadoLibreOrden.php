@@ -30,6 +30,8 @@ class MercadoLibreOrden extends Model
         'venta_id', 'creacion_automatica', 'convertida_en', 'convertida_por',
         'forzada_motivo', 'forzada_por_id', 'forzada_en',
         'payload', 'sincronizada_en',
+        // Spec 136: zona del envío.
+        'envio_logistica', 'envio_provincia', 'envio_localidad', 'envio_leido_en',
     ];
 
     protected $casts = [
@@ -48,7 +50,18 @@ class MercadoLibreOrden extends Model
         'forzada_en' => 'datetime',
         'payload' => 'array',
         'sincronizada_en' => 'datetime',
+        'envio_leido_en' => 'datetime',
     ];
+
+    /** Spec 136: Flex (`self_service`, la cadetería de Pompei), Mercado Envíos (cualquier otra logística) o desconocida. */
+    public function zona(): string
+    {
+        return match (true) {
+            ! $this->envio_logistica => 'desconocida',
+            $this->envio_logistica === 'self_service' => 'flex',
+            default => 'mercado_envios',
+        };
+    }
 
     /** Spec 134: reclamos de Mercado Libre sobre esta orden. */
     public function reclamos(): HasMany

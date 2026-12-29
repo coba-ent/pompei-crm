@@ -285,6 +285,8 @@
             preguntasAutomaticas: @json(route('configuracion.mercadolibre.bot.preguntas-automaticas')),
             postventaAutomatica: @json(route('configuracion.mercadolibre.bot.postventa-automatica')),
             postventaCaso: @json(route('configuracion.mercadolibre.bot.postventa-automatica.caso', ['caso' => '__caso__'])),
+            reclamosPrimerContacto: @json(route('configuracion.mercadolibre.bot.reclamos-primer-contacto')),
+            reclamosTextos: @json(route('configuracion.mercadolibre.bot.reclamos-textos')),
         },
         fueraHorario: @json($fueraHorario),
     };

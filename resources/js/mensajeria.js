@@ -54,6 +54,8 @@
     // Lo que acepta Mercado Libre: 350 en post-venta, 2000 en preguntas (spec 126).
     const maxCaracteres = () => (conversacionActualTipo === 'post_venta' ? 350 : 2000);
     let tabla = null;
+    let pestanaActual = null;   // spec 136: preguntas | post_venta | reclamos (null = la elige el servidor)
+    let reclamoPanelId = null;  // reclamo abierto en el panel derecho
     let conversacionActualId = null;
     let conversacionActualTipo = null;
     let conversacionActualEstado = null;
@@ -71,7 +73,6 @@
     // qué texto quedó a medio escribir en cada conversación: si se cambia de chat, el borrador no
     // se puede mandar a otro comprador.
     let sugerenciasActuales = [];
-    let contestadasDe = null; // conversación cuyo bloque "Lo que había encontrado el bot" está pintado
     let sugerenciaSeleccionadaId = null;
     // Spec 127: la respuesta que se está por enviar lleva las facturas de la sugerencia elegida.
     let conFactura = false;
@@ -123,27 +124,33 @@
             // processing: false — la tabla se recarga sola cada vez que entra algo (spec 124) y el
             // cartel "Cargando..." parpadearía sobre la lista.
             processing: false, serverSide: true, responsive: false, dom: 'rtip',
+            // Spec 136: el orden lo fija el servidor (para responder primero, después lo más reciente).
+            ordering: false,
             language: {
-                info: 'Mostrando _START_ a _END_ de _TOTAL_ conversaciones', infoEmpty: 'Sin conversaciones',
+                info: 'Mostrando _START_ a _END_ de _TOTAL_', infoEmpty: 'Sin resultados',
                 infoFiltered: '(de _MAX_ en total)',
-                zeroRecords: '<div class="mensajeria-sin-resultados"><p>Ninguna conversación coincide.</p>' +
-                    '<button type="button" class="btn btn-sm mensajeria-btn-secundario js-quitar-filtros">Quitar filtros y búsqueda</button></div>',
-                emptyTable: 'Todavía no hay conversaciones',
+                zeroRecords: '<div class="mensajeria-sin-resultados"><p>Nada coincide con la búsqueda.</p>' +
+                    '<button type="button" class="btn btn-sm mensajeria-btn-secundario js-quitar-filtros">Borrar la búsqueda</button></div>',
+                emptyTable: 'No hay nada en esta pestaña',
                 paginate: { first: 'Primero', last: 'Último', next: 'Siguiente', previous: 'Anterior' },
                 processing: 'Cargando...',
             },
-            order: [[2, 'desc']],
             ajax: {
                 url: rutas.datatable,
                 data: function (d) { $.extend(d, filtrosPuestos()); },
             },
             columns: [
-                { data: null, name: 'comprador', orderable: false, searchable: true, render: (data, type, row) => renderFilaConversacion(row) },
-                { data: 'estado', name: 'estado', orderable: false, searchable: false, visible: false },
-                { data: 'ultimo_mensaje_en', name: 'ultimo_mensaje_en', orderable: true, searchable: false, visible: false },
+                { data: null, name: 'comprador', orderable: false, searchable: true,
+                    render: (data, type, row) => (row.reclamo !== undefined ? renderFilaReclamo(row) : renderFilaConversacion(row)) },
+                { data: 'estado', name: 'estado', orderable: false, searchable: false, visible: false, defaultContent: '' },
+                { data: 'ultimo_mensaje_en', name: 'ultimo_mensaje_en', orderable: false, searchable: false, visible: false, defaultContent: '' },
             ],
             // Al recargar sola, la lista conserva la conversación abierta y resalta las nuevas.
             createdRow: function (fila, datos) {
+                if (datos.reclamo !== undefined) {
+                    if (datos.id === reclamoPanelId) { $(fila).addClass('mensajeria-fila-activa'); }
+                    return;
+                }
                 if (datos.id === conversacionActualId) { $(fila).addClass('mensajeria-fila-activa'); }
                 if (conversacionesNuevas.has(datos.id)) { $(fila).addClass('mensajeria-fila-nueva'); }
             },
@@ -152,6 +159,13 @@
         $('#tabla-mensajeria tbody').on('click', 'tr', function () {
             const fila = tabla.row(this).data();
             if (!fila) { return; }
+
+            if (fila.reclamo !== undefined) {
+                $('#tabla-mensajeria tbody tr').removeClass('mensajeria-fila-activa');
+                $(this).addClass('mensajeria-fila-activa');
+                abrirReclamoEnPanel(fila.id);
+                return;
+            }
 
             $('#tabla-mensajeria tbody tr').removeClass('mensajeria-fila-activa');
             $(this).addClass('mensajeria-fila-activa').removeClass('mensajeria-fila-nueva');
@@ -250,42 +264,42 @@
     }
 
     function filtrosPuestos() {
-        return {
-            estado: $('.js-filtro-estado.activo').data('estado') || '',
-            tipo: $('#mensajeria-filtro-tipo').val() || '',
-            gestion: $('#mensajeria-filtro-gestion').val() || '',
-        };
+        return { pestana: pestanaActual || '' };
     }
 
-    function elegirEstado(estado) {
-        $('.js-filtro-estado').each(function () {
-            const activo = $(this).data('estado') === estado;
-            $(this).toggleClass('activo', activo).attr('aria-pressed', String(activo));
+    /** Spec 136: marca la pestaña y, si cambia entre conversaciones y reclamos, cambia la fuente de la tabla. */
+    function elegirPestana(pestana, recargar) {
+        const antes = pestanaActual;
+        pestanaActual = pestana;
+        $('.js-pestana').each(function () {
+            const activa = $(this).data('pestana') === pestana;
+            $(this).toggleClass('activo', activa).attr('aria-selected', String(activa));
         });
+        $('#mensajeria-buscador').attr('placeholder', pestana === 'reclamos'
+            ? 'Comprador, N° de reclamo, N° de venta o producto' : 'Comprador, N° de venta, producto o texto');
+        if (!tabla) { return; }
+        const url = pestana === 'reclamos' ? rutas.reclamosBandeja : rutas.datatable;
+        if (tabla.ajax.url() !== url) {
+            tabla.ajax.url(url).load();
+        } else if (recargar || antes !== pestana) {
+            tabla.draw();
+        }
     }
 
     function pintarCantidad($el, cantidad) {
         $el.text(cantidad || '').toggleClass('d-none', !cantidad);
     }
 
-    function filtrar() {
-        const f = filtrosPuestos();
-        pintarCantidad($('#mensajeria-filtros-cantidad'), (f.tipo ? 1 : 0) + (f.gestion ? 1 : 0));
-        if (tabla) { tabla.draw(); }
+    function pintarContadores(contadores) {
+        if (!contadores) { return; }
+        ['preguntas', 'post_venta', 'reclamos'].forEach((p) => pintarCantidad($('[data-cantidad="' + p + '"]'), contadores[p]));
     }
 
     function inicializarBuscador() {
         let temporizador = null;
-        const $tipoYGestion = $('#mensajeria-filtro-tipo, #mensajeria-filtro-gestion');
 
-        $tipoYGestion.on('change', filtrar);
-        $('.js-filtro-estado').on('click', function () {
-            elegirEstado($(this).data('estado'));
-            filtrar();
-        });
-        $('#btn-mensajeria-limpiar').on('click', function () {
-            $tipoYGestion.val('');
-            filtrar();
+        $('.js-pestana').on('click', function () {
+            elegirPestana(String($(this).data('pestana')), true);
         });
         $('#mensajeria-buscador').on('input', function () {
             const valor = $(this).val();
@@ -296,14 +310,56 @@
         });
         $('#tabla-mensajeria').on('click', '.js-quitar-filtros', function () {
             clearTimeout(temporizador);
-            $tipoYGestion.val('');
-            elegirEstado('');
             $('#mensajeria-buscador').val('');
-            if (tabla) { tabla.search(''); }
-            filtrar();
+            if (tabla) { tabla.search('').draw(); }
         }).on('xhr.dt', function (e, settings, json) {
-            if (json) { pintarCantidad($('#mensajeria-pendientes'), json.pendientes); }
+            if (!json) { return; }
+            pintarContadores(json.contadores);
+            // Sin pestaña elegida, el servidor elige la primera con algo para responder.
+            if (!pestanaActual && json.pestana_elegida) {
+                setTimeout(() => elegirPestana(json.pestana_elegida, false), 0);
+            }
         });
+    }
+
+    /** Spec 136: la pestaña Reclamos muestra la ficha en el panel derecho (en el celular, en la ventana). */
+    function abrirReclamoEnPanel(id) {
+        if (!window.ReclamoFicha) { return; }
+        if (esCelular() || !window.ReclamoFicha.enPanel) { window.ReclamoFicha.abrir(id); return; }
+        reclamoPanelId = id;
+        conversacionActualId = null;
+        const panel = document.getElementById('mensajeria-contexto');
+        if (panel && window.bootstrap) { window.bootstrap.Offcanvas.getOrCreateInstance(panel).hide(); }
+        $('#mensajeria-sin-seleccion').addClass('d-none');
+        $('#mensajeria-conversacion').removeClass('d-flex mensajeria-cargando').addClass('d-none');
+        window.ReclamoFicha.enPanel(id, $('#mensajeria-reclamo-panel').removeClass('d-none'));
+    }
+
+    function cerrarReclamoEnPanel() {
+        if (!reclamoPanelId) { return; }
+        reclamoPanelId = null;
+        if (window.ReclamoFicha && window.ReclamoFicha.soltarPanel) { window.ReclamoFicha.soltarPanel(); }
+        $('#mensajeria-reclamo-panel').addClass('d-none').empty();
+    }
+
+    function renderFilaReclamo(row) {
+        const nombre = row.comprador || 'Comprador';
+        const est = row.estado_bandeja || {};
+        return '' +
+            '<div class="mensajeria-fila">' +
+                '<div class="mensajeria-avatar ' + tonoAvatar(nombre) + '">' + escapeHtml(iniciales(nombre)) + '</div>' +
+                '<div class="mensajeria-fila-texto">' +
+                    '<div class="mensajeria-fila-nombre">' + escapeHtml(nombre) + '</div>' +
+                    '<div class="mensajeria-fila-preview"><i class="fas fa-triangle-exclamation me-1" title="Reclamo"></i>' + escapeHtml(row.motivo || '') +
+                        (row.producto ? ' · ' + escapeHtml(row.producto) : '') + '</div>' +
+                    (est.motivo ? '<span class="mensajeria-motivo">' + escapeHtml(est.motivo) + '</span>' : '') +
+                    (row.primer_contacto === 'enviado' ? '<span class="mensajeria-motivo"><i class="fas fa-robot me-1"></i>El bot ya le escribió</span>' : '') +
+                '</div>' +
+                '<div class="mensajeria-fila-meta">' +
+                    '<span class="badge mensajeria-badge-estado mensajeria-badge-' + escapeHtml(est.clave || '') + '">' + escapeHtml(est.etiqueta || '') + '</span>' +
+                    '<span class="mensajeria-fila-fecha">' + escapeHtml(row.fecha || '') + '</span>' +
+                '</div>' +
+            '</div>';
     }
 
     function renderFilaConversacion(row) {
@@ -327,12 +383,23 @@
                         : '') +
                     (row.factura_lista
                         ? '<div class="mensajeria-fila-gestiones"><span class="badge mensajeria-badge-factura"><i class="fas fa-file-invoice me-1"></i>Factura lista para enviar</span></div>' : '') +
+                    (row.estado_bandeja && row.estado_bandeja.motivo ? '<span class="mensajeria-motivo">' + escapeHtml(row.estado_bandeja.motivo) + '</span>' : '') +
                 '</div>' +
                 '<div class="mensajeria-fila-meta">' +
-                    badgeEstado(row.estado, row.bloqueo_ml, row.bloqueo_etiqueta) +
+                    badgeBandeja(row.estado_bandeja, row.bloqueo_ml) +
                     '<span class="mensajeria-fila-fecha">' + escapeHtml(row.ultimo_mensaje_en || '') + '</span>' +
                 '</div>' +
             '</div>';
+    }
+
+    /** Spec 136: un solo estado por fila (Para responder, Respondió el bot, Resuelta por el bot…). */
+    function badgeBandeja(est, motivoBloqueo) {
+        if (!est) { return ''; }
+        if (est.clave === 'bloqueada') {
+            return '<span class="badge mensajeria-badge-estado ' + claseBadgeBloqueo(motivoBloqueo) + '"><i class="fas fa-lock me-1"></i>' + escapeHtml(est.etiqueta) + '</span>';
+        }
+        const icono = ['respondio_bot', 'resuelta_bot', 'bot_respondiendo'].includes(est.clave) ? '<i class="fas fa-robot me-1"></i>' : '';
+        return '<span class="badge mensajeria-badge-estado mensajeria-badge-' + escapeHtml(est.clave) + '">' + icono + escapeHtml(est.etiqueta) + '</span>';
     }
 
     /** Si Mercado Libre bloqueó la conversación, eso dice más que "Pendiente": reclamo, venta cancelada… */
@@ -358,6 +425,7 @@
     }
 
     function abrirConversacion(id) {
+        cerrarReclamoEnPanel();
         conversacionActualId = id;
 
         $.get(rutas.show + '/' + id).done(function (resp) {
@@ -384,6 +452,11 @@
         abrirConversacion(id);
         if (tabla) { tabla.ajax.reload(null, false); }
     }
+
+    // Spec 136: una acción en un reclamo cambia su estado en la pestaña.
+    $(document).on('reclamos:cambio', function () {
+        if (tabla && pestanaActual === 'reclamos') { tabla.ajax.reload(null, false); }
+    });
 
     function inicializarCampanita() {
         $(document).on('click', '.js-notif-mensaje', function (e) {
@@ -476,16 +549,22 @@
 
         $('#mensajeria-conversacion-avatar').attr('class', 'mensajeria-avatar ' + tonoAvatar(nombre)).text(iniciales(nombre));
         $('#mensajeria-conversacion-titulo').text(nombre);
-        $('#mensajeria-conversacion-subtitulo').text(referencia || '');
-        pintarEstadoCabecera(conversacion.estado, conversacion.bloqueo_ml, conversacion.bloqueo_etiqueta);
+        $('#mensajeria-conversacion-subtitulo').text((referencia || '') + (conversacion.zona && conversacion.zona.texto ? ' · ' + conversacion.zona.texto : ''));
+        if (conversacion.estado_bandeja && !conversacion.bloqueo_etiqueta) {
+            $('#mensajeria-conversacion-estado').replaceWith($(badgeBandeja(conversacion.estado_bandeja)).attr('id', 'mensajeria-conversacion-estado'));
+        } else {
+            pintarEstadoCabecera(conversacion.estado, conversacion.bloqueo_ml, conversacion.bloqueo_etiqueta);
+        }
 
         ultimoMensajeId = conversacion.ultimo_mensaje_id;
         conversacionPendiente = conversacion.estado === 'pendiente';
         gestionesAbiertas = (conversacion.gestiones || []).filter((g) => g.estado === 'abierta');
         $('#btn-mensajeria-resolver').toggleClass('d-none', !ultimoMensajeId || !(conversacionPendiente || gestionesAbiertas.length));
         $('#mensajeria-resuelta').toggleClass('d-none', conversacion.estado !== 'resuelta');
-        $('#mensajeria-resuelta-detalle').text('Resuelta el ' + formatearDia(conversacion.resuelta_en) + ' ' + formatearHora(conversacion.resuelta_en) +
-            (conversacion.resuelta_por ? ' por ' + conversacion.resuelta_por : '') + ', sin enviar respuesta.');
+        $('#mensajeria-resuelta-detalle').text(conversacion.resuelta_por_bot
+            ? 'La resolvió el bot el ' + formatearDia(conversacion.resuelta_en) + ' ' + formatearHora(conversacion.resuelta_en) + ': era un mensaje de cierre, no hacía falta contestar.'
+            : 'Resuelta el ' + formatearDia(conversacion.resuelta_en) + ' ' + formatearHora(conversacion.resuelta_en) +
+                (conversacion.resuelta_por ? ' por ' + conversacion.resuelta_por : '') + ', sin enviar respuesta.');
 
         pintarMensajes(conversacion.mensajes || []);
 
@@ -638,40 +717,7 @@
 
         const pedir = pendiente && puede && !sugerenciasActuales.length && conversacion.tipo !== 'compra';
         $('#btn-pedir-sugerencia').toggleClass('d-none', !pedir);
-        const contestadas = pintarContestadas(conversacion);
-        $panel.toggleClass('d-none', !sugerenciasActuales.length && !pedir && !contestadas);
-    }
-
-    /** Lo que el bot había encontrado para mensajes ya contestados: plegado y sin acciones. */
-    function pintarContestadas(conversacion) {
-        const lista = conversacion.sugerencias_contestadas || [];
-        const $bloque = $('#mensajeria-contestadas');
-        // Al cambiar de conversación arranca plegado; si llega una novedad, queda como lo dejó.
-        if (contestadasDe !== conversacion.id) { $bloque.prop('open', false); }
-        contestadasDe = conversacion.id;
-
-        $bloque.toggleClass('d-none', !lista.length);
-        $('#mensajeria-contestadas-cantidad').text(lista.length > 1 ? '(' + lista.length + ')' : '');
-        $('#mensajeria-contestadas-lista').html(lista.map(function (x) {
-            const hay = (x.fuentes || []).length > 0;
-            const usada = x.usada ? ' <span class="mensajeria-contestada-usada">· ' + (x.usada_con_cambios ? 'se envió con cambios' : 'se envió tal cual') + '</span>' : '';
-            let cuerpo;
-            if (x.estado === 'lista') {
-                cuerpo = '<div class="mensajeria-sugerencia-texto">' + escapeHtml(x.texto) + '</div>' +
-                    (x.con_factura ? '<div class="mt-1"><i class="fas fa-file-pdf me-1"></i>Traía la factura adjunta.</div>' : '');
-            } else if (x.caso === 'pregunta') {
-                cuerpo = '<div>' + (hay ? 'No alcanzaba para contestar, pero encontró esto:' : 'No encontró la respuesta en la publicación ni en el CRM.') + '</div>';
-            } else {
-                cuerpo = '<div><strong>Lo tenía que ver una persona.</strong> ' + escapeHtml(x.motivo || '') + '</div>';
-            }
-
-            return '<div class="mensajeria-sugerencia-item es-neutra">' +
-                '<div class="mensajeria-sugerencia-caso">' + escapeHtml(x.caso_nombre || 'Mensaje del comprador') + usada + '</div>' +
-                (x.mensaje ? '<div class="mensajeria-contestada-mensaje">“' + escapeHtml(x.mensaje) + '”</div>' : '') +
-                cuerpo + pintarFuentes(x) + '</div>';
-        }).join(''));
-
-        return lista.length > 0;
+        $panel.toggleClass('d-none', !sugerenciasActuales.length && !pedir);
     }
 
     function pintarGestiones(gestiones, conversacionResuelta) {
@@ -969,6 +1015,7 @@
                 const primeraVez = ultimaActualizacion === null;
                 ultimaActualizacion = resp.ahora;
                 actualizarTitulo(resp.pendientes || 0);
+                pintarContadores(resp.contadores);
 
                 if (primeraVez) { return; }
 

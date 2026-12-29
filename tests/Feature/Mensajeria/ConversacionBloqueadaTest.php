@@ -113,13 +113,15 @@ class ConversacionBloqueadaTest extends TestCase
     /** En la bandeja dice el motivo del bloqueo en lugar de "Pendiente" (pedido del 28/12/2026). */
     public function test_la_bandeja_y_la_cabecera_dicen_el_motivo_en_vez_de_pendiente(): void
     {
-        $fila = fn () => $this->getJson('/mensajeria/datatable?draw=1&start=0&length=10')->assertOk()->json('data.0');
+        $fila = fn () => $this->getJson('/mensajeria/datatable?pestana=post_venta&draw=1&start=0&length=10')->assertOk()->json('data.0');
 
         $this->assertNull($fila()['bloqueo_etiqueta']);
 
         $this->conversacion->update(['bloqueo_ml' => 'blocked_by_claim']);
         $this->assertSame('Reclamo abierto', $fila()['bloqueo_etiqueta']);
         $this->assertSame('blocked_by_claim', $fila()['bloqueo_ml']);
+        // Spec 136: bloqueada no queda "para responder".
+        $this->assertSame('bloqueada', $fila()['estado_bandeja']['clave']);
         $this->getJson("/mensajeria/{$this->conversacion->id}")->assertJsonPath('conversacion.bloqueo_etiqueta', 'Reclamo abierto');
 
         $this->conversacion->update(['bloqueo_ml' => 'blocked_by_cancelled_order', 'bloqueo_ml_revisado_en' => now()]);

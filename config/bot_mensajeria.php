@@ -157,6 +157,43 @@ return [
     | 'mercado_envios' (envío desconocido → persona); 'danado' agrega 'agregado_sin_foto'.
     | requiere: 'envio_conocido' | 'botiquin' | null.
     */
+    /*
+    | Spec 136 — reclamos: grupo de motivo (research R4) y textos del primer contacto del bot (FR-020). Los
+    | textos se pueden editar en Configuración → Bot de Mercado Libre (`ml_bot_configuracion.reclamos_textos`).
+    | Zonas: 'flex' (cadetería de Pompei), 'mercado_envios' y 'cualquiera' (vale con zona desconocida, salvo
+    | en "dañado", que necesita saber la zona).
+    */
+    'reclamos' => [
+        'tope_por_dia' => 30,
+        'grupos' => [
+            'arrepentimiento' => ['motivos' => ['PDD9939'], 'palabras' => ['no lo quiero', 'arrepent', 'ya no lo necesito', 'cambie de opinion']],
+            'danado' => ['motivos' => ['PDD9947'], 'palabras' => ['danad', 'roto', 'rota', 'golpead', 'rayad', 'embalaje']],
+            'diferente' => ['motivos' => ['PDD9942', 'PDD9943', 'PDD9944'], 'palabras' => ['otro tipo', 'no cumple', 'no es de la marca', 'distinto', 'diferente', 'no es original', 'otro producto', 'incompleto', 'falta']],
+            'no_recibido' => ['prefijos' => ['PNR'], 'palabras' => ['no llego', 'no lo recibi', 'no recibi']],
+        ],
+        'nombres' => [
+            'arrepentimiento' => 'Arrepentimiento',
+            'danado' => 'Dañado o embalaje dañado',
+            'diferente' => 'Diferente o no cumple',
+            'no_recibido' => 'No recibido',
+        ],
+        'textos' => [
+            'arrepentimiento' => [
+                'cualquiera' => 'Hola, ¿cómo estás? Recibimos tu pedido de devolución y ya lo estamos gestionando. Cuando el producto nos llegue, Mercado Libre te devuelve el dinero. Cualquier duda, escribinos por acá.',
+            ],
+            'danado' => [
+                'flex' => 'Hola, lamentamos que haya llegado así. Te lo cambiamos sin que tengas que despacharlo: coordinamos con nuestra cadetería el retiro y la entrega del nuevo. ¿Nos mandás una foto del producto y del embalaje, y qué día y horario te queda bien?',
+                'mercado_envios' => 'Hola, lamentamos que haya llegado así. ¿Nos mandás una foto del producto y del embalaje? Con eso te damos la solución dentro de las 24 horas.',
+            ],
+            'diferente' => [
+                'cualquiera' => 'Hola, lamentamos el inconveniente. ¿Nos mandás una foto del producto que recibiste y de la etiqueta de la caja? Lo revisamos y te damos una solución dentro de las 24 horas.',
+            ],
+            'no_recibido' => [
+                'cualquiera' => 'Hola, estamos revisando el envío con el correo. Te escribimos por acá dentro de las 24 horas con la novedad.',
+            ],
+        ],
+    ],
+
     'casos' => [
         'factura' => [
             'nombre' => 'Pide factura',
@@ -188,7 +225,11 @@ return [
             'descripcion' => 'El producto llegó roto, dañado, rayado, con la pintura saltada, el vidrio o el espejo roto, doblado o fallado, o una parte no funciona apenas lo recibe (todavía sin instalar ni usar). Ej.: "me llegó el espejo roto", "vino con dos esquinas con la pintura saltada", "las bisagras vinieron dobladas", "uno de los portalámparas no funciona", "llegó así" junto con una foto. Si dice que vino mal, fallado o dañado y por eso quiere cambiarlo, sigue siendo danado. NO incluye que llegó otro producto o faltan unidades (eso es equivocado) ni una falla o pérdida que aparece después de instalarlo o usarlo (eso es garantia).',
             'modo' => 'automatico',
             'textos' => [
-                'default' => 'Lamentamos mucho que el producto haya llegado así. Para avanzar, indicanos en qué dirección y localidad lo recibiste, y dentro de las 24 horas nos comunicamos nuevamente.',
+                // Spec 136 (FR-050): por zona del envío; ninguno pide la dirección (el envío ya dice dónde está).
+                'cadeteria' => 'Lamentamos mucho que el producto haya llegado así. Te lo cambiamos: coordinamos el retiro y la entrega del nuevo con nuestra cadetería. ¿Qué día y horario te queda bien?',
+                'mercado_envios' => 'Lamentamos mucho que el producto haya llegado así. Para cambiarlo, iniciá la devolución desde tu compra en Mercado Libre ("Tengo un problema"): te dan la etiqueta para enviarlo sin costo. Si querés, mandanos una foto y lo vemos.',
+                'default' => 'Lamentamos mucho que el producto haya llegado así. Dentro de las 24 horas nos comunicamos con vos para resolverlo.',
+                // Se agrega si no mandó foto, salvo con Mercado Envíos (ese texto ya la pide).
                 'agregado_sin_foto' => 'Si podés, envianos también una foto del producto y del embalaje.',
             ],
             'gestion' => 'cambio',

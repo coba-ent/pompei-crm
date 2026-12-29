@@ -3,12 +3,16 @@
 namespace App\Http\Controllers\Mensajeria;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Mensajeria\EjecutarAccionReclamoRequest;
 use App\Http\Requests\Mensajeria\ResponderReclamoRequest;
 use App\Models\ComprobanteFiscal;
 use App\Models\Integraciones\MercadoLibreReclamo;
 use App\Services\Documentos\GeneradorPdf;
 use App\Services\MercadoLibre\Bot\FacturasDeLaCompra;
 use App\Services\MercadoLibre\ClienteMercadoLibre;
+use App\Services\MercadoLibre\Mensajeria\EstadoBandeja;
+use App\Services\MercadoLibre\Mensajeria\FiltrosBandeja;
+use App\Services\MercadoLibre\Reclamos\AccionesReclamo;
 use App\Services\MercadoLibre\Reclamos\AlertaReclamos;
 use App\Services\MercadoLibre\Reclamos\FichaReclamo;
 use App\Services\MercadoLibre\Reclamos\RespuestaReclamo;
@@ -84,6 +88,75 @@ class ReclamoController extends Controller
             ->orderColumn('etapa_texto', 'etapa $1')
             ->orderColumn('estado_texto', 'estado $1')
             ->toJson();
+    }
+
+    /** Spec 136 — pestaña Reclamos de la bandeja (contracts/bandeja.md). */
+    public function bandeja(Request $request): JsonResponse
+    {
+        $query = MercadoLibreReclamo::query()->visiblesPorDefecto()
+            ->with(['orden.items', 'conversacion:id,comprador_nickname'])
+            ->where(fn ($q) => $q->where('estado', MercadoLibreReclamo::ABIERTO)
+                ->orWhere('cerrado_en', '>=', now()->subDays(90)))
+            ->orderByRaw('CASE WHEN estado = ? AND espera_a_pompei = 1 THEN 0 WHEN estado = ? THEN 1 ELSE 2 END',
+                [MercadoLibreReclamo::ABIERTO, MercadoLibreReclamo::ABIERTO])
+            ->orderByRaw('COALESCE(accion_obligatoria_vence_en, vence_en) IS NULL')
+            ->orderByRaw('COALESCE(accion_obligatoria_vence_en, vence_en)')
+            ->orderByDesc('abierto_en');
+
+        return DataTables::eloquent($query)
+            ->with('contadores', FiltrosBandeja::contar())
+            ->addColumn('comprador', fn (MercadoLibreReclamo $r) => $r->orden?->comprador_apodo ?: $r->conversacion?->comprador_nickname ?: ($r->comprador_ml_id ?: 'Comprador'))
+            ->addColumn('producto', fn (MercadoLibreReclamo $r) => (string) $r->orden?->items->first()?->titulo)
+            ->addColumn('motivo', fn (MercadoLibreReclamo $r) => $r->textoMotivo())
+            ->addColumn('fecha', fn (MercadoLibreReclamo $r) => ($r->actualizado_ml_en ?? $r->abierto_en)?->local()->format('d/m/Y H:i'))
+            ->addColumn('estado_bandeja', fn (MercadoLibreReclamo $r) => EstadoBandeja::deReclamo($r))
+            ->addColumn('vence_en', fn (MercadoLibreReclamo $r) => $r->abierto() ? ($r->accion_obligatoria_vence_en ?? $r->vence_en)?->toIso8601String() : null)
+            ->addColumn('reputacion', fn (MercadoLibreReclamo $r) => $r->abierto() ? $r->textoReputacion() : null)
+            ->addColumn('primer_contacto', fn (MercadoLibreReclamo $r) => $r->primer_contacto_estado)
+            ->addColumn('reclamo', fn (MercadoLibreReclamo $r) => (string) $r->ml_claim_id)
+            ->filter(function ($q) use ($request) {
+                foreach (preg_split('/\s+/', trim((string) $request->input('search.value'))) ?: [] as $palabra) {
+                    if ($palabra === '') {
+                        continue;
+                    }
+                    $como = '%'.ltrim($palabra, '#').'%';
+                    $q->where(fn ($w) => $w->where('ml_claim_id', 'like', $como)->orWhere('recurso_id_ml', 'like', $como)
+                        ->orWhereHas('conversacion', fn ($c) => $c->where('comprador_nickname', 'like', $como))
+                        ->orWhereHas('orden', fn ($o) => $o->where('comprador_apodo', 'like', $como)->orWhere('comprador_nombre', 'like', $como)
+                            ->orWhere('ml_order_id', 'like', $como)->orWhereHas('items', fn ($i) => $i->where('titulo', 'like', $como))));
+                }
+            })
+            ->toJson();
+    }
+
+    public function ofertasReembolso(MercadoLibreReclamo $reclamo, AccionesReclamo $acciones): JsonResponse
+    {
+        $r = $acciones->ofertasReembolso($reclamo);
+
+        return response()->json($r, $r['ok'] ? 200 : 409);
+    }
+
+    public function motivosRevision(MercadoLibreReclamo $reclamo, AccionesReclamo $acciones): JsonResponse
+    {
+        $motivos = $acciones->motivosRevision($reclamo);
+
+        return response()->json(['ok' => true, 'motivos' => collect($motivos)->map(fn ($texto, $id) => [
+            'id' => $id, 'texto' => $texto, 'requiere_foto' => in_array($id, AccionesReclamo::MOTIVOS_CON_FOTO, true),
+        ])->values()->all()]);
+    }
+
+    public function accion(EjecutarAccionReclamoRequest $request, MercadoLibreReclamo $reclamo, string $accion, AccionesReclamo $acciones): JsonResponse
+    {
+        $resultado = $acciones->ejecutar($reclamo, $accion, $request->validated() + ['fotos' => array_values((array) $request->file('fotos', []))], $request->user());
+
+        if (! $resultado['ok']) {
+            return response()->json(['ok' => false, 'message' => $resultado['message']], $resultado['status']);
+        }
+
+        $reclamo->refresh()->unsetRelations();
+
+        return response()->json(['ok' => true, 'message' => $resultado['message'],
+            'ficha' => $this->ficha->armar($reclamo, $request->user(), true)]);
     }
 
     public function alerta(Request $request): JsonResponse

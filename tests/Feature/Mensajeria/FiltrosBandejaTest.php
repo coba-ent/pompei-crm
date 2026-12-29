@@ -8,7 +8,7 @@ use App\Models\Producto;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** Spec 129: filtros, búsqueda y orden de la bandeja. */
+/** Spec 129 (búsqueda) y spec 136 (pestañas, estado único y orden) de la bandeja. */
 class FiltrosBandejaTest extends TestCase
 {
     use PreparaMensajeria, RefreshDatabase;
@@ -53,38 +53,60 @@ class FiltrosBandejaTest extends TestCase
         return array_column($this->pedir($filtros, $buscar)->json('data'), 'comprador_nickname');
     }
 
-    public function test_estado_y_la_mas_reciente_primero(): void
+    public function test_para_responder_primero_y_despues_la_mas_reciente(): void
     {
-        // Manda el último mensaje, no desde cuándo espera (pedido de Tania, 16/12/2026).
-        $this->conversacion('INSISTE', [['negocio', 900], ['comprador', 600], ['comprador', 1]]);
+        // Spec 136: lo que espera a una persona arriba; dentro de cada grupo, el último mensaje manda.
+        $this->conversacion('INSISTE', [['negocio', 900], ['comprador', 600], ['comprador', 100]]);
         $this->conversacion('NUEVA', [['comprador', 30]]);
-        $this->conversacion('MEDIA', [['comprador', 5000], ['negocio', 4000], ['comprador', 300]]);
         $this->conversacion('LISTA', [['comprador', 20], ['negocio', 10]]);
+        $this->conversacion('VIEJA', [['comprador', 50], ['negocio', 40]]);
 
-        $this->assertSame(['INSISTE', 'NUEVA', 'MEDIA'], $this->apodos(['estado' => 'pendiente']));
-        $this->assertSame(['LISTA'], $this->apodos(['estado' => 'respondida']));
-        $this->assertSame(['INSISTE', 'LISTA', 'NUEVA', 'MEDIA'], $this->apodos());
+        $this->assertSame(['NUEVA', 'INSISTE', 'LISTA', 'VIEJA'], $this->apodos(['pestana' => 'post_venta']));
+        $fila = $this->pedir(['pestana' => 'post_venta'])->json('data.0');
+        $this->assertSame('para_responder', $fila['estado_bandeja']['clave']);
+        $this->assertSame('Te toca responder', $fila['estado_bandeja']['motivo']);
     }
 
-    public function test_tipo_gestion_y_cantidades_se_combinan(): void
+    public function test_pestanas_contadores_y_eleccion(): void
     {
         $this->conversacion('PREGUNTA', [['comprador', 5]], ['tipo' => 'pregunta']);
-        $factura = $this->conversacion('FACTURA', [['comprador', 9], ['negocio', 8]]);
-        $factura->gestiones()->create(['tipo' => 'factura', 'detalle' => 'x', 'estado' => 'abierta']);
-        $cambio = $this->conversacion('CAMBIO', [['comprador', 7]]);
-        $cambio->gestiones()->create(['tipo' => 'cambio', 'detalle' => 'x', 'estado' => 'abierta']);
-        $cambio->gestiones()->create(['tipo' => 'factura', 'detalle' => 'x', 'estado' => 'resuelta']);
+        $this->conversacion('CONTESTADA', [['comprador', 9], ['negocio', 8]]);
+        $this->conversacion('COMPRA', [['comprador', 7]], ['tipo' => 'compra']);
 
-        $this->assertSame(['PREGUNTA'], $this->apodos(['tipo' => 'pregunta']));
-        $this->assertSame(['CAMBIO', 'FACTURA'], $this->apodos(['gestion' => '1']));
-        $this->assertSame(['FACTURA'], $this->apodos(['gestion' => 'factura']));
-        $this->assertSame([], $this->apodos(['gestion' => 'factura', 'estado' => 'pendiente']));
-        $this->assertCount(3, $this->apodos(['estado' => 'otro', 'tipo' => 'x', 'gestion' => 'y']));
-        $this->getJson('/mensajeria/datatable?draw=1&start=0&length=10&tipo[]=pregunta')->assertOk()->assertJsonPath('recordsTotal', 3);
+        $this->assertSame(['PREGUNTA'], $this->apodos(['pestana' => 'preguntas']));
+        $this->assertSame(['COMPRA', 'CONTESTADA'], $this->apodos(['pestana' => 'post_venta']));
+        $this->pedir(['pestana' => 'preguntas'])
+            ->assertJsonPath('contadores', ['preguntas' => 1, 'post_venta' => 1, 'reclamos' => 0])
+            ->assertJsonPath('pestana_elegida', 'preguntas');
 
-        $this->pedir(['tipo' => 'post_venta', 'estado' => 'respondida'])
-            ->assertJsonPath('pendientes', 1)->assertJsonPath('recordsFiltered', 1)->assertJsonPath('recordsTotal', 3);
-        $this->pedir([], 'PREGUNTA')->assertJsonPath('pendientes', 2)->assertJsonPath('recordsFiltered', 1);
+        // Sin pestaña elige la primera con algo para responder: reclamos → post-venta → preguntas.
+        $this->pedir()->assertJsonPath('pestana_elegida', 'post_venta');
+        // Lo viejo se ignora; una pestaña inválida es como no mandar ninguna.
+        $this->pedir(['pestana' => 'x', 'estado' => 'pendiente', 'tipo' => 'pregunta'])->assertJsonPath('pestana_elegida', 'post_venta');
+        $this->pedir(['pestana' => 'reclamos'])->assertJsonPath('pestana_elegida', 'reclamos')->assertJsonCount(0, 'data');
+    }
+
+    public function test_con_respuesta_del_bot_en_camino_no_queda_para_responder(): void
+    {
+        $c = $this->conversacion('BOT', [['comprador', 5]]);
+        $s = $c->sugerencias()->create(['ml_mensaje_id' => $c->mensajes()->value('id'), 'estado' => 'lista', 'automatica' => 'programada', 'caso' => 'entrega']);
+
+        $this->pedir(['pestana' => 'post_venta'])->assertJsonPath('data.0.estado_bandeja.clave', 'bot_respondiendo')
+            ->assertJsonPath('contadores.post_venta', 0);
+
+        $s->update(['automatica' => 'enviada']);
+        $c->mensajes()->create(['ml_id' => 'r1', 'origen' => 'negocio', 'texto' => 'listo', 'enviado_en' => now(), 'automatica' => true]);
+        $c->recalcularEstado();
+        $c->save();
+        $this->pedir(['pestana' => 'post_venta'])->assertJsonPath('data.0.estado_bandeja.clave', 'respondio_bot');
+    }
+
+    public function test_el_motivo_sale_de_lo_que_decidio_el_bot(): void
+    {
+        $c = $this->conversacion('PERSONA', [['comprador', 5]]);
+        $c->sugerencias()->create(['ml_mensaje_id' => $c->mensajes()->value('id'), 'estado' => 'persona', 'aviso' => 'Este caso lo contesta siempre una persona.']);
+
+        $this->pedir(['pestana' => 'post_venta'])->assertJsonPath('data.0.estado_bandeja.motivo', 'Lo ve una persona: este caso lo contesta siempre una persona');
     }
 
     public function test_busca_por_orden_carrito_producto_y_texto(): void
@@ -104,14 +126,18 @@ class FiltrosBandejaTest extends TestCase
             'botiquin' => ['DUDA'], 'luz medidas' => ['DUDA'], 'MLA1353195019' => ['DUDA'], 'duda' => ['DUDA'],
             '60' => ['DUDA', 'SIMPLE'], '2222' => [], 'vanitory luz' => [],
         ] as $texto => $esperado) {
-            $this->assertSame($esperado, $this->apodos([], (string) $texto), "Buscando: $texto");
+            $pestana = in_array('DUDA', $esperado, true) && ! in_array('SIMPLE', $esperado, true) ? 'preguntas' : 'post_venta';
+            $this->assertSame(array_values(array_diff($esperado, $pestana === 'post_venta' ? ['DUDA'] : [])), $this->apodos(['pestana' => $pestana], (string) $texto), "Buscando: $texto");
         }
-        $this->assertSame([], $this->apodos(['tipo' => 'post_venta'], 'botiquin'));
+        // Spec 136: la búsqueda es dentro de la pestaña.
+        $this->assertSame([], $this->apodos(['pestana' => 'post_venta'], 'botiquin'));
+        $this->assertSame(['DUDA'], $this->apodos(['pestana' => 'preguntas'], '60'));
     }
 
-    public function test_la_pantalla_ofrece_los_filtros(): void
+    public function test_la_pantalla_tiene_tres_pestanas_y_ningun_filtro(): void
     {
-        $this->get('/mensajeria')->assertOk()->assertSee('Pendientes')->assertSee('Respondidas')
-            ->assertSee('Factura pedida')->assertSee('Mensajes post-venta');
+        $this->get('/mensajeria')->assertOk()->assertSee('data-pestana="preguntas"', false)->assertSee('data-pestana="post_venta"', false)
+            ->assertSee('data-pestana="reclamos"', false)->assertDontSee('Filtros')->assertDontSee('Respondidas')
+            ->assertDontSee('Lo que había encontrado el bot');
     }
 }

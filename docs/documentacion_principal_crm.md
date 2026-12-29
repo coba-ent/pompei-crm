@@ -3852,6 +3852,67 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     bot), el texto propuesto se guarda sin el saludo inicial ("Hola, ¿cómo estás?", "¡Hola!") y arranca directo. Vale
     para preguntas y post-venta, incluida la factura que se manda después (`SaludoInicial`). Si el texto era sólo un
     saludo, queda como estaba.
+- **Spec 136 — reclamos que avanzan solos y bandeja simple (implementada 29/12/2026; el primer contacto llega apagado)**: pedido
+  de Pompei: "con el módulo sólo se ven los reclamos, no se resuelve nada" y "los filtros están ocultos y son
+  complejos; queremos tres: reclamos, preguntas y post-venta, y sólo intervenir en lo que el bot no puede".
+  Investigación previa en producción (29/12/2026, 45 reclamos de 90 días sin cancelaciones): 37 llegaron sin ningún
+  mensaje previo (el comprador entra por "Mis compras → Tengo un problema"; el agente de IA de la mensajería de ML
+  sólo opera en Brasil y Chile, 0 mensajes suyos), 23 escalaron a mediación y 6 se reabrieron, sólo 5 a favor de
+  Pompei; ~40% arrepentimiento ("Llegó bien pero no lo quiero"). La zona sale del envío: Flex (`self_service`) =
+  CABA/GBA con la cadetería de Pompei; Mercado Envíos = interior y GBA lejano. Decisiones del usuario: el bot manda
+  solo el primer mensaje del reclamo; Flex se cambia con la cadetería y Mercado Envíos va por la devolución de ML;
+  lo que mueve plata lo propone el bot y lo aprueba una persona. Reglas:
+  - **Bandeja con tres pestañas** —Preguntas, Post-venta (incluye compras), Reclamos— en el lugar de
+    Todas/Pendientes/Respondidas; **se quita el botón "Filtros"** (tipo y gestión) de la spec 129. El buscador queda y
+    busca dentro de la pestaña. Cada botón muestra cuántos hay **para responder**; en cada pestaña eso va primero y
+    después el resto, lo más reciente primero. Al entrar se abre la primera con algo para responder (Reclamos →
+    Post-venta → Preguntas).
+  - **Un estado por fila**: Para responder (con el motivo por el que el bot la derivó), El bot está respondiendo,
+    Respondió el bot, Respondida, Resuelta / Resuelta por el bot, o el de bloqueo de ML. Una conversación bloqueada por
+    un reclamo no suma en Post-venta (suma el reclamo en Reclamos).
+  - **La conversación muestra una sola cosa para hacer**: si la respondió el bot o una persona, ningún bloque del bot;
+    si está para responder, un único recuadro con el motivo, la propuesta ("Usar esta respuesta") o "Pedir
+    sugerencia". Lo anotado (factura, cambio…) en una línea de etiquetas. El subtítulo dice la zona ("Córdoba ·
+    Mercado Envíos").
+  - **Los "gracias" se resuelven solos** con la respuesta automática del área prendida: la conversación queda
+    "Resuelta por el bot", sin mandar nada y sin cerrar lo anotado; si el comprador vuelve a escribir, vuelve a
+    pendiente.
+  - **La pestaña Reclamos lista reclamos** (sin cancelaciones; abiertos y cerrados de 90 días) y abre la ficha en el
+    panel derecho. La pantalla "Reclamos de Mercado Libre" sigue como historial.
+  - **Primer contacto del bot en el reclamo** (interruptor propio en la pestaña del bot, llega apagado): sólo
+    mediaciones/devoluciones en etapa entre las partes, si ML habilita escribirle al comprador, Pompei todavía no
+    escribió y el reclamo se abrió después de prenderlo; una vez por reclamo, tope 30 por día, a cualquier hora, sin
+    reintentos. Texto de un mapa fijo motivo × zona (arrepentimiento, dañado —Flex ofrece el cambio con la cadetería—,
+    diferente/no cumple, no recibido); lo que no encaja queda para responder. Textos editables en la configuración.
+  - **Acciones de plata, propuestas por el bot y aprobadas por una persona**: aceptar la devolución (etiqueta de ML),
+    ofrecer un reembolso parcial (sólo los porcentajes que ofrece ML, nunca 100%), devolver el dinero, y revisar la
+    devolución cuando llega (llegó bien / con un problema, con fotos obligatorias para "dañado" y "otro producto").
+    Sólo las que ML ofrece en ese momento; modal con la consecuencia; relectura antes; registro de quién y cuándo
+    (`ml_reclamo_acciones`). **Permiso nuevo** "Resolver reclamos de Mercado Libre" (`mensajeria.reclamos.resolver`),
+    sólo administradores por defecto. El bot nunca ejecuta una acción de plata.
+  - **Avisos `claims` y `claims_actions`** aceptados en el webhook: el reclamo se relee en el momento; tildarlos en la
+    aplicación de ML lo hace el usuario. La consulta cada 10 minutos queda de respaldo.
+  - **Post-venta "dañado" por zona**: deja de pedir la dirección; texto Flex (cambio con la cadetería), Mercado Envíos
+    (iniciar la devolución desde la compra) o general.
+  - Fuera de alcance: reingreso automático del stock, cambio directo por la API (sólo Full), el bot en mediación.
+    Detalle en `specs/136-reclamos-bot-bandeja-simple/`.
+  - **Notas de la implementación (29/12/2026)**:
+    - "Dañado" por zona en la post-venta reusa la zona que el bot ya calculaba para "entrega" (`ContextoTanda->envio`:
+      `cadeteria` / `mercado_envios`), en vez de un campo nuevo: las variantes del caso son `cadeteria`,
+      `mercado_envios` y `default`. El agregado "mandanos una foto" no va en la de Mercado Envíos (la devolución la
+      inicia el comprador en ML).
+    - El "gracias" se resuelve solo también cuando llega después de que contestó una persona (la regla "ya atendido"):
+      es el caso más común, y si no quedaba "para responder" igual. Nunca con palabras de riesgo.
+    - Sin pestaña elegida y sin nada para responder en ninguna, se abre Preguntas. El bloque "Lo que había encontrado
+      el bot" (mensajes ya contestados) se quitó de la conversación.
+    - La revisión "llegó bien" se manda con el cuerpo `{}` (un objeto, no una lista); la subida de fotos de la
+      devolución devuelve `file_name`.
+    - Prueba en navegador (29/12/2026, local, con dos reclamos de demostración que después se borraron): en tema
+      oscuro el botón "Devolver el dinero" y la nota "Nada sale sin que lo confirmes" no se leían; se les dio color propio.
+      El pie de la tabla decía "conversaciones" también en la pestaña Reclamos: ahora dice "Mostrando 1 a 2 de 2". El
+      subtítulo de Mensajería pasó a "Preguntas, post-venta y reclamos de Mercado Libre". Bandeja: 210–235 ms por pestaña.
+    - Suite completa: las fallas que quedan (Integraciones: rutas `integraciones.*` que ya no existen, Tiendanube;
+      Configuración de ventas, 52 en total) fallan igual en main sin la spec 136 (6b2483a2): no son de este cambio.
 - **Spec 135 — respuesta automática de post-venta (implementada 29/12/2026, llega apagada)**: pedido del usuario: "el
   período de prueba pasó, vamos a ponerlas automáticas". Período de prueba (15 al 29/12/2026, con juez): factura con la
   factura lista 5 de 5 bien, factura sin factura 1 de 1 mal, entrega 1 de 1 mal (texto todavía "a confirmar"), dañado 1 de 1
@@ -3900,7 +3961,8 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     fuente no responde, el día cuenta como normal. La configuración no acepta teléfonos, mails ni links en el texto.
     Línea nueva en `mensajeria:bot-informe`: "Fuera de horario: enviadas · habrían salido · no hizo falta · ya en
     horario · por tope · repetidas · fallidas · volvieron a preguntar N de N (7 días)".
-- **Spec 129 — filtros de la bandeja (✅ en producción desde el 16/12/2026)**: pedido del
+- **Spec 129 — filtros de la bandeja (✅ en producción desde el 16/12/2026; los botones de estado y el menú "Filtros"
+  los reemplaza la spec 136 por las pestañas Preguntas / Post-venta / Reclamos)**: pedido del
   usuario. Reglas:
   - **Estado** siempre a la vista: Todas (al entrar), Pendientes con su número y Respondidas. Siempre va primero la
     más reciente, también en Pendientes (16/12/2026, pedido de Tania; antes iba primero quien esperaba hace más).
@@ -5082,6 +5144,10 @@ Tiendanube).
 
 > **Pasó a la spec 134** (`specs/134-reclamos-ml/`), resumida en la sección de mensajería. Este apartado queda como
 > análisis previo.
+>
+> **Segunda parte (29/12/2026) → spec 136**: el bot hace el primer contacto, propone las acciones de plata que aprueba
+> una persona, y la zona del envío (Flex / Mercado Envíos) decide el camino. Investigación con los 45 reclamos reales
+> en la entrada "Spec 136" de la sección de mensajería y en `specs/136-reclamos-bot-bandeja-simple/research.md`.
 
 **Pedido del usuario (28/12/2026):** los reclamos se tratan como una **entidad nueva** del CRM, no como un
 detalle de la conversación. Van en las **alertas de la barra superior** porque son importantes: hay que

@@ -136,6 +136,8 @@ Route::middleware('auth')->group(function () {
             Route::prefix('reclamos')->name('reclamos.')->group(function () {
                 Route::get('/', [ReclamoController::class, 'index'])->name('index');
                 Route::get('datatable', [ReclamoController::class, 'datatable'])->name('datatable');
+                // Spec 136: la pestaña Reclamos de la bandeja.
+                Route::get('bandeja', [ReclamoController::class, 'bandeja'])->name('bandeja');
                 Route::get('alerta', [ReclamoController::class, 'alerta'])->name('alerta');
                 Route::post('alerta/vistos', [ReclamoController::class, 'vistos'])->name('alerta.vistos');
                 Route::get('{reclamo}', [ReclamoController::class, 'show'])->whereNumber('reclamo')->name('show');
@@ -145,6 +147,14 @@ Route::middleware('auth')->group(function () {
                 Route::get('{reclamo}/factura/{comprobante}', [ReclamoController::class, 'factura'])->whereNumber('reclamo')->name('factura');
                 Route::post('{reclamo}/responder', [ReclamoController::class, 'responder'])->whereNumber('reclamo')
                     ->middleware('permiso:mensajeria.responder')->name('responder');
+                // Spec 136: lo que mueve plata lo propone el bot y lo aprueba una persona.
+                Route::middleware('permiso:mensajeria.reclamos.resolver')->whereNumber('reclamo')->group(function () {
+                    Route::get('{reclamo}/ofertas-reembolso', [ReclamoController::class, 'ofertasReembolso'])->name('ofertas');
+                    Route::get('{reclamo}/motivos-revision', [ReclamoController::class, 'motivosRevision'])->name('motivos-revision');
+                    Route::post('{reclamo}/acciones/{accion}', [ReclamoController::class, 'accion'])
+                        ->whereIn('accion', ['aceptar_devolucion', 'reembolso_parcial', 'devolver_dinero', 'revision_ok', 'revision_falla'])
+                        ->name('accion');
+                });
             });
             Route::get('{conversacion}', [ConversacionController::class, 'show'])->name('show');
             Route::get('{conversacion}/contexto', [ConversacionController::class, 'contexto'])->name('contexto');
@@ -857,6 +867,9 @@ Route::middleware('auth')->group(function () {
             Route::put('bot/postventa-automatica', [MercadoLibreBotConfiguracionController::class, 'guardarPostventaAutomatica'])->name('bot.postventa-automatica');
             Route::put('bot/postventa-automatica/casos/{caso}', [MercadoLibreBotConfiguracionController::class, 'guardarCasoAutomatico'])
                 ->where('caso', '[a-z_]+')->name('bot.postventa-automatica.caso');
+            // Spec 136: el bot escribe el primer mensaje de los reclamos nuevos.
+            Route::put('bot/reclamos-primer-contacto', [MercadoLibreBotConfiguracionController::class, 'guardarPrimerContactoReclamos'])->name('bot.reclamos-primer-contacto');
+            Route::put('bot/reclamos-textos', [MercadoLibreBotConfiguracionController::class, 'guardarTextosReclamos'])->name('bot.reclamos-textos');
 
             // Previa del cambio de Lista de Precios configurada (spec 084, US2). Las retenciones
             // en sí viven con Vinculaciones, que es la pantalla donde se resuelven.

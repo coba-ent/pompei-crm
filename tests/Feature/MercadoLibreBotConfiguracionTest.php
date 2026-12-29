@@ -273,4 +273,36 @@ class MercadoLibreBotConfiguracionTest extends TestCase
             ->assertSee('Informe: 5 de 6 buenas · no llega al criterio')
             ->assertSee('del 29/11/2026 al 29/12/2026');
     }
+    /** Spec 136: el primer contacto de los reclamos arranca apagado; prenderlo anota quién y cuándo. */
+    public function test_primer_contacto_de_reclamos_y_sus_textos(): void
+    {
+        $this->autenticarAdmin();
+
+        $this->get(route('configuracion.index'))->assertOk()
+            ->assertSee('id="reclamos-primer-contacto"', false)
+            ->assertSee(config('bot_mensajeria.reclamos.textos.arrepentimiento.cualquiera'));
+        $this->assertFalse(MercadoLibreBotConfiguracion::actual()->primerContactoReclamos());
+
+        $this->putJson(route('configuracion.mercadolibre.bot.reclamos-primer-contacto'), ['activa' => 1])
+            ->assertOk()->assertJsonPath('activa', true)->assertJsonPath('aviso', 'El bot está apagado: no va a salir nada hasta encenderlo.');
+        $c = MercadoLibreBotConfiguracion::actual();
+        $this->assertTrue((bool) $c->reclamos_primer_contacto);
+        $this->assertSame(auth()->id(), $c->reclamos_primer_contacto_por);
+
+        $textos = $c->textosReclamos();
+        $textos['arrepentimiento']['cualquiera'] = 'Hola, ya recibimos tu pedido de devolución y lo estamos gestionando.';
+        $this->putJson(route('configuracion.mercadolibre.bot.reclamos-textos'), ['textos' => $textos])->assertOk();
+        $this->assertSame($textos['arrepentimiento']['cualquiera'], MercadoLibreBotConfiguracion::actual()->textoReclamo('arrepentimiento', 'desconocida'));
+
+        $textos['arrepentimiento']['cualquiera'] = 'Escribinos a ventas@pompei.com.ar por cualquier cosa, gracias';
+        $this->putJson(route('configuracion.mercadolibre.bot.reclamos-textos'), ['textos' => $textos])->assertStatus(422);
+        $textos['arrepentimiento']['cualquiera'] = '';
+        $this->putJson(route('configuracion.mercadolibre.bot.reclamos-textos'), ['textos' => $textos])->assertStatus(422);
+    }
+
+    public function test_primer_contacto_de_reclamos_solo_admin(): void
+    {
+        $this->putJson(route('configuracion.mercadolibre.bot.reclamos-primer-contacto'), ['activa' => 1])->assertForbidden();
+        $this->assertFalse((bool) MercadoLibreBotConfiguracion::actual()->reclamos_primer_contacto);
+    }
 }

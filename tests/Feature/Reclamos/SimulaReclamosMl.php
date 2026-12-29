@@ -29,6 +29,22 @@ trait SimulaReclamosMl
 
     protected int $mlCodigoSubida = 200;
 
+    /** Spec 136: respuesta de las acciones con plata y de la revisión de la devolución. */
+    protected int $mlCodigoAccion = 200;
+
+    /** @var array<string, mixed> respuesta de /partial-refund/available-offers */
+    protected array $mlOfertas = [
+        'currency_id' => 'ARS',
+        'available_offers' => [['amount' => 5000, 'percentage' => 50], ['amount' => 2500, 'percentage' => 25], ['amount' => 10000, 'percentage' => 100]],
+        'recommendations' => [['percentage' => 25, 'reason' => 'Recommended', 'type' => 'maximum']],
+        'restrictions' => [['percentage' => 10, 'reason' => 'minimum', 'type' => 'minimum']],
+    ];
+
+    /** @var array<string, mixed>|null envío de la venta (/shipments/{id}); null = ML no lo encuentra */
+    protected ?array $mlEnvio = null;
+
+    protected int $mlCodigoSubidaDevolucion = 200;
+
     protected function simularMl(): void
     {
         Http::fake(function (Request $r) {
@@ -57,8 +73,34 @@ trait SimulaReclamosMl
                 return Http::response($this->mlCodigoEnvio === 201 ? [] : ['message' => 'Invalid message input'], $this->mlCodigoEnvio);
             }
 
+            if ($r->method() === 'POST' && preg_match('#/claims/(\d+)/expected-resolutions/(allow-return|refund|partial-refund)$#', $ruta)) {
+                return $this->mlCodigoAccion === 200 ? Http::response([['player_role' => 'respondent', 'status' => 'accepted']], 200)
+                    : Http::response(['message' => 'Action not available for player', 'status' => $this->mlCodigoAccion], $this->mlCodigoAccion);
+            }
+
+            if ($r->method() === 'POST' && preg_match('#/claims/(\d+)/returns/attachments$#', $ruta)) {
+                return $this->mlCodigoSubidaDevolucion === 200 ? Http::response(['file_name' => 'dev_'.uniqid().'.jpg'], 200)
+                    : Http::response(['message' => 'invalid file'], $this->mlCodigoSubidaDevolucion);
+            }
+
+            if ($r->method() === 'POST' && preg_match('#/returns/(\d+)/return-review$#', $ruta)) {
+                return Http::response([], $this->mlCodigoAccion);
+            }
+
             if ($r->method() !== 'GET') {
                 return Http::response(['message' => 'no esperado'], 418);
+            }
+
+            if (preg_match('#/partial-refund/available-offers$#', $ruta)) {
+                return Http::response($this->mlOfertas);
+            }
+
+            if (str_ends_with($ruta, '/returns/reasons')) {
+                return Http::response([['id' => 'SRF2', 'detail' => 'Llegó dañado', 'position' => 1], ['id' => 'SRF6', 'detail' => 'Otra falla', 'position' => 2]]);
+            }
+
+            if (preg_match('#/shipments/(\d+)$#', $ruta)) {
+                return $this->mlEnvio ? Http::response($this->mlEnvio) : Http::response(['message' => 'not found'], 404);
             }
 
             if (str_ends_with($ruta, '/claims/search')) {
@@ -88,7 +130,7 @@ trait SimulaReclamosMl
             }
 
             if (preg_match('#/claims/(\d+)/returns$#', $ruta)) {
-                return Http::response(['status' => 'label_generated']);
+                return Http::response(['id' => 9001, 'status' => 'label_generated']);
             }
 
             if (preg_match('#/claims/(\d+)/attachments/([^/]+)/download$#', $ruta)) {

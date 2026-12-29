@@ -21,6 +21,7 @@ class MercadoLibreBotConfiguracion extends Model
         'fuera_horario_activa', 'horario_atencion', 'fuera_horario_espera_minutos', 'fuera_horario_texto',
         'preguntas_automaticas', 'preguntas_automaticas_por', 'preguntas_automaticas_en', 'ultimo_informe', 'ultimo_informe_en',
         'postventa_automatica', 'postventa_automatica_por', 'postventa_automatica_en', 'postventa_casos',
+        'reclamos_primer_contacto', 'reclamos_primer_contacto_por', 'reclamos_primer_contacto_en', 'reclamos_textos',
     ];
 
     protected $casts = [
@@ -31,6 +32,9 @@ class MercadoLibreBotConfiguracion extends Model
         'postventa_automatica' => 'boolean',
         'postventa_automatica_en' => 'datetime',
         'postventa_casos' => 'array',
+        'reclamos_primer_contacto' => 'boolean',
+        'reclamos_primer_contacto_en' => 'datetime',
+        'reclamos_textos' => 'array',
         'ultimo_informe' => 'array',
         'ultimo_informe_en' => 'datetime',
         'horario_atencion' => 'array',
@@ -144,6 +148,57 @@ class MercadoLibreBotConfiguracion extends Model
         }
 
         $this->update(['postventa_casos' => $casos === [] ? null : $casos]);
+    }
+
+    public function reclamosPrimerContactoPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reclamos_primer_contacto_por');
+    }
+
+    /** Spec 136: el bot escribe el primer mensaje de los reclamos nuevos. Exige el bot y el interruptor. */
+    public function primerContactoReclamos(): bool
+    {
+        return (bool) $this->activo && (bool) $this->reclamos_primer_contacto;
+    }
+
+    /** Prender deja la fecha de corte: sólo los reclamos abiertos después. */
+    public function cambiarPrimerContactoReclamos(bool $activa, ?int $usuarioId): void
+    {
+        $this->update([
+            'reclamos_primer_contacto' => $activa,
+            'reclamos_primer_contacto_por' => $usuarioId,
+            'reclamos_primer_contacto_en' => now(),
+        ]);
+    }
+
+    /**
+     * Texto del primer contacto para un grupo y una zona (`flex`/`mercado_envios`/`desconocida`). Lo guardado pisa
+     * al de config; `cualquiera` sirve de respaldo, salvo en "dañado", que necesita la zona.
+     */
+    public function textoReclamo(string $grupo, string $zona): ?string
+    {
+        $textos = $this->textosReclamos()[$grupo] ?? [];
+
+        if ($zona !== 'desconocida' && filled($textos[$zona] ?? null)) {
+            return $textos[$zona];
+        }
+
+        return $grupo === 'danado' ? null : ($textos['cualquiera'] ?? null);
+    }
+
+    /** @return array<string, array<string, string>> config con lo guardado encima (lo vacío no pisa). */
+    public function textosReclamos(): array
+    {
+        $textos = (array) config('bot_mensajeria.reclamos.textos', []);
+        foreach ((array) $this->reclamos_textos as $grupo => $zonas) {
+            foreach ((array) $zonas as $zona => $texto) {
+                if (isset($textos[$grupo][$zona]) && filled($texto)) {
+                    $textos[$grupo][$zona] = (string) $texto;
+                }
+            }
+        }
+
+        return $textos;
     }
 
     public static function actual(): self
