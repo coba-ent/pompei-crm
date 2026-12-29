@@ -4736,6 +4736,14 @@ módulo tenga que recordar respetar.
 
 ## 7. Módulos pendientes de re-relevamiento
 
+> **Estado de los tres pendientes de catálogo y publicaciones (repaso del 29/12/2026).** Ninguno tiene spec ni código.
+>
+> | Tema | Dónde | Estado | Qué falta para arrancar |
+> |---|---|---|---|
+> | Vender mueble + bacha como uno solo ("producto compuesto" / combo) | §7.y | ❄️ Congelado por el usuario (16/12). Planilla de 28 combos recibida y cruzada el 21/12. Recomendado: combo de productos existentes, publicado en Tiendanube como variantes Color × Agujeros | Las 2 respuestas de Pompei de §7.y (cuál es el problema de stock; si se vende a pedido) y el OK del usuario. Toca el mismo conversor de órdenes que la spec 121 (ofertas Tiendanube, sin deployar): definir cuál va primero |
+> | Unificar por color las publicaciones de **Mercado Libre** | §7 (30/11) y `requerimiento_ml_unificar_publicaciones_por_color.md` | Investigado, nada ejecutado. Es sólo de Mercado Libre: igualar `family_name`, el CRM no cambia. Tiendanube ya tiene variantes propias, no necesita esto | OK del usuario para el paso 1 (relevamiento de sólo lectura de los pares por color); después, una prueba con un solo par con OK explícito |
+> | Elegir el depósito (Local / Tornus) de cada venta de Mercado Libre | §7.z | Pendiente de respuestas de Tania | Las 5 respuestas de §7.z; Pompei quería verlo la primera semana de enero, con Diana |
+
 Los siguientes módulos de Contagram fueron investigados en la primera pasada de este documento, pero
 esa documentación se descartó junto con el código porque no reflejaba con precisión el negocio real.
 Se re-relevarán módulo por módulo antes de retomar su implementación. **Ingresos (Ventas, Presupuestos,
