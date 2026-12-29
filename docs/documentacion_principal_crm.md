@@ -3852,7 +3852,7 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     bot), el texto propuesto se guarda sin el saludo inicial ("Hola, ¿cómo estás?", "¡Hola!") y arranca directo. Vale
     para preguntas y post-venta, incluida la factura que se manda después (`SaludoInicial`). Si el texto era sólo un
     saludo, queda como estaba.
-- **Spec 136 — reclamos que avanzan solos y bandeja simple (implementada 29/12/2026; el primer contacto llega apagado)**: pedido
+- **Spec 136 — reclamos que avanzan solos y bandeja simple (implementada y DEPLOYADA 29/12/2026, 6f9ae6f3, backup pre150_; el primer contacto llega apagado)**: pedido
   de Pompei: "con el módulo sólo se ven los reclamos, no se resuelve nada" y "los filtros están ocultos y son
   complejos; queremos tres: reclamos, preguntas y post-venta, y sólo intervenir en lo que el bot no puede".
   Investigación previa en producción (29/12/2026, 45 reclamos de 90 días sin cancelaciones): 37 llegaron sin ningún
