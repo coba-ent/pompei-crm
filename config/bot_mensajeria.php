@@ -54,6 +54,9 @@ return [
     // contra lo que dijo la persona: min_medidas respuestas juzgadas, min_buenas de ellas buenas.
     'criterio_automatico' => ['min_medidas' => 15, 'min_buenas' => 0.95],
 
+    // Spec 135: con el interruptor de post-venta automática, tope de seguridad por día (aparte del de preguntas).
+    'postventa' => ['automaticas' => ['tope_por_dia' => 50]],
+
     // Casos con texto provisorio, sin confirmar por Pompei (estudio §6, preguntas 2 y 4).
     'textos_provisorios' => ['entrega', 'instalacion'],
 

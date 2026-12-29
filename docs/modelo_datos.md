@@ -1918,7 +1918,7 @@ esa tabla copió su valor acá.
 >   fuera de horario".
 > - `ml_mensajes.automatica` (boolean): la bandeja la marca como respuesta automática.
 
-> **Spec 133 (respuesta automática de preguntas — implementada 18/12/2026, sin deployar)**. Detalle en
+> **Spec 133 (respuesta automática de preguntas — en producción desde el 18/12/2026)**. Detalle en
 > `specs/133-respuesta-automatica-preguntas-ml/data-model.md`.
 > - `ml_bot_configuracion`: `preguntas_automaticas` (boolean, default false), `preguntas_automaticas_por` (FK
 >   users, null), `preguntas_automaticas_en` (dateTime, null; también es el corte: sólo salen sugerencias creadas
@@ -1926,6 +1926,15 @@ esa tabla copió su valor acá.
 > - `ml_sugerencias`: `automatica` (`programada`/`enviada`/`no_hizo_falta`/`tope`/`fallida`), `automatica_en`
 >   (dateTime) y `automatica_detalle`; índice (`automatica`, `automatica_en`).
 > - La etiqueta de `ml_mensajes.automatica` en la bandeja pasa a "Respuesta automática del bot".
+
+> **Spec 135 (respuesta automática de post-venta — implementada 29/12/2026, apagada; migración `2026_12_29_000001`)**. Detalle en
+> `specs/135-respuesta-automatica-postventa-ml/data-model.md`.
+> - `ml_bot_configuracion`: `postventa_automatica` (boolean, default false), `postventa_automatica_por` (FK users, null),
+>   `postventa_automatica_en` (dateTime, null; también es corte) y `postventa_casos` (json, null:
+>   `{codigo: {en, por}}`; presencia = el caso sale solo; `en` es el corte del caso). `ultimo_informe` suma `postventa`:
+>   `{codigo: {medidas, buenas, proporcion, cumple}}`.
+> - `ml_sugerencias`: sin columnas nuevas; la post-venta usa las `automatica*` de la spec 133 (el área se distingue por
+>   `caso`).
 
 ### `ml_respuestas_enviadas` (columnas nuevas)
 

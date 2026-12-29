@@ -3,11 +3,13 @@
 namespace App\Services\MercadoLibre\Bot;
 
 use App\Models\Integraciones\MercadoLibreBotConfiguracion;
+use App\Models\User;
 use App\Services\MercadoLibre\Bot\FueraHorario\RespuestaFueraHorario;
 
 /**
  * Lo que muestra la pestaña "Bot de Mercado Libre" de Configuración & Ajustes: encendido (spec 119),
- * preguntas automáticas (spec 133), fuera de horario (spec 131) y los casos de post-venta (spec 126).
+ * preguntas automáticas (spec 133), fuera de horario (spec 131) y los casos de post-venta (spec 126), con
+ * sus interruptores para salir solos (spec 135).
  */
 class DatosConfiguracionBot
 {
@@ -15,7 +17,7 @@ class DatosConfiguracionBot
     {
     }
 
-    /** @return array{configuracion: MercadoLibreBotConfiguracion, faltaClave: bool, casos: array, fueraHorario: array, preguntasAuto: array} */
+    /** @return array{configuracion: MercadoLibreBotConfiguracion, faltaClave: bool, casos: array, fueraHorario: array, preguntasAuto: array, postventaAuto: array} */
     public function paraVista(): array
     {
         $configuracion = MercadoLibreBotConfiguracion::actual();
@@ -40,12 +42,53 @@ class DatosConfiguracionBot
                     'hasta' => $configuracion->ultimo_informe['hasta'] ?? null,
                     'guardado' => $configuracion->ultimo_informe_en?->timezone((string) config('app.display_timezone'))->format('d/m/Y H:i'),
                 ] : null,
-                'criterio' => [
-                    'min_medidas' => (int) config('bot_mensajeria.criterio_automatico.min_medidas'),
-                    'min_proporcion' => (float) config('bot_mensajeria.criterio_automatico.min_buenas'),
-                ],
+                'criterio' => self::criterio(),
+            ],
+            'postventaAuto' => [
+                'activa' => (bool) $configuracion->postventa_automatica,
+                'cambiado' => self::cambiadoPostventa($configuracion),
+                'casos' => collect($this->catalogo->todos())->reject(fn ($c) => $c['modo'] === 'persona')
+                    ->map(fn ($c, $codigo) => [
+                        'activa' => $configuracion->casoAutomatico($codigo),
+                        'cambiado' => self::cambiadoCaso($configuracion, $codigo),
+                        'informe' => $configuracion->ultimo_informe['postventa'][$codigo] ?? null,
+                    ])->all(),
+                'informe_guardado' => isset($configuracion->ultimo_informe['postventa'])
+                    ? $configuracion->ultimo_informe_en?->timezone((string) config('app.display_timezone'))->format('d/m/Y H:i') : null,
+                'informe_periodo' => isset($configuracion->ultimo_informe['postventa'])
+                    ? 'del '.$configuracion->ultimo_informe['desde'].' al '.$configuracion->ultimo_informe['hasta'] : null,
+                'criterio' => self::criterio(),
             ],
         ];
+    }
+
+    /** @return array{min_medidas: int, min_proporcion: float} */
+    private static function criterio(): array
+    {
+        return [
+            'min_medidas' => (int) config('bot_mensajeria.criterio_automatico.min_medidas'),
+            'min_proporcion' => (float) config('bot_mensajeria.criterio_automatico.min_buenas'),
+        ];
+    }
+
+    public static function cambiadoPostventa(MercadoLibreBotConfiguracion $configuracion): ?string
+    {
+        return self::cambiado($configuracion->postventa_automatica_en, $configuracion->postventaAutomaticaPor?->name);
+    }
+
+    /** Sólo de los prendidos: al apagar un caso se saca de la lista. */
+    public static function cambiadoCaso(MercadoLibreBotConfiguracion $configuracion, string $codigo): ?string
+    {
+        ['en' => $en, 'por' => $por] = $configuracion->casoAutomaticoCambio($codigo);
+
+        return $en ? 'Prendido por '.(($por ? User::find($por)?->name : null) ?? 'el sistema').' el '
+            .$en->timezone((string) config('app.display_timezone'))->format('d/m/Y H:i').'.' : null;
+    }
+
+    private static function cambiado(?\DateTimeInterface $en, ?string $quien): ?string
+    {
+        return $en ? 'Cambiado por '.($quien ?? 'el sistema').' el '
+            .\Illuminate\Support\Carbon::instance($en)->timezone((string) config('app.display_timezone'))->format('d/m/Y H:i').'.' : null;
     }
 
     public static function cambiadoPreguntas(MercadoLibreBotConfiguracion $configuracion): ?string

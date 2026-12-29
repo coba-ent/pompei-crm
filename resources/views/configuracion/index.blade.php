@@ -283,6 +283,8 @@
             guardar: @json(route('configuracion.mercadolibre.bot.guardar')),
             fueraHorario: @json(route('configuracion.mercadolibre.bot.fuera-horario')),
             preguntasAutomaticas: @json(route('configuracion.mercadolibre.bot.preguntas-automaticas')),
+            postventaAutomatica: @json(route('configuracion.mercadolibre.bot.postventa-automatica')),
+            postventaCaso: @json(route('configuracion.mercadolibre.bot.postventa-automatica.caso', ['caso' => '__caso__'])),
         },
         fueraHorario: @json($fueraHorario),
     };

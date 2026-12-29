@@ -296,4 +296,47 @@ class BotInformeTest extends TestCase
 
         $this->assertNull(\App\Models\Integraciones\MercadoLibreBotConfiguracion::actual()->ultimo_informe_en);
     }
+
+    // ---- Spec 135 ----
+
+    public function test_la_postventa_automatica_va_en_su_linea_aparte_de_las_preguntas(): void
+    {
+        foreach (['enviada', 'enviada', 'no_hizo_falta', 'fallida'] as $estado) {
+            $this->sugerencia('sin_cambios', ['caso' => 'danado', 'automatica' => $estado, 'automatica_en' => now()]);
+        }
+        $this->sugerencia('sin_cambios', ['caso' => 'factura', 'automatica' => 'enviada', 'automatica_en' => now()]);
+        $this->sugerencia('sin_cambios', ['caso' => 'pregunta', 'modo' => 'sugerencia', 'automatica' => 'enviada', 'automatica_en' => now()]);
+
+        $r = $this->informe();
+        $this->assertSame(['enviada' => 3, 'no_hizo_falta' => 1, 'tope' => 0, 'fallida' => 1, 'volvieron' => 0, 'por_caso' => ['danado' => 2, 'factura' => 1]], $r['automaticas_postventa']);
+        $this->assertSame(1, $r['automaticas']['enviada']);
+
+        Artisan::call('mensajeria:bot-informe', ['--sin-ia' => true]);
+        $this->assertStringContainsString('Post-venta automática: enviadas 3 (Producto dañado 2, Pide factura 1) · no hizo falta 1 · por tope 0 · fallidas 1', Artisan::output());
+    }
+
+    public function test_lo_que_mando_el_bot_solo_no_cuenta_como_buena(): void
+    {
+        $this->sugerencia('sin_cambios', ['caso' => 'danado', 'automatica' => 'enviada', 'automatica_en' => now()]);
+        $this->sugerencia('sin_cambios', ['caso' => 'danado']);
+
+        $this->assertSame(1, $this->informe()['casos']['danado']['total']);
+    }
+
+    public function test_corrido_completo_guarda_el_resultado_de_cada_caso_de_postventa(): void
+    {
+        for ($i = 0; $i < 15; $i++) {
+            $this->sugerencia('sin_cambios', ['caso' => 'danado']);
+        }
+        $this->sugerencia('sin_cambios', ['caso' => 'factura']);
+        $this->sugerencia('sin_cambios', ['caso' => 'factura', 'adjuntos' => [1]]);
+        $this->juez(true);
+
+        Artisan::call('mensajeria:bot-informe');
+
+        $postventa = \App\Models\Integraciones\MercadoLibreBotConfiguracion::actual()->ultimo_informe['postventa'];
+        $this->assertEquals(['medidas' => 15, 'buenas' => 15, 'proporcion' => 1, 'cumple' => true], $postventa['danado']);
+        $this->assertEquals(['medidas' => 2, 'buenas' => 2, 'proporcion' => 1, 'cumple' => false], $postventa['factura']);
+        $this->assertArrayNotHasKey('equivocado', $postventa);
+    }
 }

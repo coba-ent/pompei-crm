@@ -129,7 +129,8 @@ class RespuestaAutomaticaPreguntas
     {
         $hoy = CarbonImmutable::now((string) config('app.display_timezone'))->startOfDay()->utc();
 
-        return S::where('automatica', S::AUTO_ENVIADA)->where('automatica_en', '>=', $hoy)->count();
+        // Sólo preguntas: la post-venta tiene su propio tope (spec 135).
+        return S::where('caso', S::PREGUNTA)->where('automatica', S::AUTO_ENVIADA)->where('automatica_en', '>=', $hoy)->count();
     }
 
     private function marcar(S $s, string $estado, ?string $detalle = null): void

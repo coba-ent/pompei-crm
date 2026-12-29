@@ -5,6 +5,7 @@ namespace App\Models\Integraciones;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Registro único (single-tenant) con la configuración del bot de sugerencias
@@ -19,6 +20,7 @@ class MercadoLibreBotConfiguracion extends Model
         'instrucciones_tono', 'activo', 'actualizada_por', 'actualizada_en',
         'fuera_horario_activa', 'horario_atencion', 'fuera_horario_espera_minutos', 'fuera_horario_texto',
         'preguntas_automaticas', 'preguntas_automaticas_por', 'preguntas_automaticas_en', 'ultimo_informe', 'ultimo_informe_en',
+        'postventa_automatica', 'postventa_automatica_por', 'postventa_automatica_en', 'postventa_casos',
     ];
 
     protected $casts = [
@@ -26,6 +28,9 @@ class MercadoLibreBotConfiguracion extends Model
         'fuera_horario_activa' => 'boolean',
         'preguntas_automaticas' => 'boolean',
         'preguntas_automaticas_en' => 'datetime',
+        'postventa_automatica' => 'boolean',
+        'postventa_automatica_en' => 'datetime',
+        'postventa_casos' => 'array',
         'ultimo_informe' => 'array',
         'ultimo_informe_en' => 'datetime',
         'horario_atencion' => 'array',
@@ -83,6 +88,62 @@ class MercadoLibreBotConfiguracion extends Model
             'preguntas_automaticas_por' => $usuarioId,
             'preguntas_automaticas_en' => now(),
         ]);
+    }
+
+    public function postventaAutomaticaPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'postventa_automatica_por');
+    }
+
+    /** Spec 135: el bot manda sola la post-venta de los casos prendidos. Exige el bot y el general. */
+    public function postventaAutomatica(): bool
+    {
+        return (bool) $this->activo && (bool) $this->postventa_automatica;
+    }
+
+    /** El caso está prendido para salir solo (además hace falta postventaAutomatica()). */
+    public function casoAutomatico(string $codigo): bool
+    {
+        return isset(((array) $this->postventa_casos)[$codigo]);
+    }
+
+    /** Desde cuándo sale solo el caso: lo anterior no sale (FR-004). */
+    public function casoAutomaticoDesde(string $codigo): ?Carbon
+    {
+        $en = ((array) $this->postventa_casos)[$codigo]['en'] ?? null;
+
+        return $en ? Carbon::parse($en, 'UTC') : null;
+    }
+
+    /** @return array{en: ?Carbon, por: ?int} */
+    public function casoAutomaticoCambio(string $codigo): array
+    {
+        $dato = ((array) $this->postventa_casos)[$codigo] ?? null;
+
+        return ['en' => $this->casoAutomaticoDesde($codigo), 'por' => isset($dato['por']) ? (int) $dato['por'] : null];
+    }
+
+    public function cambiarPostventaAutomatica(bool $activa, ?int $usuarioId): void
+    {
+        $this->update([
+            'postventa_automatica' => $activa,
+            'postventa_automatica_por' => $usuarioId,
+            'postventa_automatica_en' => now(),
+        ]);
+    }
+
+    /** Prender guarda quién y cuándo (el corte); apagar lo saca de la lista. */
+    public function cambiarCasoAutomatico(string $codigo, bool $activa, ?int $usuarioId): void
+    {
+        $casos = (array) $this->postventa_casos;
+
+        if ($activa) {
+            $casos[$codigo] = ['en' => now()->utc()->format('Y-m-d H:i:s'), 'por' => $usuarioId];
+        } else {
+            unset($casos[$codigo]);
+        }
+
+        $this->update(['postventa_casos' => $casos === [] ? null : $casos]);
     }
 
     public static function actual(): self

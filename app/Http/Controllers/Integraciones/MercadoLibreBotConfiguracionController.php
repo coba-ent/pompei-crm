@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Integraciones;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Mensajeria\GuardarConfiguracionBotMercadoLibreRequest;
 use App\Http\Requests\Mensajeria\GuardarFueraHorarioBotRequest;
+use App\Http\Requests\Mensajeria\GuardarPostventaAutomaticaRequest;
 use App\Http\Requests\Mensajeria\GuardarPreguntasAutomaticasRequest;
 use App\Models\Integraciones\MercadoLibreBotConfiguracion;
+use App\Services\MercadoLibre\Bot\CatalogoCasos;
 use App\Services\MercadoLibre\Bot\DatosConfiguracionBot;
 use App\Services\MercadoLibre\Bot\FueraHorario\HorarioAtencion;
 use App\Services\MercadoLibre\Bot\FueraHorario\RespuestaFueraHorario;
@@ -16,8 +18,8 @@ use Illuminate\Http\RedirectResponse;
 /**
  * Configuración & Ajustes → pestaña Bot de Mercado Libre (la arma DatosConfiguracionBot): encendido (spec 119) y los casos con sus
  * textos, de sólo lectura (spec 126), y lo único que el bot manda sin que una persona apriete enviar,
- * cada cosa con su interruptor: la respuesta fuera de horario (spec 131) y las preguntas con respuesta
- * encontrada (spec 133).
+ * cada cosa con su interruptor: la respuesta fuera de horario (spec 131), las preguntas con respuesta
+ * encontrada (spec 133) y la post-venta, con un interruptor general y uno por caso (spec 135).
  */
 class MercadoLibreBotConfiguracionController extends Controller
 {
@@ -80,6 +82,51 @@ class MercadoLibreBotConfiguracionController extends Controller
                 : 'Preguntas automáticas apagadas: vuelven a quedar como sugerencia.',
             'cambiado' => DatosConfiguracionBot::cambiadoPreguntas($configuracion),
             'aviso' => $activa && ! $configuracion->activo ? 'El bot está apagado: no va a salir nada hasta encenderlo.' : null,
+        ], fn ($v) => $v !== null));
+    }
+
+    /** Spec 135: prender o apagar la post-venta automática (el general). Queda anotado quién y cuándo. */
+    public function guardarPostventaAutomatica(GuardarPostventaAutomaticaRequest $request): JsonResponse
+    {
+        $configuracion = MercadoLibreBotConfiguracion::actual();
+        $configuracion->cambiarPostventaAutomatica($request->boolean('activa'), $request->user()->id);
+        $configuracion->refresh();
+        $activa = (bool) $configuracion->postventa_automatica;
+
+        return response()->json(array_filter([
+            'ok' => true,
+            'activa' => $activa,
+            'mensaje' => $activa
+                ? 'Post-venta automática prendida: salen solos los casos prendidos.'
+                : 'Post-venta automática apagada: todo vuelve a quedar como sugerencia.',
+            'cambiado' => DatosConfiguracionBot::cambiadoPostventa($configuracion),
+            'aviso' => $activa && ! $configuracion->activo ? 'El bot está apagado: no va a salir nada hasta encenderlo.' : null,
+        ], fn ($v) => $v !== null));
+    }
+
+    /** Spec 135: prender o apagar un caso de post-venta para que salga solo. */
+    public function guardarCasoAutomatico(GuardarPostventaAutomaticaRequest $request, string $caso, CatalogoCasos $catalogo): JsonResponse
+    {
+        abort_unless($catalogo->existe($caso) && $catalogo->modo($caso) !== 'persona', 404);
+
+        $configuracion = MercadoLibreBotConfiguracion::actual();
+        $configuracion->cambiarCasoAutomatico($caso, $request->boolean('activa'), $request->user()->id);
+        $configuracion->refresh();
+        $activa = $configuracion->casoAutomatico($caso);
+        $nombre = $catalogo->caso($caso)['nombre'];
+
+        return response()->json(array_filter([
+            'ok' => true,
+            'caso' => $caso,
+            'activa' => $activa,
+            'mensaje' => $activa ? "«{$nombre}» sale solo." : "«{$nombre}» vuelve a quedar como sugerencia.",
+            'cambiado' => DatosConfiguracionBot::cambiadoCaso($configuracion, $caso),
+            'aviso' => match (true) {
+                ! $activa => null,
+                ! $configuracion->activo => 'El bot está apagado: no va a salir nada hasta encenderlo.',
+                ! $configuracion->postventa_automatica => 'La post-venta automática está apagada: no sale nada hasta prenderla.',
+                default => null,
+            },
         ], fn ($v) => $v !== null));
     }
 }

@@ -69,6 +69,31 @@ class RelectorConversaciones
         return $this->releer($this->pendientes(self::DIAS_CRON, self::MAX_CRON));
     }
 
+    /**
+     * Spec 135: justo antes de que el bot mande algo solo, lo que haya escrito el negocio desde la app de Mercado
+     * Libre tiene que estar en el CRM. Devuelve false si no se pudo leer: entonces no se manda.
+     */
+    public function releerUna(MercadoLibreConversacion $conversacion): bool
+    {
+        $miCuenta = (string) (MercadoLibreCuenta::conectada()->value('ml_user_id') ?? '');
+
+        if ($miCuenta === '' || ! $conversacion->pack_id_ml || $conversacion->esCompra()) {
+            return false;
+        }
+
+        $r = $this->cliente->obtener(self::OPERACION, "/messages/packs/{$conversacion->pack_id_ml}/sellers/{$miCuenta}", [
+            'tag' => 'post_sale', 'mark_as_read' => 'false', 'limit' => 20,
+        ]);
+
+        if (! $r->exito) {
+            return false;
+        }
+
+        $this->bot->encolar($this->recepcion->registrarMensajesPost($r->datos['messages'] ?? [], (string) $conversacion->pack_id_ml));
+
+        return true;
+    }
+
     /** @return Collection<int, MercadoLibreConversacion> */
     private function pendientes(int $dias, int $maximo): Collection
     {

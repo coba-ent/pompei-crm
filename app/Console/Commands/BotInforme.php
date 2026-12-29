@@ -64,7 +64,7 @@ class BotInforme extends Command
         // del interruptor de preguntas automáticas.
         if ($caso === null && $juez !== null) {
             MercadoLibreBotConfiguracion::actual()->update([
-                'ultimo_informe' => ['desde' => $desde->format('d/m/Y'), 'hasta' => $hasta->format('d/m/Y'), 'pregunta' => $informe->resumenPreguntas($r)],
+                'ultimo_informe' => ['desde' => $desde->format('d/m/Y'), 'hasta' => $hasta->format('d/m/Y'), 'pregunta' => $informe->resumenPreguntas($r), 'postventa' => $informe->resumenPostventa($r)],
                 'ultimo_informe_en' => now(),
             ]);
             $this->line('Resultado guardado para la pantalla del bot.');
@@ -119,6 +119,12 @@ class BotInforme extends Command
         if ($a = $r['automaticas']) {
             $this->line('Preguntas automáticas: enviadas '.$a['enviada'].' · no hizo falta '.$a['no_hizo_falta'].' · por tope '.$a['tope']
                 .' · fallidas '.$a['fallida'].' · volvieron a escribir '.$a['volvieron'].' de '.$a['enviada'].' (24 h)');
+        }
+
+        if ($a = $r['automaticas_postventa']) {
+            $porCaso = implode(', ', array_map(fn ($c, $n) => $nombre($c).' '.$n, array_keys($a['por_caso']), $a['por_caso']));
+            $this->line('Post-venta automática: enviadas '.$a['enviada'].($porCaso !== '' ? ' ('.$porCaso.')' : '').' · no hizo falta '.$a['no_hizo_falta']
+                .' · por tope '.$a['tope'].' · fallidas '.$a['fallida'].' · volvieron a escribir '.$a['volvieron'].' de '.$a['enviada'].' (24 h)');
         }
 
         if ($p = $r['posteriores']) {

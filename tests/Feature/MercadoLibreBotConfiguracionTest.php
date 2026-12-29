@@ -172,4 +172,105 @@ class MercadoLibreBotConfiguracionTest extends TestCase
         $this->get(route('configuracion.mercadolibre.bot'))
             ->assertRedirect(route('configuracion.index', ['tab' => 'bot_mercadolibre']));
     }
+
+    // ---- Spec 135 ----
+
+    private function guardarPostventa(?bool $activa)
+    {
+        return $this->putJson(route('configuracion.mercadolibre.bot.postventa-automatica'), $activa === null ? [] : ['activa' => $activa]);
+    }
+
+    private function guardarCaso(string $caso, bool $activa)
+    {
+        return $this->putJson(route('configuracion.mercadolibre.bot.postventa-automatica.caso', ['caso' => $caso]), ['activa' => $activa]);
+    }
+
+    public function test_postventa_automatica_arranca_apagada_y_la_pantalla_muestra_los_interruptores(): void
+    {
+        $this->autenticarAdmin();
+        $configuracion = MercadoLibreBotConfiguracion::actual();
+        $this->assertFalse($configuracion->postventaAutomatica());
+        $this->assertFalse($configuracion->casoAutomatico('factura'));
+
+        $this->get(route('configuracion.index'))
+            ->assertOk()
+            ->assertSee('id="postventa-automatica"', false)
+            ->assertSee('Responder sola la post-venta')
+            ->assertSee('id="modal-postventa-automatica"', false)
+            ->assertSee('id="postventa-caso-factura"', false)
+            ->assertSee('id="postventa-caso-embalaje"', false)
+            ->assertDontSee('id="postventa-caso-equivocado"', false)
+            ->assertSee('Todavía no hay un informe guardado del bot por caso');
+    }
+
+    public function test_prender_el_general_y_un_caso_anota_quien_y_cuando(): void
+    {
+        $this->autenticarAdmin();
+        MercadoLibreBotConfiguracion::actual()->update(['activo' => true]);
+
+        $this->guardarPostventa(true)->assertOk()->assertJson(['ok' => true, 'activa' => true])->assertJsonMissingPath('aviso');
+        $this->guardarCaso('factura', true)->assertOk()->assertJson(['ok' => true, 'caso' => 'factura', 'activa' => true])->assertJsonMissingPath('aviso');
+
+        $configuracion = MercadoLibreBotConfiguracion::actual();
+        $this->assertTrue($configuracion->postventaAutomatica());
+        $this->assertSame(auth()->id(), $configuracion->postventa_automatica_por);
+        $this->assertTrue($configuracion->casoAutomatico('factura'));
+        $this->assertSame(auth()->id(), $configuracion->casoAutomaticoCambio('factura')['por']);
+        $this->assertFalse($configuracion->casoAutomatico('danado'));
+
+        $this->get(route('configuracion.index'))->assertSee('Prendido por '.auth()->user()->name);
+
+        $this->guardarCaso('factura', false)->assertOk()->assertJson(['activa' => false]);
+        $this->guardarPostventa(false)->assertOk()->assertJson(['activa' => false]);
+        $configuracion->refresh();
+        $this->assertFalse($configuracion->casoAutomatico('factura'));
+        $this->assertFalse($configuracion->postventaAutomatica());
+    }
+
+    public function test_un_caso_avisa_si_el_general_o_el_bot_estan_apagados(): void
+    {
+        $this->autenticarAdmin();
+
+        $this->guardarCaso('danado', true)->assertOk()->assertJson(['aviso' => 'El bot está apagado: no va a salir nada hasta encenderlo.']);
+        MercadoLibreBotConfiguracion::actual()->update(['activo' => true]);
+        $this->guardarCaso('danado', true)->assertOk()->assertJson(['aviso' => 'La post-venta automática está apagada: no sale nada hasta prenderla.']);
+        $this->guardarPostventa(true)->assertOk();
+        MercadoLibreBotConfiguracion::actual()->update(['activo' => false]);
+        $this->guardarPostventa(true)->assertOk()->assertJson(['aviso' => 'El bot está apagado: no va a salir nada hasta encenderlo.']);
+    }
+
+    public function test_los_casos_de_persona_o_inexistentes_no_se_pueden_prender(): void
+    {
+        $this->autenticarAdmin();
+
+        $this->guardarCaso('equivocado', true)->assertNotFound();
+        $this->guardarCaso('inventado', true)->assertNotFound();
+        $this->assertNull(MercadoLibreBotConfiguracion::actual()->postventa_casos);
+    }
+
+    public function test_postventa_automatica_validacion_y_permiso(): void
+    {
+        $this->autenticarAdmin();
+        $this->guardarPostventa(null)->assertStatus(422)->assertJson(['ok' => false]);
+
+        $this->actingAs(User::factory()->create());
+        $this->guardarPostventa(true)->assertForbidden();
+        $this->guardarCaso('factura', true)->assertForbidden();
+        $this->assertFalse(MercadoLibreBotConfiguracion::actual()->postventa_automatica);
+        $this->assertNull(MercadoLibreBotConfiguracion::actual()->postventa_casos);
+    }
+
+    public function test_al_lado_de_cada_caso_se_ve_el_ultimo_informe(): void
+    {
+        $this->autenticarAdmin();
+        MercadoLibreBotConfiguracion::actual()->update([
+            'ultimo_informe' => ['desde' => '29/11/2026', 'hasta' => '29/12/2026', 'pregunta' => ['medidas' => 0, 'buenas' => 0, 'proporcion' => null, 'cumple' => false],
+                'postventa' => ['factura' => ['medidas' => 6, 'buenas' => 5, 'proporcion' => 5 / 6, 'cumple' => false]]],
+            'ultimo_informe_en' => now(),
+        ]);
+
+        $this->get(route('configuracion.index'))->assertOk()
+            ->assertSee('Informe: 5 de 6 buenas · no llega al criterio')
+            ->assertSee('del 29/11/2026 al 29/12/2026');
+    }
 }

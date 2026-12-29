@@ -13,7 +13,8 @@ use Throwable;
 
 /**
  * Facturas pedidas que se aprobaron después (spec 127, research R5): revisa las gestiones abiertas y
- * deja la sugerencia con la factura. No consulta a la IA ni a Mercado Libre, y nunca envía.
+ * deja la sugerencia con la factura. No consulta a la IA ni a Mercado Libre; envía sólo si el caso factura
+ * está prendido para salir solo (spec 135).
  */
 class SugerenciasDeFactura
 {
@@ -35,7 +36,11 @@ class SugerenciasDeFactura
             $r['revisadas']++;
 
             try {
-                $r['creadas'] += (int) $this->ofrecer($gestion);
+                if ($nueva = $this->ofrecer($gestion)) {
+                    $r['creadas']++;
+                    // Spec 135: con el caso factura prendido, también sale sola.
+                    SugeridorMercadoLibre::programarPostventa($nueva);
+                }
             } catch (Throwable $e) {
                 // Una que falla no puede frenar a las demás. Sólo la clase: FR-023.
                 $r['errores']++;
@@ -63,19 +68,19 @@ class SugerenciasDeFactura
         };
     }
 
-    private function ofrecer(MercadoLibreGestion $gestion): bool
+    private function ofrecer(MercadoLibreGestion $gestion): ?MercadoLibreSugerencia
     {
         return DB::transaction(function () use ($gestion) {
             $conversacion = MercadoLibreConversacion::whereKey($gestion->ml_conversacion_id)->lockForUpdate()->firstOrFail();
 
             if ($gestion->refresh()->estado !== MercadoLibreGestion::ABIERTA) {
-                return false;
+                return null;
             }
 
             $r = $this->facturas->para($conversacion);
 
             if (! $r->ok() || $this->yaEnviada($conversacion, $r) || $this->yaAdjuntado($gestion) || $this->yaOfrecida($conversacion, $r)) {
-                return false;
+                return null;
             }
 
             // Todavía sin contestar: la reemplaza y es la primera respuesta, no una posterior (FR-016).
@@ -86,7 +91,7 @@ class SugerenciasDeFactura
                 ?? $conversacion->mensajes()->where('origen', 'comprador')->reorder('enviado_en', 'desc')->orderByDesc('id')->value('id');
 
             if (! $mensajeId) {
-                return false;
+                return null;
             }
 
             MercadoLibreSugerencia::whereKey($sinUsar->modelKeys())->update(['reemplazada_en' => now()]);
@@ -106,7 +111,7 @@ class SugerenciasDeFactura
 
             $conversacion->touch();
 
-            return true;
+            return $nueva;
         });
     }
 

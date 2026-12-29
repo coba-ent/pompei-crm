@@ -8,9 +8,9 @@
 
 <div class="alert alert-info small">
     <strong>El bot no envía nada solo:</strong> una persona revisa cada sugerencia en Mensajería y aprieta
-    enviar. Hay dos excepciones, cada una con su interruptor y sólo si la prendés: las preguntas con respuesta
-    encontrada y la respuesta fuera de horario, las dos más abajo. Apagar el bot apaga todo, y no afecta la
-    bandeja ni las gestiones que ya estaban pendientes.
+    enviar. Hay tres excepciones, cada una con su interruptor y sólo si la prendés: las preguntas con respuesta
+    encontrada, la respuesta fuera de horario y los casos de post-venta que prendas, todo más abajo. Apagar el bot
+    apaga todo, y no afecta la bandeja ni las gestiones que ya estaban pendientes.
 </div>
 
 @if ($faltaClave)
@@ -64,6 +64,31 @@
             <div class="text-muted mt-1" id="preguntas-automaticas-cambiado">{{ $preguntasAuto['cambiado'] }}</div>
             <div class="alert alert-warning py-2 mt-2 mb-0 {{ $preguntasAuto['activa'] && ! $configuracion->activo ? '' : 'd-none' }}" id="preguntas-automaticas-aviso">
                 El bot está apagado: no va a salir nada hasta encenderlo.
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modal-postventa-automatica" tabindex="-1" aria-labelledby="modal-postventa-automatica-titulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modal-postventa-automatica-titulo"><i class="fas fa-robot me-1"></i>Responder sola la post-venta</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body small">
+                <p class="mb-2">
+                    Desde ahora, los casos de post-venta que tengas prendidos se van a contestar solos, apenas el bot tenga
+                    la respuesta y a cualquier hora. Si pidió la factura y ya está aprobada, va adjunta.
+                </p>
+                <p class="mb-0">
+                    <strong>Ojo:</strong> un mensaje en Mercado Libre no se puede borrar. Lo que ya estaba en la bandeja no
+                    sale solo, y los casos que no prendas siguen como sugerencia.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="btn-confirmar-postventa-automatica"><i class="fas fa-robot me-1"></i>Prender</button>
             </div>
         </div>
     </div>
@@ -161,11 +186,36 @@
     </div>
 </div>
 
-<div class="card">
+<div class="card" id="card-postventa">
     <div class="card-header">
         <h6 class="mb-0 fw-bold">Qué hace en cada caso después de la compra</h6>
     </div>
     <div class="card-body">
+        {{-- Spec 135: interruptor general de post-venta automática; cada caso con texto tiene el suyo abajo. --}}
+        <div class="border rounded p-3 mb-3 small postventa-auto-caja">
+            <div class="form-check form-switch mb-1">
+                <input class="form-check-input" type="checkbox" role="switch" id="postventa-automatica" {{ $postventaAuto['activa'] ? 'checked' : '' }}>
+                <label class="form-check-label fw-bold" for="postventa-automatica">Responder sola la post-venta</label>
+            </div>
+            <div class="text-muted">
+                Los casos que prendas abajo se mandan solos apenas el bot tiene la respuesta, a cualquier hora, sin que
+                nadie apriete enviar. Antes de mandar vuelve a leer la conversación en Mercado Libre: si alguien ya
+                contestó o el comprador siguió escribiendo, no sale. Hasta {{ config('bot_mensajeria.postventa.automaticas.tope_por_dia') }} por día.
+            </div>
+            <div class="text-muted mt-1" id="postventa-automatica-cambiado">{{ $postventaAuto['cambiado'] }}</div>
+            <div class="alert alert-warning py-2 mt-2 mb-0 {{ $postventaAuto['activa'] && ! $configuracion->activo ? '' : 'd-none' }}" id="postventa-automatica-aviso">
+                El bot está apagado: no va a salir nada hasta encenderlo.
+            </div>
+            <div class="text-muted mt-2">
+                @if ($postventaAuto['informe_guardado'])
+                    Al lado de cada caso, cómo vino en el último informe del bot ({{ $postventaAuto['informe_guardado'] }}, {{ $postventaAuto['informe_periodo'] }}).
+                    Criterio: {{ $postventaAuto['criterio']['min_medidas'] }} respuestas medidas y {{ (int) round($postventaAuto['criterio']['min_proporcion'] * 100) }} % buenas, sin descartadas.
+                @else
+                    Todavía no hay un informe guardado del bot por caso: aparece después del informe diario de las 6:30.
+                @endif
+            </div>
+        </div>
+
         @foreach ($casos as $codigo => $caso)
             <div class="mb-3 pb-3 {{ $loop->last ? '' : 'border-bottom' }}">
                 <div class="fw-semibold">
@@ -182,6 +232,25 @@
                         <span class="badge bg-warning text-dark ms-1">Texto a confirmar</span>
                     @endif
                 </div>
+                @isset($postventaAuto['casos'][$codigo])
+                    @php
+                        $auto = $postventaAuto['casos'][$codigo];
+                        $inf = $auto['informe'];
+                    @endphp
+                    <div class="d-flex flex-wrap align-items-center gap-2 mt-1 small">
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input postventa-caso" type="checkbox" role="switch" id="postventa-caso-{{ $codigo }}"
+                                data-caso="{{ $codigo }}" {{ $auto['activa'] ? 'checked' : '' }}>
+                            <label class="form-check-label" for="postventa-caso-{{ $codigo }}">Sale solo</label>
+                        </div>
+                        @if ($inf)
+                            <span class="badge {{ $inf['cumple'] ? 'bg-success' : 'bg-light text-dark border' }}">
+                                Informe: {{ $inf['buenas'] }} de {{ $inf['medidas'] }} {{ $inf['medidas'] === 1 ? 'buena' : 'buenas' }}{{ $inf['cumple'] ? ' · llega al criterio' : ' · no llega al criterio' }}
+                            </span>
+                        @endif
+                        <span class="text-muted" id="postventa-caso-{{ $codigo }}-cambiado">{{ $auto['cambiado'] }}</span>
+                    </div>
+                @endisset
                 @foreach ($caso['textos'] ?? [] as $variante => $texto)
                     <div class="small mt-1">
                         @if ($variante !== 'default')
@@ -202,6 +271,10 @@
 [data-theme-version="dark"] #card-fuera-horario .btn-outline-primary:hover { background: #28ACE3; color: #0F1237; }
 [data-theme-version="dark"] #fh-vista-previa { background: #131829 !important; color: #dfe5ee; }
 [data-theme-version="dark"] #card-fuera-horario .text-muted { color: #adb8c6 !important; }
+/* Spec 135: interruptor de post-venta automática. */
+#card-postventa .postventa-auto-caja { background: rgba(40, 172, 227, .06); border-color: rgba(40, 172, 227, .4) !important; }
+[data-theme-version="dark"] #card-postventa, [data-theme-version="dark"] #modal-postventa-automatica .modal-body { color: #dfe5ee; }
+[data-theme-version="dark"] #card-postventa .text-muted { color: #adb8c6 !important; }
 /* Spec 133: interruptor de preguntas automáticas. */
 #card-preguntas .preguntas-auto-caja { background: rgba(40, 172, 227, .06); border-color: rgba(40, 172, 227, .4) !important; }
 [data-theme-version="dark"] #card-preguntas, [data-theme-version="dark"] #modal-preguntas-automaticas .modal-body { color: #dfe5ee; }

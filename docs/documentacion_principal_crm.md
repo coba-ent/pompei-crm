@@ -3841,7 +3841,7 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
   - Informe del bot: línea "Preguntas automáticas" con enviadas, no hizo falta, por tope, fallidas y cuántos
     compradores volvieron a escribir en 24 h. El informe completo corre solo a las 6:30 y guarda el resultado
     para la confirmación.
-  - La post-venta no cambia: sigue sugiriendo; tendrá su propia spec. Detalle en
+  - La post-venta no cambiaba: tiene su propio interruptor desde la spec 135 (abajo). Detalle en
     `specs/133-respuesta-automatica-preguntas-ml/`.
   - **Primera respuesta automática real (23/12/2026)**: en la publicación del botiquín blanco 27198, a "¿Y en blanco te
     quedó alguno?" contestó en un minuto "Sí, en blanco todavía hay stock…", y era correcto. A la pregunta siguiente
@@ -3852,6 +3852,28 @@ futura (Fase 1, "bot de Mercado Libre"), recién cuando esté migrado el VPS (ve
     bot), el texto propuesto se guarda sin el saludo inicial ("Hola, ¿cómo estás?", "¡Hola!") y arranca directo. Vale
     para preguntas y post-venta, incluida la factura que se manda después (`SaludoInicial`). Si el texto era sólo un
     saludo, queda como estaba.
+- **Spec 135 — respuesta automática de post-venta (implementada 29/12/2026, llega apagada)**: pedido del usuario: "el
+  período de prueba pasó, vamos a ponerlas automáticas". Período de prueba (15 al 29/12/2026, con juez): factura con la
+  factura lista 5 de 5 bien, factura sin factura 1 de 1 mal, entrega 1 de 1 mal (texto todavía "a confirmar"), dañado 1 de 1
+  bien, ¿cuándo llega? 3 de 3 bien; ningún caso llegaba al criterio de 15 medidas. Por eso **cada caso se prende aparte**. Reglas:
+  - En la tarjeta "Qué hace en cada caso después de la compra": interruptor general **"Responder sola la post-venta"**
+    (pide confirmación al prenderlo) y, en cada caso con texto (factura, entrega, dañado, ¿cuándo llega?, instalación,
+    embalaje), un interruptor **"Sale solo"** con el resultado del último informe al lado ("Informe: 5 de 6 buenas · no llega
+    al criterio"). Los de "lo ve una persona" no tienen. Todo llega apagado; sólo administradores; queda quién y cuándo.
+  - Con el bot, el general y el caso prendidos, la sugerencia lista del bot (no pedida a mano, confianza ≥ 0,8 aunque el caso
+    se sugiera desde 0,7) sale sola apenas está, a cualquier hora: un minuto después del último mensaje del comprador. Sólo
+    lo que nace después de prender el general y el caso.
+  - **Factura**: si ya está aprobada va el PDF (controles de la spec 127) y se resuelve "Factura pedida"; si no, sale el texto de
+    las 48 horas, y cuando se aprueba, la "Factura lista para enviar" también sale sola.
+  - Antes de mandar **vuelve a leer la conversación en Mercado Libre** (lo que se contesta desde la app de ML no llega por aviso).
+    No sale si alguien ya contestó, si el comprador volvió a escribir, si la conversación está resuelta o bloqueada (reclamo,
+    venta cancelada), si no se pudo leer, o pasado el tope de **50 por día** (aparte de las 100 de preguntas). Queda como
+    sugerencia con el motivo; sin reintentos. Las gestiones (cambio pendiente, entrega, embalaje) las sigue cerrando una persona.
+  - En la bandeja dice "Respuesta automática del bot"; sin campanita ni toasts.
+  - Informe del bot: línea **"Post-venta automática"** (enviadas por caso, no hizo falta, por tope, fallidas, volvieron a
+    escribir en 24 h). El informe diario de las 6:30 guarda el resultado de cada caso para la pantalla. **Cambio también para
+    preguntas**: lo que el bot mandó solo ya no cuenta como "buena, se mandó tal cual" en la tabla de casos (nadie lo revisó).
+  - Detalle en `specs/135-respuesta-automatica-postventa-ml/`.
 - **Spec 131 — respuesta automática fuera de horario para preguntas (✅ en producción desde el 18/12/2026, apagada)**: pedido
   del usuario. Cambia la regla de la spec 128 "nunca propone recibimos tu consulta", sólo fuera de horario. Es el
   **primer envío del bot sin que una persona apriete enviar**. Reglas:

@@ -47,7 +47,9 @@ class InformeSugerencias
         $posteriores = $vigentes->where('origen', MercadoLibreSugerencia::DE_FACTURA);
         $vigentes = $vigentes->where('origen', MercadoLibreSugerencia::DE_MENSAJE);
         $delBot = $vigentes->whereNull('pedida_por');
-        $listas = $delBot->where('estado', MercadoLibreSugerencia::LISTA);
+        // Lo que el bot mandó solo no lo revisó nadie: no puede contar como "tal cual" (spec 135, FR-011).
+        $listas = $delBot->where('estado', MercadoLibreSugerencia::LISTA)
+            ->reject(fn ($s) => $s->automatica === MercadoLibreSugerencia::AUTO_ENVIADA);
         $aPersona = $delBot->where('estado', MercadoLibreSugerencia::PERSONA);
         $derivadas = $aPersona->where('caso', '!=', MercadoLibreSugerencia::PREGUNTA);
         $noSupo = $aPersona->where('caso', MercadoLibreSugerencia::PREGUNTA);
@@ -87,22 +89,26 @@ class InformeSugerencias
             'juzgado' => $juez !== null,
             'detalle' => $detalle,
             'fuera_horario' => $caso === null || $caso === MercadoLibreSugerencia::PREGUNTA ? $this->fueraHorario($desde, $hasta) : [],
-            'automaticas' => $caso === null || $caso === MercadoLibreSugerencia::PREGUNTA ? $this->automaticas($desde, $hasta) : [],
+            'automaticas' => $caso === null || $caso === MercadoLibreSugerencia::PREGUNTA ? $this->automaticas($desde, $hasta, true) : [],
+            'automaticas_postventa' => $caso !== MercadoLibreSugerencia::PREGUNTA ? $this->automaticas($desde, $hasta, false, $caso) : [],
         ];
     }
 
     /**
-     * Spec 133 (FR-013): las respuestas a preguntas que el bot mandó solo, y de esas, cuántos compradores
-     * volvieron a escribir dentro de las 24 horas. Vacío si no hubo ninguna.
+     * Spec 133 (FR-013) y 135 (FR-011): lo que el bot mandó solo, de preguntas o de post-venta, y de eso cuántos
+     * compradores volvieron a escribir dentro de las 24 horas. En post-venta suma las enviadas por caso. Vacío si
+     * no hubo ninguna.
      *
-     * @return array<string, int>
+     * @return array<string, mixed>
      */
-    private function automaticas(CarbonInterface $desde, CarbonInterface $hasta): array
+    private function automaticas(CarbonInterface $desde, CarbonInterface $hasta, bool $preguntas, ?string $caso = null): array
     {
         $resueltas = MercadoLibreSugerencia::query()
             ->whereNotNull('automatica')->where('automatica', '!=', MercadoLibreSugerencia::AUTO_PROGRAMADA)
+            ->where('caso', $preguntas ? '=' : '!=', MercadoLibreSugerencia::PREGUNTA)
+            ->when($caso, fn ($q) => $q->where('caso', $caso))
             ->whereBetween('automatica_en', [$desde, $hasta])
-            ->get(['id', 'ml_conversacion_id', 'automatica', 'automatica_en']);
+            ->get(['id', 'ml_conversacion_id', 'caso', 'automatica', 'automatica_en']);
 
         if ($resueltas->isEmpty()) {
             return [];
@@ -117,7 +123,47 @@ class InformeSugerencias
 
         // array_merge y no "+": con "+" los ceros de la izquierda ganan y se pierden los conteos.
         return array_merge(array_fill_keys(['enviada', 'no_hizo_falta', 'tope', 'fallida'], 0), $resueltas->countBy('automatica')->all())
-            + ['volvieron' => $volvieron];
+            + ['volvieron' => $volvieron]
+            + ($preguntas ? [] : ['por_caso' => $resueltas->where('automatica', MercadoLibreSugerencia::AUTO_ENVIADA)->countBy('caso')->sortDesc()->all()]);
+    }
+
+    /**
+     * Spec 135 (FR-003): cómo viene cada caso de post-venta frente al criterio, para mostrarlo al lado de su
+     * interruptor. La factura junta las dos filas (con y sin la factura adjunta).
+     *
+     * @param  array<string, mixed>  $informe  lo que devuelve armar()
+     * @return array<string, array{medidas: int, buenas: int, proporcion: ?float, cumple: bool}>
+     */
+    public function resumenPostventa(array $informe): array
+    {
+        $resumen = [];
+
+        foreach ((array) config('bot_mensajeria.casos') as $codigo => $caso) {
+            if (($caso['modo'] ?? null) === 'persona') {
+                continue;
+            }
+
+            $filas = array_filter([$informe['casos'][$codigo] ?? null, $informe['casos'][$codigo.self::CON_FACTURA] ?? null]);
+            $resumen[$codigo] = $this->cumple(
+                array_sum(array_map(fn ($f) => (int) ($f['medidas'] ?? 0), $filas)),
+                array_sum(array_map(fn ($f) => (int) ($f['buenas'] ?? 0), $filas)),
+                array_sum(array_map(fn ($f) => (int) ($f['descartada'] ?? 0), $filas)),
+            );
+        }
+
+        return $resumen;
+    }
+
+    /** @return array{medidas: int, buenas: int, proporcion: ?float, cumple: bool} */
+    private function cumple(int $medidas, int $buenas, int $descartadas): array
+    {
+        $criterio = (array) config('bot_mensajeria.criterio_automatico');
+        $proporcion = $medidas > 0 ? $buenas / $medidas : null;
+
+        return [
+            'medidas' => $medidas, 'buenas' => $buenas, 'proporcion' => $proporcion,
+            'cumple' => $medidas >= (int) $criterio['min_medidas'] && $proporcion >= (float) $criterio['min_buenas'] && $descartadas === 0,
+        ];
     }
 
     /**

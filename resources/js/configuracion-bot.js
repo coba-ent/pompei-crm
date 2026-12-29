@@ -1,6 +1,6 @@
 /**
- * Configuración & Ajustes → pestaña Bot de Mercado Libre: encendido del bot (spec 119) e interruptor de
- * preguntas automáticas (spec 133). La respuesta fuera de horario está en configuracion-bot-fuera-horario.js.
+ * Configuración & Ajustes → pestaña Bot de Mercado Libre: encendido del bot (spec 119), interruptor de
+ * preguntas automáticas (spec 133) y post-venta automática, general y por caso (spec 135). La respuesta fuera de horario está en configuracion-bot-fuera-horario.js.
  * Rutas en window.BotMercadoLibreConfig (configuracion/index.blade.php).
  */
 (function () {
@@ -72,5 +72,67 @@
     $('#btn-confirmar-preguntas-automaticas').on('click', function () {
         window.bootstrap.Modal.getOrCreateInstance(modalAuto).hide();
         guardarAuto(true);
+    });
+
+    // Spec 135: post-venta automática. El general pide confirmación al prenderlo; los casos se guardan al tocarlos.
+    const $postventa = $('#postventa-automatica');
+    const modalPostventa = document.getElementById('modal-postventa-automatica');
+    let postventaActiva = $postventa.is(':checked');
+
+    function guardarPostventa(activa) {
+        $postventa.prop('disabled', true);
+        $.ajax({
+            url: window.BotMercadoLibreConfig.rutas.postventaAutomatica,
+            method: 'PUT',
+            data: { activa: activa ? 1 : 0 },
+        }).done(function (resp) {
+            postventaActiva = !!resp.activa;
+            $('#postventa-automatica-cambiado').text(resp.cambiado || '');
+            $('#postventa-automatica-aviso').toggleClass('d-none', !resp.aviso);
+            toast('success', resp.mensaje || 'Guardado.');
+            if (resp.aviso) { toast('warning', resp.aviso); }
+        }).fail(function (xhr) {
+            toast('error', (xhr.responseJSON && xhr.responseJSON.message) || 'No se pudo guardar.');
+        }).always(function () {
+            $postventa.prop('checked', postventaActiva).prop('disabled', false);
+        });
+    }
+
+    $postventa.on('change', function () {
+        const quiere = $postventa.is(':checked');
+        if (quiere === postventaActiva) { return; }
+        if (quiere) {
+            $postventa.prop('checked', false); // se prende recién al confirmar
+            window.bootstrap.Modal.getOrCreateInstance(modalPostventa).show();
+            return;
+        }
+        guardarPostventa(false);
+    });
+
+    $('#btn-confirmar-postventa-automatica').on('click', function () {
+        window.bootstrap.Modal.getOrCreateInstance(modalPostventa).hide();
+        guardarPostventa(true);
+    });
+
+    $('.postventa-caso').on('change', function () {
+        const $caso = $(this);
+        const caso = String($caso.data('caso'));
+        const activa = $caso.is(':checked');
+        $caso.prop('disabled', true);
+        $.ajax({
+            url: window.BotMercadoLibreConfig.rutas.postventaCaso.replace('__caso__', encodeURIComponent(caso)),
+            method: 'PUT',
+            data: { activa: activa ? 1 : 0 },
+        }).done(function (resp) {
+            $caso.prop('checked', !!resp.activa);
+            $('#postventa-caso-' + caso + '-cambiado').text(resp.cambiado || '');
+            toast('success', resp.mensaje || 'Guardado.');
+            if (resp.aviso) { toast('warning', resp.aviso); }
+        }).fail(function (xhr) {
+            $caso.prop('checked', !activa);
+            toast('error', (xhr.responseJSON && xhr.responseJSON.message) || 'No se pudo guardar.');
+        }).always(function () {
+            $caso.prop('disabled', false);
+        });
     });
 })();

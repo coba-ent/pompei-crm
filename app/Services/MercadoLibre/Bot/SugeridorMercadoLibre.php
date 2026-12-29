@@ -5,6 +5,7 @@ namespace App\Services\MercadoLibre\Bot;
 use App\Models\Integraciones\MercadoLibreConversacion;
 use App\Models\Integraciones\MercadoLibreGestion;
 use App\Models\Integraciones\MercadoLibreSugerencia;
+use App\Services\MercadoLibre\Bot\Automatico\RespuestaAutomaticaPostventa;
 use App\Services\MercadoLibre\Bot\Automatico\RespuestaAutomaticaPreguntas;
 use App\Services\MercadoLibre\Bot\FueraHorario\RespuestaFueraHorario;
 use App\Services\MercadoLibre\Bot\Preguntas\ResultadoPregunta;
@@ -102,7 +103,7 @@ class SugeridorMercadoLibre
             return $this->fallo($sugerencia, 'No se pudo generar la sugerencia: la IA no respondió bien.', $comunes);
         }
 
-        return DB::transaction(function () use ($conversacion, $sugerencia, $d, $datos, $comunes) {
+        $guardada = DB::transaction(function () use ($conversacion, $sugerencia, $d, $datos, $comunes) {
             $reemplazadas = $this->reemplazarAnteriores($sugerencia, $datos['mensaje_ids']);
 
             [$estado, $texto, $aviso] = $this->paraPantalla($d, $datos['estado_envio'], $sugerencia->pedida_por !== null);
@@ -131,6 +132,20 @@ class SugeridorMercadoLibre
 
             return $sugerencia;
         });
+
+        self::programarPostventa($guardada);
+
+        return $guardada;
+    }
+
+    /** Spec 135: con el caso prendido, la sugerencia de post-venta sale sola. Una falla acá no toca la sugerencia. */
+    public static function programarPostventa(MercadoLibreSugerencia $sugerencia): void
+    {
+        try {
+            app(RespuestaAutomaticaPostventa::class)->programar($sugerencia);
+        } catch (Throwable $e) {
+            Log::warning('[bot-ml] no se pudo programar la respuesta automática de post-venta', ['sugerencia' => $sugerencia->id, 'error' => class_basename($e)]);
+        }
     }
 
     /**
