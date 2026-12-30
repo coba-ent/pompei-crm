@@ -4753,6 +4753,13 @@ módulo tenga que recordar respetar.
 > Arreglo: re-apuntar el vínculo 6 a 1648356206, crear el de 1648355524 → 27286 y convertir la orden.
 > **Lección para la fusión de variantes**: cualquier cambio de variantes hecho desde el panel de TN (o el PUT en lote) cambia los ids y rompe vínculos.
 > Después de cada cambio así hay que re-vincular.
+> **Hecho en producción 30/12/2026 21:01 (hora del VPS), con OK del usuario**:
+> - Vínculo 6 → variante 1648356206 "Blanco"; se limpió el error de stock y quedó con `stock_pendiente`=0.
+> - Vínculo nuevo id 87: 1648355524 "Negro" → producto 27286.
+> El backup de la tabla falló (mysqldump mal armado: se guardó vacío). Para revertir a mano:
+> - id 6 → `variant_id`=1376228611, `stock_pendiente`=1.
+> - borrar el id 87.
+> La orden quedó en "Requiere atención" hasta la próxima sincronización (creación automática prendida) o hasta convertirla a mano.
 
 Los siguientes módulos de Contagram fueron investigados en la primera pasada de este documento, pero
 esa documentación se descartó junto con el código porque no reflejaba con precisión el negocio real.
