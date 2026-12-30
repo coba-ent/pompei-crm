@@ -4744,6 +4744,16 @@ módulo tenga que recordar respetar.
 > | Unificar por color las publicaciones de **Mercado Libre** | §7 (30/11) y `requerimiento_ml_unificar_publicaciones_por_color.md` | Investigado, nada ejecutado. En ML: igualar `family_name`, el CRM no cambia. **Tiendanube (aclarado 30/12/2026, el usuario preguntaba por TN)**: también se puede por API y ahí sí es una fusión real. Al producto que queda se le agregan los otros colores como variantes, con sus imágenes, y el producto viejo se oculta. Cambia el `variant_id`/`tn_product_id` de los colores que se mudan, así que hay que re-apuntar sus vínculos en `TiendanubeVarianteProducto` o el stock se sincroniza contra el producto viejo. Falta relevar si el catálogo real de TN tiene colores como productos separados. **Regla del usuario (30/12/2026)**: las únicas variantes son **Color** y **Medida**. Modelo, tipo de puerta (lisa / vidrio) y con o sin cajón van como **productos distintos**. **Demo rehecha el 30/12/2026 con esa regla** (`docs/tiendanube_carga_demo/`, ver LEEME): 96 productos / 176 variantes; las 102 publicaciones reales están cubiertas; precio, promo, stock y SKU coinciden en las 176 con producción del 30/12. Los combinados viejos se borraron de la demo y se re-apuntaron los 3 vínculos locales que quedaban colgados (27221, 30431, 30436). `carga2.json` es la lista de agrupación para la fusión real. Pompei revisa las variantes la semana del 04/01/2027 y después se hace el pasaje a la tienda real | OK del usuario para el paso 1 (relevamiento de sólo lectura de los pares por color); después, una prueba con un solo par con OK explícito |
 > | Elegir el depósito (Local / Tornus) de cada venta de Mercado Libre | §7.z | Pendiente de respuestas de Tania | Las 5 respuestas de §7.z; Pompei quería verlo la primera semana de enero, con Diana |
 
+> **Incidente 30/12/2026, orden TN 2166492839 en "Requiere atención"** (botiquín tríptico 60x60 blanco).
+> Pompei armó en el panel de Tiendanube las variantes Negro/Blanco de la publicación 309969205 ("Botiquin Triptico ... 60 X 60 Cm").
+> **Tiendanube recreó las variantes con ids nuevos**: Negro 1648355524 (SKU 27286) y Blanco 1648356206 (SKU 27198, corregido por Pompei;
+> antes decía 27286). El vínculo del CRM (`tn_variante_producto` id 6, producto 27198) siguió apuntando a la variante vieja 1376228611, que ya no existe.
+> Por eso la orden no encontró vínculo y el stock de 27198 no se pudo sincronizar ("Tiendanube no encontró lo que se pidió").
+> Cruce de la tienda real contra los vínculos ese día: es el **único** vínculo roto. Los vanitorys sin precio y el mixer no estaban vinculados nunca.
+> Arreglo: re-apuntar el vínculo 6 a 1648356206, crear el de 1648355524 → 27286 y convertir la orden.
+> **Lección para la fusión de variantes**: cualquier cambio de variantes hecho desde el panel de TN (o el PUT en lote) cambia los ids y rompe vínculos.
+> Después de cada cambio así hay que re-vincular.
+
 Los siguientes módulos de Contagram fueron investigados en la primera pasada de este documento, pero
 esa documentación se descartó junto con el código porque no reflejaba con precisión el negocio real.
 Se re-relevarán módulo por módulo antes de retomar su implementación. **Ingresos (Ventas, Presupuestos,
