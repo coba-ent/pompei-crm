@@ -4768,6 +4768,15 @@ módulo tenga que recordar respetar.
 > - **Las publicaciones activas están todas bien.** ML tiene 101 activas, las 101 están vinculadas y ninguna tiene error.
 >   De los 279 vínculos, 178 son de publicaciones que ya no están activas.
 > - 27 de los productos afectados tienen además otra publicación vinculada sana.
+> - **Retenciones de precio abiertas, revisadas el 30/12/2026 (sólo lectura, base + ML):** hay 12. El freno sólo frena **bajas**, así que
+>   ninguna publicación se vende más barata de lo que debería.
+>   - La única que vende es **MLA823877533** (Kit Arizona, producto 43005): 28 órdenes desde el 17/11. En el CRM tiene precio **$0 en las
+>     listas ML y ML Premium**, y el freno evitó publicar $0. ML sigue en $97.031,25. Falta cargarle precio ML en el CRM.
+>   - **MLA1824385537 y MLA1807273267** (tecla Ideal negra): ML $214.633 contra CRM $78.385 (−63 %). Sin ventas desde el 03/12.
+>     Pompei decide cuál de los dos precios está bien.
+>   - **MLA4155249936 y MLA4184946026** ("sin referencia"): el precio de ML ya es igual al del CRM. Se pueden aprobar sin cambio.
+>   - Las otras 7 están pausadas, inactivas o finalizadas en ML, así que no venden. Tres de ellas tienen caídas del 83 % (FV): el precio
+>     viejo de ML era unas 6 veces el del CRM.
 > - **Arreglo hecho y DEPLOYADO (30/12/2026, fe7c2b82, backup /root/pre163_202612302203.sql.gz; con OK del usuario). Verificado en producción: finalizadas=90, alerta=10.** Columna nueva `ml_publicacion_producto.finalizada_en`.
 >   - Cuando ML contesta "status:closed" a un cambio de stock o precio, el vínculo se marca finalizado (`marcarFinalizada()`): se limpian el error y los pendientes.
 >   - Los vínculos finalizados quedan afuera de `pendientes()`, `pendientesPrecio()`, de la sincronización forzada de stock, de la recorrida de precios y de la alerta de Monitoreo.
