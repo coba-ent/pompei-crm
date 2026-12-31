@@ -4761,6 +4761,16 @@ módulo tenga que recordar respetar.
 > - borrar el id 87.
 > La orden quedó en "Requiere atención" hasta la próxima sincronización (creación automática prendida) o hasta convertirla a mano.
 
+> **Hallazgo 30/12/2026: Monitoreo muestra "Publicaciones con error: 100" (ML).** Se revisó en producción, sólo lectura (base + GET a ML).
+> - **No es una falla de sincronización.** Las 100 son vínculos a publicaciones que en ML están **finalizadas (90) o inactivas (10)**. ML responde
+>   "Cannot update item ... [status:closed|inactive]" y no acepta cambios de stock en publicaciones así.
+> - Se fueron juntando desde octubre (30 en oct, 63 en nov, 7 en dic); el día con más altas fue el 16/11. No hay un corte nuevo.
+> - **Las publicaciones activas están todas bien.** ML tiene 101 activas, las 101 están vinculadas y ninguna tiene error.
+>   De los 279 vínculos, 178 son de publicaciones que ya no están activas.
+> - 27 de los productos afectados tienen además otra publicación vinculada sana.
+> - Arreglo propuesto, pendiente de OK: que el CRM reconozca "status:closed" como publicación finalizada. En ese caso deja de intentar
+>   y la saca de la alerta, en vez de contarla como error para siempre. Alternativa: desvincular los 90 vínculos de finalizadas.
+
 Los siguientes módulos de Contagram fueron investigados en la primera pasada de este documento, pero
 esa documentación se descartó junto con el código porque no reflejaba con precisión el negocio real.
 Se re-relevarán módulo por módulo antes de retomar su implementación. **Ingresos (Ventas, Presupuestos,
