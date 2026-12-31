@@ -82,6 +82,12 @@ class SincronizadorPrecios
         );
 
         if ($respuesta->fallo()) {
+            if (MercadoLibrePublicacionProducto::errorDeFinalizada($respuesta->mensajeError)) {
+                $vinculo->marcarFinalizada();
+
+                return false;
+            }
+
             $vinculo->update([
                 'precio_error' => $respuesta->mensajeError ?? 'Mercado Libre rechazó la actualización.',
                 'precio_error_en' => now(),
@@ -217,7 +223,7 @@ class SincronizadorPrecios
         $actualizados = 0;
         $conError = 0;
 
-        foreach (MercadoLibrePublicacionProducto::with('producto')->get() as $vinculo) {
+        foreach (MercadoLibrePublicacionProducto::noFinalizadas()->with('producto')->get() as $vinculo) {
             if (! $vinculo->producto) {
                 continue;
             }

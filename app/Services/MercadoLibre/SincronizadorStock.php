@@ -82,7 +82,7 @@ class SincronizadorStock
             $depositoMl = $configuracion->depositoEfectivo();
 
             $resultado = $this->procesarVinculos(
-                MercadoLibrePublicacionProducto::with('producto')->get(),
+                MercadoLibrePublicacionProducto::noFinalizadas()->with('producto')->get(),
                 $depositoMl
             );
 
@@ -211,6 +211,13 @@ class SincronizadorStock
                 );
 
             if ($respuesta->fallo()) {
+                // Publicación finalizada en ML: no vuelve, así que no es un error a reintentar (30/12/2026).
+                if (MercadoLibrePublicacionProducto::errorDeFinalizada($respuesta->mensajeError)) {
+                    $vinculo->marcarFinalizada();
+
+                    continue;
+                }
+
                 $conError++;
 
                 $mensajeError = $respuesta->mensajeError ?? 'Mercado Libre rechazó la actualización.';

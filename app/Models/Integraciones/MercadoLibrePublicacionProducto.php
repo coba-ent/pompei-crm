@@ -27,7 +27,7 @@ class MercadoLibrePublicacionProducto extends Model
         'precio_pendiente', 'precio_sincronizado_en', 'precio_error', 'precio_error_en',
         'listing_type_id', 'listing_type_sincronizado_en',
         'logistic_type', 'inventory_id', 'user_product_id', 'logistica_sincronizada_en',
-        'precio_publicado', 'precio_publicado_en',
+        'precio_publicado', 'precio_publicado_en', 'finalizada_en',
     ];
 
     /**
@@ -61,6 +61,7 @@ class MercadoLibrePublicacionProducto extends Model
 
     protected $casts = [
         'stock_pendiente' => 'boolean',
+        'finalizada_en' => 'datetime',
         'stock_sincronizado_en' => 'datetime',
         'stock_error_en' => 'datetime',
         'stock_intentos_fallidos' => 'integer',
@@ -91,7 +92,40 @@ class MercadoLibrePublicacionProducto extends Model
      */
     public function scopePendientes(Builder $query): Builder
     {
-        return $query->where('stock_pendiente', true)->where('stock_requiere_intervencion', false);
+        return $query->where('stock_pendiente', true)->where('stock_requiere_intervencion', false)->whereNull('finalizada_en');
+    }
+
+    /** Vínculos cuya publicación sigue viva en Mercado Libre (no finalizada). */
+    public function scopeNoFinalizadas(Builder $query): Builder
+    {
+        return $query->whereNull('finalizada_en');
+    }
+
+    /**
+     * ¿El error de Mercado Libre dice que la publicación está finalizada? Responde
+     * "Cannot update item MLA... [status:closed, has_bids:...]" y no admite más cambios.
+     * "inactive" no cuenta: esa puede volver a activarse.
+     */
+    public static function errorDeFinalizada(?string $mensaje): bool
+    {
+        return (bool) preg_match('/status:closed\b/', (string) $mensaje);
+    }
+
+    /** Marca la publicación como finalizada: deja de sincronizarse y sale de las alertas. */
+    public function marcarFinalizada(): void
+    {
+        $this->update([
+            'finalizada_en' => now(),
+            'stock_pendiente' => false,
+            'stock_error' => null,
+            'stock_error_en' => null,
+            'stock_intentos_fallidos' => 0,
+            'stock_error_desde' => null,
+            'stock_requiere_intervencion' => false,
+            'precio_pendiente' => false,
+            'precio_error' => null,
+            'precio_error_en' => null,
+        ]);
     }
 
     /** spec 063/FR-014: publicaciones cuya sincronización de stock está fallando y ya requieren intervención. */
@@ -110,7 +144,7 @@ class MercadoLibrePublicacionProducto extends Model
      */
     public function scopePendientesPrecio(Builder $query): Builder
     {
-        return $query->where('precio_pendiente', true)->whereDoesntHave('retencionesPrecio', fn (Builder $q) => $q->abiertas());
+        return $query->where('precio_pendiente', true)->whereNull('finalizada_en')->whereDoesntHave('retencionesPrecio', fn (Builder $q) => $q->abiertas());
     }
 
     /** Historial de retenciones del corte de seguridad de precios (spec 084). */

@@ -127,6 +127,7 @@ class Alertas
                 $j->on('s.producto_id', '=', 'p.producto_id')->where('s.deposito_id', $this->depositoLocal);
             })
             ->whereNotNull('p.stock_error')
+            ->whereNull('p.finalizada_en')
             ->select(
                 'p.ml_item_id',
                 'p.titulo_ml',

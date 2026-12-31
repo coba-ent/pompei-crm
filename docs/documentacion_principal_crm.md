@@ -4768,8 +4768,13 @@ módulo tenga que recordar respetar.
 > - **Las publicaciones activas están todas bien.** ML tiene 101 activas, las 101 están vinculadas y ninguna tiene error.
 >   De los 279 vínculos, 178 son de publicaciones que ya no están activas.
 > - 27 de los productos afectados tienen además otra publicación vinculada sana.
-> - Arreglo propuesto, pendiente de OK: que el CRM reconozca "status:closed" como publicación finalizada. En ese caso deja de intentar
->   y la saca de la alerta, en vez de contarla como error para siempre. Alternativa: desvincular los 90 vínculos de finalizadas.
+> - **Arreglo hecho (30/12/2026, con OK del usuario).** Columna nueva `ml_publicacion_producto.finalizada_en`.
+>   - Cuando ML contesta "status:closed" a un cambio de stock o precio, el vínculo se marca finalizado (`marcarFinalizada()`): se limpian el error y los pendientes.
+>   - Los vínculos finalizados quedan afuera de `pendientes()`, `pendientesPrecio()`, de la sincronización forzada de stock, de la recorrida de precios y de la alerta de Monitoreo.
+>   - El vínculo **no se borra**: las órdenes viejas lo siguen usando.
+>   - Las "inactive" siguen contando como error, porque pueden volver a activarse.
+>   - La migración marca las 90 que ya venían fallando. Monitoreo pasa de 100 a 10 (las inactivas).
+>   - Tests: `tests/Feature/Integraciones/PublicacionesFinalizadasMlTest.php`. Los 8 fallos de `MercadoLibreSincronizacionForzadaTest`/`MercadoLibreLogisticaFullTest` fallan igual sin este cambio: son anteriores.
 
 Los siguientes módulos de Contagram fueron investigados en la primera pasada de este documento, pero
 esa documentación se descartó junto con el código porque no reflejaba con precisión el negocio real.
