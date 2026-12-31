@@ -4768,7 +4768,7 @@ módulo tenga que recordar respetar.
 > - **Las publicaciones activas están todas bien.** ML tiene 101 activas, las 101 están vinculadas y ninguna tiene error.
 >   De los 279 vínculos, 178 son de publicaciones que ya no están activas.
 > - 27 de los productos afectados tienen además otra publicación vinculada sana.
-> - **Arreglo hecho (30/12/2026, con OK del usuario).** Columna nueva `ml_publicacion_producto.finalizada_en`.
+> - **Arreglo hecho y DEPLOYADO (30/12/2026, fe7c2b82, backup /root/pre163_202612302203.sql.gz; con OK del usuario). Verificado en producción: finalizadas=90, alerta=10.** Columna nueva `ml_publicacion_producto.finalizada_en`.
 >   - Cuando ML contesta "status:closed" a un cambio de stock o precio, el vínculo se marca finalizado (`marcarFinalizada()`): se limpian el error y los pendientes.
 >   - Los vínculos finalizados quedan afuera de `pendientes()`, `pendientesPrecio()`, de la sincronización forzada de stock, de la recorrida de precios y de la alerta de Monitoreo.
 >   - El vínculo **no se borra**: las órdenes viejas lo siguen usando.
