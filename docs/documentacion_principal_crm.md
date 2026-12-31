@@ -4774,7 +4774,7 @@ módulo tenga que recordar respetar.
 >     listas ML y ML Premium**, y el freno evitó publicar $0. ML sigue en $97.031,25. Falta cargarle precio ML en el CRM.
 >   - **MLA1824385537 y MLA1807273267** (tecla Ideal negra): ML $214.633 contra CRM $78.385 (−63 %). Sin ventas desde el 03/12.
 >     Pompei decide cuál de los dos precios está bien.
->   - **MLA4155249936 y MLA4184946026** ("sin referencia"): el precio de ML ya es igual al del CRM. Se pueden aprobar sin cambio.
+>   - **MLA4155249936 y MLA4184946026** ("sin referencia"): el precio de ML ya es igual al del CRM. Se pueden aprobar sin cambio. Consultado 30/12: no tienen ninguna venta desde que se publicaron (03/11 y 11/11; frenadas desde el 16/11). La razón de que estén frenadas es que se publicaron por fuera del CRM y el CRM nunca guardó un precio publicado como referencia; el freno no influye en que no se vendan.
 >   - Las otras 7 están pausadas, inactivas o finalizadas en ML, así que no venden. Tres de ellas tienen caídas del 83 % (FV): el precio
 >     viejo de ML era unas 6 veces el del CRM.
 > - **Arreglo hecho y DEPLOYADO (30/12/2026, fe7c2b82, backup /root/pre163_202612302203.sql.gz; con OK del usuario). Verificado en producción: finalizadas=90, alerta=10.** Columna nueva `ml_publicacion_producto.finalizada_en`.
